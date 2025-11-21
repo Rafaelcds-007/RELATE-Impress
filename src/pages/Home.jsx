@@ -85,7 +85,7 @@ export default function Home() {
             <CardContent>
               <p className="text-sm text-muted-foreground">
                 Comunique-se diretamente através do chat integrado enquanto preenche 
-                o relatório, facilitando a colaboração.
+                o relatório, facilitando a colaboração
               </p>
             </CardContent>
           </Card>
