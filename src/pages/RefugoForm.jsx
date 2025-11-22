@@ -154,8 +154,19 @@ export default function RefugoForm() {
 
   async function enviarMensagem() {
     const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-    if (!chatInput.trim() || !linha || !supabaseUrl || !supabase) {
-      alert("Supabase não está configurado. Configure as variáveis de ambiente no arquivo .env");
+    if (!chatInput.trim()) return;
+    
+    if (!linha || !supabaseUrl || !supabase) {
+      // Se Supabase não estiver configurado, adiciona mensagem localmente
+      const novaMensagem = {
+        id: Date.now(),
+        sender: "Operador",
+        message: chatInput,
+        created_at: new Date().toISOString(),
+        time: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
+      };
+      setChatMessages((prev) => [...prev, novaMensagem]);
+      setChatInput("");
       return;
     }
     
