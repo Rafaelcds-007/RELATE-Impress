@@ -1,5 +1,6 @@
 import { useSearchParams, useNavigate, Link } from "react-router-dom";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -44,18 +45,50 @@ export default function RefugoForm() {
     observacao: "",
   });
 
-  const [chatMessages, setChatMessages] = useState([
-    {
-      id: 1,
-      sender: "Sistema",
-      message: "Bem-vindo ao registro de estragos. Preencha o formulário para gerar o relatório.",
-      time: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
-    },
-  ]);
+  const [chatMessages, setChatMessages] = useState([]);
 
   const [chatInput, setChatInput] = useState("");
   const [chatOpen, setChatOpen] = useState(false);
   const [registros, setRegistros] = useState([]);
+
+  useEffect(() => {
+    // Carregar mensagens ao abrir
+    async function loadMessages() {
+      const { data } = await supabase
+        .from("messages")
+        .select("*")
+        .eq("linha", linha)
+        .order("created_at", { ascending: true });
+      setChatMessages(data || []);
+    }
+    loadMessages();
+
+    // Realtime listener
+    const channel = supabase
+      .channel("chat-" + linha)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "messages",
+          filter: `linha=eq.${linha}`,
+        },
+        (payload) => {
+          // Evita duplicação verificando se a mensagem já existe
+          setChatMessages((prev) => {
+            const exists = prev.some((msg) => msg.id === payload.new.id);
+            if (exists) return prev;
+            return [...prev, payload.new];
+          });
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [linha]);
 
   function handleChange(field, value) {
     setForm({ ...form, [field]: value });
@@ -78,15 +111,6 @@ export default function RefugoForm() {
 
     setRegistros([...registros, novoRegistro]);
 
-    // Adiciona mensagem no chat
-    const novaMensagem = {
-      id: Date.now(),
-      sender: "Você",
-      message: `Registro adicionado: ${form.etapa} - Número ${form.numero}`,
-      time: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
-    };
-    setChatMessages([...chatMessages, novaMensagem]);
-
     // Limpa o formulário
     setForm({
       etapa: etapas[0],
@@ -97,29 +121,15 @@ export default function RefugoForm() {
     alert("Registro adicionado com sucesso!");
   }
 
-  function enviarMensagem() {
+  async function enviarMensagem() {
     if (!chatInput.trim()) return;
-
     const novaMensagem = {
-      id: Date.now(),
-      sender: "Você",
+      linha,
+      sender: "Operador",
       message: chatInput,
-      time: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
     };
-
-    setChatMessages([...chatMessages, novaMensagem]);
+    await supabase.from("messages").insert(novaMensagem);
     setChatInput("");
-
-    // Simula resposta automática após 1 segundo
-    setTimeout(() => {
-      const resposta = {
-        id: Date.now() + 1,
-        sender: "Sistema",
-        message: "Mensagem recebida. O registro será processado.",
-        time: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
-      };
-      setChatMessages((prev) => [...prev, resposta]);
-    }, 1000);
   }
 
   function gerarPDF() {
@@ -251,19 +261,24 @@ export default function RefugoForm() {
                       <div
                         key={msg.id}
                         className={`flex flex-col ${
-                          msg.sender === "Você" ? "items-end" : "items-start"
+                          msg.sender === "Operador" ? "items-end" : "items-start"
                         }`}
                       >
                         <div
                           className={`rounded-lg p-3 max-w-[80%] ${
-                            msg.sender === "Você"
+                            msg.sender === "Operador"
                               ? "bg-primary text-primary-foreground"
                               : "bg-muted"
                           }`}
                         >
                           <p className="text-sm font-medium mb-1">{msg.sender}</p>
                           <p className="text-sm">{msg.message}</p>
-                          <p className="text-xs mt-1 opacity-70">{msg.time}</p>
+                          <p className="text-xs mt-1 opacity-70">
+                            {new Date(msg.created_at).toLocaleTimeString("pt-BR", {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </p>
                         </div>
                       </div>
                     ))}
