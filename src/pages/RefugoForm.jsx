@@ -31,6 +31,17 @@ export default function RefugoForm() {
   const navigate = useNavigate();
   const linha = params.get("linha");
 
+  // Redireciona se linha não estiver definida
+  useEffect(() => {
+    if (!linha) {
+      navigate("/login");
+    }
+  }, [linha, navigate]);
+
+  if (!linha) {
+    return null;
+  }
+
   const etapas = [
     "Máquina de Solda",
     "Recravadeira",
@@ -52,42 +63,62 @@ export default function RefugoForm() {
   const [registros, setRegistros] = useState([]);
 
   useEffect(() => {
+    // Verifica se linha existe e se Supabase está configurado
+    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+    if (!linha || !supabaseUrl || !supabase) {
+      return;
+    }
+
     // Carregar mensagens ao abrir
     async function loadMessages() {
-      const { data } = await supabase
-        .from("messages")
-        .select("*")
-        .eq("linha", linha)
-        .order("created_at", { ascending: true });
-      setChatMessages(data || []);
+      try {
+        const { data, error } = await supabase
+          .from("messages")
+          .select("*")
+          .eq("linha", linha)
+          .order("created_at", { ascending: true });
+        
+        if (error) {
+          console.error("Erro ao carregar mensagens:", error);
+          return;
+        }
+        
+        setChatMessages(data || []);
+      } catch (error) {
+        console.error("Erro ao carregar mensagens:", error);
+      }
     }
     loadMessages();
 
     // Realtime listener
-    const channel = supabase
-      .channel("chat-" + linha)
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "messages",
-          filter: `linha=eq.${linha}`,
-        },
-        (payload) => {
-          // Evita duplicação verificando se a mensagem já existe
-          setChatMessages((prev) => {
-            const exists = prev.some((msg) => msg.id === payload.new.id);
-            if (exists) return prev;
-            return [...prev, payload.new];
-          });
-        }
-      )
-      .subscribe();
+    try {
+      const channel = supabase
+        .channel("chat-" + linha)
+        .on(
+          "postgres_changes",
+          {
+            event: "INSERT",
+            schema: "public",
+            table: "messages",
+            filter: `linha=eq.${linha}`,
+          },
+          (payload) => {
+            // Evita duplicação verificando se a mensagem já existe
+            setChatMessages((prev) => {
+              const exists = prev.some((msg) => msg.id === payload.new.id);
+              if (exists) return prev;
+              return [...prev, payload.new];
+            });
+          }
+        )
+        .subscribe();
 
-    return () => {
-      supabase.removeChannel(channel);
-    };
+      return () => {
+        supabase.removeChannel(channel);
+      };
+    } catch (error) {
+      console.error("Erro ao configurar realtime:", error);
+    }
   }, [linha]);
 
   function handleChange(field, value) {
@@ -122,14 +153,31 @@ export default function RefugoForm() {
   }
 
   async function enviarMensagem() {
-    if (!chatInput.trim()) return;
-    const novaMensagem = {
-      linha,
-      sender: "Operador",
-      message: chatInput,
-    };
-    await supabase.from("messages").insert(novaMensagem);
-    setChatInput("");
+    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+    if (!chatInput.trim() || !linha || !supabaseUrl || !supabase) {
+      alert("Supabase não está configurado. Configure as variáveis de ambiente no arquivo .env");
+      return;
+    }
+    
+    try {
+      const novaMensagem = {
+        linha,
+        sender: "Operador",
+        message: chatInput,
+      };
+      const { error } = await supabase.from("messages").insert(novaMensagem);
+      
+      if (error) {
+        console.error("Erro ao enviar mensagem:", error);
+        alert("Erro ao enviar mensagem. Verifique a configuração do Supabase.");
+        return;
+      }
+      
+      setChatInput("");
+    } catch (error) {
+      console.error("Erro ao enviar mensagem:", error);
+      alert("Erro ao enviar mensagem. Verifique a configuração do Supabase.");
+    }
   }
 
   function gerarPDF() {
@@ -274,10 +322,15 @@ export default function RefugoForm() {
                           <p className="text-sm font-medium mb-1">{msg.sender}</p>
                           <p className="text-sm">{msg.message}</p>
                           <p className="text-xs mt-1 opacity-70">
-                            {new Date(msg.created_at).toLocaleTimeString("pt-BR", {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
+                            {msg.created_at
+                              ? new Date(msg.created_at).toLocaleTimeString("pt-BR", {
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })
+                              : msg.time || new Date().toLocaleTimeString("pt-BR", {
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })}
                           </p>
                         </div>
                       </div>
