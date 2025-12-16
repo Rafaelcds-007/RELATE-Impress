@@ -111,13 +111,20 @@ export default function RefugoForm() {
   useEffect(() => {
     // Verifica se linha existe e se Supabase está configurado
     const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+    
+    console.log("Configurando chat para linha:", linha);
+    console.log("Supabase URL:", supabaseUrl ? "Configurado" : "Não configurado");
+    console.log("Supabase client:", supabase ? "Disponível" : "Indisponível");
+    
     if (!linha || !supabaseUrl || !supabase) {
+      console.warn("Chat não configurado: linha, URL ou cliente Supabase ausente");
       return;
     }
 
     // Carregar mensagens ao abrir
     async function loadMessages() {
       try {
+        console.log("Carregando mensagens para linha:", linha);
         const { data, error } = await supabase
           .from("messages")
           .select("*")
@@ -126,10 +133,17 @@ export default function RefugoForm() {
         
         if (error) {
           console.error("Erro ao carregar mensagens:", error);
+          console.error("Detalhes do erro:", {
+            message: error.message,
+            details: error.details,
+            hint: error.hint,
+            code: error.code
+          });
           return;
         }
         
         const messages = data || [];
+        console.log(`Mensagens carregadas: ${messages.length}`, messages);
         setChatMessages(messages);
         // Marcar última mensagem como lida se o chat estiver aberto
         if (messages.length > 0 && chatOpen) {
@@ -144,8 +158,11 @@ export default function RefugoForm() {
 
     // Realtime listener
     try {
+      const channelName = "chat-" + linha;
+      console.log("Configurando realtime channel:", channelName);
+      
       const channel = supabase
-        .channel("chat-" + linha)
+        .channel(channelName)
         .on(
           "postgres_changes",
           {
@@ -155,13 +172,19 @@ export default function RefugoForm() {
             filter: `linha=eq.${linha}`,
           },
           (payload) => {
+            console.log("Nova mensagem recebida via realtime:", payload);
             // Evita duplicação verificando se a mensagem já existe
             setChatMessages((prev) => {
               const exists = prev.some((msg) => msg.id === payload.new.id);
-              if (exists) return prev;
+              if (exists) {
+                console.log("Mensagem já existe, ignorando duplicata");
+                return prev;
+              }
               
               const newMessage = payload.new;
               const isOwnMessage = newMessage.sender === userName;
+              
+              console.log("Adicionando nova mensagem:", newMessage, "É própria:", isOwnMessage);
               
               // Se o chat estiver fechado e não for mensagem própria, adicionar notificação
               if (!chatOpen && !isOwnMessage) {
@@ -187,9 +210,21 @@ export default function RefugoForm() {
             });
           }
         )
-        .subscribe();
+        .subscribe((status) => {
+          console.log("Status da subscription realtime:", status);
+          if (status === "SUBSCRIBED") {
+            console.log("✅ Realtime conectado com sucesso!");
+          } else if (status === "CHANNEL_ERROR") {
+            console.error("❌ Erro no canal realtime");
+          } else if (status === "TIMED_OUT") {
+            console.error("⏱️ Timeout na conexão realtime");
+          } else if (status === "CLOSED") {
+            console.warn("🔒 Canal realtime fechado");
+          }
+        });
 
       return () => {
+        console.log("Removendo canal realtime:", channelName);
         supabase.removeChannel(channel);
       };
     } catch (error) {
@@ -241,6 +276,7 @@ export default function RefugoForm() {
     if (!chatInput.trim()) return;
     
     if (!linha || !supabaseUrl || !supabase) {
+      console.warn("Supabase não configurado. Usando modo local.");
       // Se Supabase não estiver configurado, adiciona mensagem localmente
       const novaMensagem = {
         id: Date.now(),
@@ -260,18 +296,27 @@ export default function RefugoForm() {
         sender: userName,
         message: chatInput,
       };
-      const { error } = await supabase.from("messages").insert(novaMensagem);
+      
+      console.log("Enviando mensagem:", novaMensagem);
+      const { data, error } = await supabase.from("messages").insert(novaMensagem).select();
       
       if (error) {
         console.error("Erro ao enviar mensagem:", error);
-        alert("Erro ao enviar mensagem. Verifique a configuração do Supabase.");
+        console.error("Detalhes do erro:", {
+          message: error.message,
+          details: error.details,
+          hint: error.hint,
+          code: error.code
+        });
+        alert(`Erro ao enviar mensagem: ${error.message}. Verifique a configuração do Supabase e as políticas RLS.`);
         return;
       }
       
+      console.log("Mensagem enviada com sucesso:", data);
       setChatInput("");
     } catch (error) {
       console.error("Erro ao enviar mensagem:", error);
-      alert("Erro ao enviar mensagem. Verifique a configuração do Supabase.");
+      alert(`Erro ao enviar mensagem: ${error.message}. Verifique a configuração do Supabase.`);
     }
   }
 
