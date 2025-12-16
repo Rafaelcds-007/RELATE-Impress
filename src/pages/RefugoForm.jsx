@@ -61,6 +61,52 @@ export default function RefugoForm() {
   const [chatInput, setChatInput] = useState("");
   const [chatOpen, setChatOpen] = useState(false);
   const [registros, setRegistros] = useState([]);
+  const [newMessageCount, setNewMessageCount] = useState(0);
+  const [lastReadMessageId, setLastReadMessageId] = useState(null);
+  const userName = localStorage.getItem("userName") || "Operador";
+
+  // Função para gerar cor única baseada no nome do usuário
+  function getUserColor(senderName) {
+    const colors = [
+      "bg-blue-500",
+      "bg-green-500",
+      "bg-purple-500",
+      "bg-pink-500",
+      "bg-indigo-500",
+      "bg-yellow-500",
+      "bg-red-500",
+      "bg-teal-500",
+      "bg-orange-500",
+      "bg-cyan-500",
+    ];
+    let hash = 0;
+    for (let i = 0; i < senderName.length; i++) {
+      hash = senderName.charCodeAt(i) + ((hash << 5) - hash);
+    }
+    return colors[Math.abs(hash) % colors.length];
+  }
+
+  // Função para gerar inicial do nome
+  function getInitials(name) {
+    return name
+      .split(" ")
+      .map((n) => n[0])
+      .join("")
+      .toUpperCase()
+      .slice(0, 2) || name[0]?.toUpperCase() || "?";
+  }
+
+  // Função para solicitar notificação do navegador
+  function requestNotificationPermission() {
+    if ("Notification" in window && Notification.permission === "default") {
+      Notification.requestPermission();
+    }
+  }
+
+  // Solicitar permissão de notificação ao montar
+  useEffect(() => {
+    requestNotificationPermission();
+  }, []);
 
   useEffect(() => {
     // Verifica se linha existe e se Supabase está configurado
@@ -83,7 +129,13 @@ export default function RefugoForm() {
           return;
         }
         
-        setChatMessages(data || []);
+        const messages = data || [];
+        setChatMessages(messages);
+        // Marcar última mensagem como lida se o chat estiver aberto
+        if (messages.length > 0 && chatOpen) {
+          setLastReadMessageId(messages[messages.length - 1].id);
+          setNewMessageCount(0);
+        }
       } catch (error) {
         console.error("Erro ao carregar mensagens:", error);
       }
@@ -107,7 +159,31 @@ export default function RefugoForm() {
             setChatMessages((prev) => {
               const exists = prev.some((msg) => msg.id === payload.new.id);
               if (exists) return prev;
-              return [...prev, payload.new];
+              
+              const newMessage = payload.new;
+              const isOwnMessage = newMessage.sender === userName;
+              
+              // Se o chat estiver fechado e não for mensagem própria, adicionar notificação
+              if (!chatOpen && !isOwnMessage) {
+                setNewMessageCount((prev) => prev + 1);
+                
+                // Notificação do navegador
+                if ("Notification" in window && Notification.permission === "granted") {
+                  new Notification(`Nova mensagem de ${newMessage.sender}`, {
+                    body: newMessage.message,
+                    icon: "/favicon.ico",
+                    tag: `chat-${linha}`,
+                  });
+                }
+              }
+              
+              // Se o chat estiver aberto, marcar como lida
+              if (chatOpen) {
+                setLastReadMessageId(newMessage.id);
+                setNewMessageCount(0);
+              }
+              
+              return [...prev, newMessage];
             });
           }
         )
@@ -119,7 +195,15 @@ export default function RefugoForm() {
     } catch (error) {
       console.error("Erro ao configurar realtime:", error);
     }
-  }, [linha]);
+  }, [linha, chatOpen, userName]);
+
+  // Quando o chat abre, marcar todas as mensagens como lidas
+  useEffect(() => {
+    if (chatOpen && chatMessages.length > 0) {
+      setLastReadMessageId(chatMessages[chatMessages.length - 1].id);
+      setNewMessageCount(0);
+    }
+  }, [chatOpen, chatMessages]);
 
   function handleChange(field, value) {
     setForm({ ...form, [field]: value });
@@ -160,7 +244,7 @@ export default function RefugoForm() {
       // Se Supabase não estiver configurado, adiciona mensagem localmente
       const novaMensagem = {
         id: Date.now(),
-        sender: "Operador",
+        sender: userName,
         message: chatInput,
         created_at: new Date().toISOString(),
         time: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
@@ -173,7 +257,7 @@ export default function RefugoForm() {
     try {
       const novaMensagem = {
         linha,
-        sender: "Operador",
+        sender: userName,
         message: chatInput,
       };
       const { error } = await supabase.from("messages").insert(novaMensagem);
@@ -275,80 +359,115 @@ export default function RefugoForm() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-50">
+    <div className="min-h-screen bg-emerald-50">
       {/* Header */}
-      <header className="container mx-auto px-4 py-6 border-b bg-white/80 backdrop-blur-sm sticky top-0 z-10">
+      <header className="container mx-auto px-4 py-6 border-b border-emerald-200 bg-white/90 backdrop-blur-sm sticky top-0 z-10">
         <div className="flex items-center justify-between">
           <Link
             to="/login"
-            className="flex items-center space-x-2 text-muted-foreground hover:text-foreground transition-colors"
+            className="flex items-center space-x-2 text-emerald-700 hover:text-emerald-900 transition-colors"
           >
             <ArrowLeft className="h-5 w-5" />
             <span>Voltar</span>
           </Link>
           <div className="flex items-center space-x-4">
             <div className="flex items-center space-x-2">
-              <Factory className="h-8 w-8 text-primary" />
+              <Factory className="h-8 w-8 text-emerald-600" />
               <div>
-                <h1 className="text-xl font-bold text-foreground">Registro de Estragos</h1>
-                <p className="text-sm text-muted-foreground">Linha: {linha}</p>
+                <h1 className="text-xl font-bold text-emerald-900">Registro de Estragos</h1>
+                <p className="text-sm text-emerald-700">Linha: {linha}</p>
               </div>
             </div>
           </div>
           <div className="flex items-center space-x-2">
             <Dialog open={chatOpen} onOpenChange={setChatOpen}>
               <DialogTrigger asChild>
-                <Button variant="outline" size="icon" className="relative">
+                <Button variant="outline" size="icon" className="relative border-emerald-200 text-emerald-700 hover:bg-emerald-50 hover:border-emerald-400">
                   <MessageCircle className="h-5 w-5" />
-                  {chatMessages.length > 1 && (
-                    <Badge className="absolute -top-2 -right-2 h-5 w-5 p-0 flex items-center justify-center">
-                      {chatMessages.length - 1}
+                  {newMessageCount > 0 && (
+                    <Badge className="absolute -top-2 -right-2 h-5 w-5 p-0 flex items-center justify-center bg-red-500 text-white">
+                      {newMessageCount > 9 ? "9+" : newMessageCount}
                     </Badge>
                   )}
                 </Button>
               </DialogTrigger>
               <DialogContent className="max-w-md h-[600px] flex flex-col">
                 <DialogHeader>
-                  <DialogTitle>Chat de Comunicação</DialogTitle>
-                  <DialogDescription>
+                  <DialogTitle className="text-emerald-900">Chat de Comunicação</DialogTitle>
+                  <DialogDescription className="text-emerald-700">
                     Comunique-se com a equipe enquanto preenche o relatório
+                    {userName && (
+                      <span className="block mt-1 text-xs font-medium text-emerald-700">
+                        Você está logado como: <span className="text-emerald-900 font-semibold">{userName}</span>
+                      </span>
+                    )}
                   </DialogDescription>
                 </DialogHeader>
                 <ScrollArea className="flex-1 pr-4">
                   <div className="space-y-4">
-                    {chatMessages.map((msg) => (
-                      <div
-                        key={msg.id}
-                        className={`flex flex-col ${
-                          msg.sender === "Operador" ? "items-end" : "items-start"
-                        }`}
-                      >
+                    {chatMessages.map((msg) => {
+                      const isOwnMessage = msg.sender === userName;
+                      const userColor = getUserColor(msg.sender);
+                      const initials = getInitials(msg.sender);
+                      
+                      return (
                         <div
-                          className={`rounded-lg p-3 max-w-[80%] ${
-                            msg.sender === "Operador"
-                              ? "bg-primary text-primary-foreground"
-                              : "bg-muted"
+                          key={msg.id}
+                          className={`flex flex-col ${
+                            isOwnMessage ? "items-end" : "items-start"
                           }`}
                         >
-                          <p className="text-sm font-medium mb-1">{msg.sender}</p>
-                          <p className="text-sm">{msg.message}</p>
-                          <p className="text-xs mt-1 opacity-70">
-                            {msg.created_at
-                              ? new Date(msg.created_at).toLocaleTimeString("pt-BR", {
-                                  hour: "2-digit",
-                                  minute: "2-digit",
-                                })
-                              : msg.time || new Date().toLocaleTimeString("pt-BR", {
-                                  hour: "2-digit",
-                                  minute: "2-digit",
-                                })}
-                          </p>
+                          <div className="flex items-start space-x-2 max-w-[80%]">
+                            {!isOwnMessage && (
+                              <div
+                                className={`${userColor} text-white rounded-full w-8 h-8 flex items-center justify-center text-xs font-bold flex-shrink-0 mt-1`}
+                                title={msg.sender}
+                              >
+                                {initials}
+                              </div>
+                            )}
+                            <div
+                              className={`rounded-lg p-3 ${
+                                isOwnMessage
+                                  ? "bg-gradient-to-r from-emerald-600 to-amber-500 text-white"
+                                  : `bg-emerald-50 border-l-4 ${userColor.replace("bg-", "border-")}`
+                              }`}
+                            >
+                              {!isOwnMessage && (
+                                <p className="text-sm font-medium mb-1 text-emerald-900">
+                                  {msg.sender}
+                                </p>
+                              )}
+                              <p className={`text-sm ${isOwnMessage ? "text-white" : "text-emerald-900"}`}>
+                                {msg.message}
+                              </p>
+                              <p className={`text-xs mt-1 ${isOwnMessage ? "text-white/80" : "text-emerald-700"}`}>
+                                {msg.created_at
+                                  ? new Date(msg.created_at).toLocaleTimeString("pt-BR", {
+                                      hour: "2-digit",
+                                      minute: "2-digit",
+                                    })
+                                  : msg.time || new Date().toLocaleTimeString("pt-BR", {
+                                      hour: "2-digit",
+                                      minute: "2-digit",
+                                    })}
+                              </p>
+                            </div>
+                            {isOwnMessage && (
+                              <div
+                                className={`${userColor} text-white rounded-full w-8 h-8 flex items-center justify-center text-xs font-bold flex-shrink-0 mt-1`}
+                                title={msg.sender}
+                              >
+                                {initials}
+                              </div>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </ScrollArea>
-                <Separator />
+                <Separator className="bg-emerald-200" />
                 <div className="flex space-x-2">
                   <Input
                     placeholder="Digite sua mensagem..."
@@ -359,15 +478,16 @@ export default function RefugoForm() {
                         enviarMensagem();
                       }
                     }}
+                    className="border-emerald-200 focus:border-emerald-400 focus:ring-emerald-200"
                   />
-                  <Button onClick={enviarMensagem} size="icon">
+                  <Button onClick={enviarMensagem} size="icon" className="bg-gradient-to-r from-emerald-600 to-amber-500 hover:from-emerald-700 hover:to-amber-600 text-white">
                     <Send className="h-4 w-4" />
                   </Button>
                 </div>
               </DialogContent>
             </Dialog>
             {registros.length > 0 && (
-              <Button onClick={gerarPDF} variant="outline">
+              <Button onClick={gerarPDF} variant="outline" className="border-emerald-200 text-emerald-700 hover:bg-emerald-50 hover:border-emerald-400">
                 <Download className="h-4 w-4 mr-2" />
                 Gerar PDF ({registros.length})
               </Button>
@@ -381,16 +501,16 @@ export default function RefugoForm() {
         <div className="grid lg:grid-cols-3 gap-6">
           {/* Formulário */}
           <div className="lg:col-span-2">
-            <Card>
+            <Card className="border-emerald-200">
               <CardHeader>
-                <CardTitle>Novo Registro de Estrago</CardTitle>
-                <CardDescription>
+                <CardTitle className="text-emerald-900">Novo Registro de Estrago</CardTitle>
+                <CardDescription className="text-emerald-700">
                   Preencha os dados abaixo para registrar um estrago na linha de montagem
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
                 <div className="space-y-2">
-                  <Label htmlFor="etapa">Etapa onde ocorreu o estrago</Label>
+                  <Label htmlFor="etapa" className="text-emerald-900">Etapa onde ocorreu o estrago</Label>
                   <Select
                     value={form.etapa}
                     onValueChange={(value) => handleChange("etapa", value)}
@@ -409,28 +529,30 @@ export default function RefugoForm() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="numero">Número *</Label>
+                  <Label htmlFor="numero" className="text-emerald-900">Número *</Label>
                   <Input
                     id="numero"
                     type="text"
                     placeholder="Digite o número do estrago"
                     value={form.numero}
                     onChange={(e) => handleChange("numero", e.target.value)}
+                    className="border-emerald-200 focus:border-emerald-400 focus:ring-emerald-200"
                   />
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="observacao">Observação *</Label>
+                  <Label htmlFor="observacao" className="text-emerald-900">Observação *</Label>
                   <Input
                     id="observacao"
                     type="text"
                     placeholder="Descreva o estrago observado"
                     value={form.observacao}
                     onChange={(e) => handleChange("observacao", e.target.value)}
+                    className="border-emerald-200 focus:border-emerald-400 focus:ring-emerald-200"
                   />
                 </div>
 
-                <Button onClick={enviar} className="w-full" size="lg">
+                <Button onClick={enviar} className="w-full bg-gradient-to-r from-emerald-600 to-amber-500 hover:from-emerald-700 hover:to-amber-600 text-white font-semibold shadow-lg hover:shadow-xl transition-all duration-200 hover:-translate-y-0.5" size="lg">
                   Registrar Estrago
                 </Button>
               </CardContent>
@@ -438,10 +560,10 @@ export default function RefugoForm() {
 
             {/* Lista de Registros */}
             {registros.length > 0 && (
-              <Card className="mt-6">
+              <Card className="mt-6 border-emerald-200">
                 <CardHeader>
-                  <CardTitle>Registros Adicionados</CardTitle>
-                  <CardDescription>
+                  <CardTitle className="text-emerald-900">Registros Adicionados</CardTitle>
+                  <CardDescription className="text-emerald-700">
                     {registros.length} registro(s) adicionado(s) neste relatório
                   </CardDescription>
                 </CardHeader>
@@ -450,18 +572,18 @@ export default function RefugoForm() {
                     {registros.map((registro) => (
                       <div
                         key={registro.id}
-                        className="border rounded-lg p-4 hover:bg-muted/50 transition-colors"
+                        className="border border-emerald-200 rounded-lg p-4 hover:bg-emerald-50 transition-colors"
                       >
                         <div className="flex items-start justify-between">
                           <div className="flex-1">
                             <div className="flex items-center space-x-2 mb-2">
-                              <Badge variant="secondary">{registro.etapa}</Badge>
-                              <span className="text-sm text-muted-foreground">
+                              <Badge className="bg-emerald-100 text-emerald-900 border-emerald-300">{registro.etapa}</Badge>
+                              <span className="text-sm text-emerald-700">
                                 Nº {registro.numero}
                               </span>
                             </div>
-                            <p className="text-sm mb-2">{registro.observacao}</p>
-                            <p className="text-xs text-muted-foreground">{registro.data}</p>
+                            <p className="text-sm mb-2 text-emerald-900">{registro.observacao}</p>
+                            <p className="text-xs text-emerald-600">{registro.data}</p>
                           </div>
                         </div>
                       </div>
@@ -474,47 +596,47 @@ export default function RefugoForm() {
 
           {/* Sidebar - Info */}
           <div className="lg:col-span-1">
-            <Card className="sticky top-24">
+            <Card className="sticky top-24 border-emerald-200">
               <CardHeader>
-                <CardTitle>Como Funciona</CardTitle>
+                <CardTitle className="text-emerald-900">Como Funciona</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-2">
-                  <h4 className="font-semibold text-sm">1. Preencha o Formulário</h4>
-                  <p className="text-xs text-muted-foreground">
+                  <h4 className="font-semibold text-sm text-emerald-900">1. Preencha o Formulário</h4>
+                  <p className="text-xs text-emerald-700">
                     Selecione a etapa, informe o número e adicione observações sobre o estrago.
                   </p>
                 </div>
-                <Separator />
+                <Separator className="bg-emerald-200" />
                 <div className="space-y-2">
-                  <h4 className="font-semibold text-sm">2. Registre o Estrago</h4>
-                  <p className="text-xs text-muted-foreground">
+                  <h4 className="font-semibold text-sm text-emerald-900">2. Registre o Estrago</h4>
+                  <p className="text-xs text-emerald-700">
                     Clique em "Registrar Estrago" para adicionar ao relatório.
                   </p>
                 </div>
-                <Separator />
+                <Separator className="bg-emerald-200" />
                 <div className="space-y-2">
-                  <h4 className="font-semibold text-sm">3. Use o Chat</h4>
-                  <p className="text-xs text-muted-foreground">
+                  <h4 className="font-semibold text-sm text-emerald-900">3. Use o Chat</h4>
+                  <p className="text-xs text-emerald-700">
                     Comunique-se com a equipe através do chat integrado para melhor coordenação.
                   </p>
                 </div>
-                <Separator />
+                <Separator className="bg-emerald-200" />
                 <div className="space-y-2">
-                  <h4 className="font-semibold text-sm">4. Gere o PDF</h4>
-                  <p className="text-xs text-muted-foreground">
+                  <h4 className="font-semibold text-sm text-emerald-900">4. Gere o PDF</h4>
+                  <p className="text-xs text-emerald-700">
                     Após adicionar registros, clique em "Gerar PDF" para criar o relatório completo.
                   </p>
                 </div>
               </CardContent>
             </Card>
 
-            <Card className="mt-6 bg-primary/5 border-primary/20">
+            <Card className="mt-6 bg-emerald-50 border-emerald-200">
               <CardHeader>
-                <CardTitle className="text-sm">💡 Dica</CardTitle>
+                <CardTitle className="text-sm text-emerald-900">💡 Dica</CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-emerald-700">
                   O relatório em PDF será gerado automaticamente com todos os registros adicionados, 
                   incluindo data, hora e detalhes de cada estrago registrado.
                 </p>
