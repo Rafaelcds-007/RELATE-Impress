@@ -18,6 +18,7 @@ export default function Login() {
     { id: "1-4", name: "1/4", icon: "📦", description: "Linha de produção 1/4" },
     { id: "aerossol", name: "Aerossol", icon: "💨", description: "Linha de produção de aerossóis" },
     { id: "hibrido", name: "Híbrido", icon: "⚡", description: "Linha de produção híbrida" },
+    { id: "galao", name: "Galão", icon: "🛢", description: "Linha de produção de galões" },
   ];
 
   const handleLogin = (e) => {
