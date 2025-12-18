@@ -1,6 +1,7 @@
 import { useSearchParams, useNavigate, Link } from "react-router-dom";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/lib/supabase";
+import { saveWithExpiry, loadWithExpiry, remove } from "@/lib/storageWithExpiry";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,8 +24,9 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
-import { Factory, ArrowLeft, Download, MessageCircle, Send, X } from "lucide-react";
+import { Factory, ArrowLeft, Download, MessageCircle, Send, X, Trash2, Info, CheckCircle2, AlertCircle } from "lucide-react";
 import jsPDF from "jspdf";
+import brasilataImage from "@/imagem/brazilata.png.png";
 
 export default function RefugoForm() {
   const [params] = useSearchParams();
@@ -53,6 +55,7 @@ export default function RefugoForm() {
   const [form, setForm] = useState({
     etapa: etapas[0],
     numero: "",
+    rotuloLata: "",
     observacao: "",
   });
 
@@ -60,11 +63,16 @@ export default function RefugoForm() {
 
   const [chatInput, setChatInput] = useState("");
   const [chatOpen, setChatOpen] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false);
+  const [divergenciaInput, setDivergenciaInput] = useState("");
+  const [divergencias, setDivergencias] = useState([]);
   const [registros, setRegistros] = useState([]);
   const [newMessageCount, setNewMessageCount] = useState(0);
   const [lastReadMessageId, setLastReadMessageId] = useState(null);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const userName = localStorage.getItem("userName") || "Operador";
+  const messagesEndRef = useRef(null);
+  const scrollAreaRef = useRef(null);
 
   // Função para gerar cor única baseada no nome do usuário
   function getUserColor(senderName) {
@@ -97,6 +105,55 @@ export default function RefugoForm() {
       .slice(0, 2) || name[0]?.toUpperCase() || "?";
   }
 
+  // Função para formatar data/hora da mensagem
+  function formatMessageDateTime(createdAt, fallbackTime) {
+    if (!createdAt && !fallbackTime) {
+      return new Date().toLocaleTimeString("pt-BR", {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+    }
+
+    const messageDate = createdAt ? new Date(createdAt) : new Date();
+    const now = new Date();
+    
+    // Compara apenas as datas (ignorando horas)
+    const messageDay = new Date(messageDate.getFullYear(), messageDate.getMonth(), messageDate.getDate());
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    
+    const isToday = messageDay.getTime() === today.getTime();
+    
+    if (isToday) {
+      // Se for hoje, mostra apenas o horário
+      return createdAt 
+        ? messageDate.toLocaleTimeString("pt-BR", {
+            hour: "2-digit",
+            minute: "2-digit",
+          })
+        : fallbackTime || messageDate.toLocaleTimeString("pt-BR", {
+            hour: "2-digit",
+            minute: "2-digit",
+          });
+    } else {
+      // Se for de outro dia, mostra data + horário
+      const dateStr = messageDate.toLocaleDateString("pt-BR", {
+        day: "2-digit",
+        month: "2-digit",
+      });
+      const timeStr = createdAt
+        ? messageDate.toLocaleTimeString("pt-BR", {
+            hour: "2-digit",
+            minute: "2-digit",
+          })
+        : fallbackTime || messageDate.toLocaleTimeString("pt-BR", {
+            hour: "2-digit",
+            minute: "2-digit",
+          });
+      
+      return `${dateStr} às ${timeStr}`;
+    }
+  }
+
   // Função para solicitar notificação do navegador
   function requestNotificationPermission() {
     if ("Notification" in window && Notification.permission === "default") {
@@ -108,6 +165,131 @@ export default function RefugoForm() {
   useEffect(() => {
     requestNotificationPermission();
   }, []);
+
+  // ========================================
+  // SISTEMA DE RASCUNHO - Restaurar dados ao montar
+  // ========================================
+  useEffect(() => {
+    if (!linha) return;
+
+    const formKey = `draft-form-${linha}`;
+    const registrosKey = `draft-registros-${linha}`;
+    const chatKey = `draft-chat-${linha}`;
+    const divergenciasKey = `draft-divergencias-${linha}`;
+
+    // Restaurar formulário
+    const savedForm = loadWithExpiry(formKey);
+    if (savedForm) {
+      console.log("📋 Restaurando formulário salvo:", savedForm);
+      // Garante que o campo rotuloLata existe (compatibilidade com rascunhos antigos)
+      setForm({
+        etapa: savedForm.etapa || etapas[0],
+        numero: savedForm.numero || "",
+        rotuloLata: savedForm.rotuloLata || "",
+        observacao: savedForm.observacao || "",
+      });
+    }
+
+    // Restaurar registros
+    const savedRegistros = loadWithExpiry(registrosKey);
+    if (savedRegistros && Array.isArray(savedRegistros)) {
+      console.log(`📋 Restaurando ${savedRegistros.length} registro(s) salvo(s)`);
+      setRegistros(savedRegistros);
+    }
+
+    // Restaurar texto do chat (draft)
+    const savedChatInput = loadWithExpiry(chatKey);
+    if (savedChatInput) {
+      console.log("💬 Restaurando texto do chat salvo:", savedChatInput);
+      setChatInput(savedChatInput);
+    }
+
+    // Restaurar divergências
+    const savedDivergencias = loadWithExpiry(divergenciasKey);
+    if (savedDivergencias && Array.isArray(savedDivergencias)) {
+      console.log(`⚠️ Restaurando ${savedDivergencias.length} divergência(s) salva(s)`);
+      setDivergencias(savedDivergencias);
+    }
+  }, [linha]);
+
+  // ========================================
+  // SISTEMA DE RASCUNHO - Salvar formulário automaticamente
+  // ========================================
+  useEffect(() => {
+    if (!linha) return;
+    
+    const formKey = `draft-form-${linha}`;
+    
+    // Salva o formulário sempre que ele mudar
+    // Usa debounce para não salvar a cada tecla digitada
+    const timeoutId = setTimeout(() => {
+      // Só salva se houver conteúdo
+      if (form.numero || form.observacao || form.rotuloLata) {
+        saveWithExpiry(formKey, form);
+      } else {
+        // Se o formulário estiver vazio, remove o rascunho
+        remove(formKey);
+      }
+    }, 500); // Aguarda 500ms após a última mudança
+
+    return () => clearTimeout(timeoutId);
+  }, [form, linha]);
+
+  // ========================================
+  // SISTEMA DE RASCUNHO - Salvar registros automaticamente
+  // ========================================
+  useEffect(() => {
+    if (!linha) return;
+    
+    const registrosKey = `draft-registros-${linha}`;
+    
+    // Salva os registros sempre que mudarem
+    if (registros.length > 0) {
+      saveWithExpiry(registrosKey, registros);
+    } else {
+      // Se não houver registros, remove o rascunho
+      remove(registrosKey);
+    }
+  }, [registros, linha]);
+
+  // ========================================
+  // SISTEMA DE RASCUNHO - Salvar texto do chat automaticamente
+  // ========================================
+  useEffect(() => {
+    if (!linha) return;
+    
+    const chatKey = `draft-chat-${linha}`;
+    
+    // Salva o texto digitado no chat (draft)
+    // Usa debounce para não salvar a cada tecla
+    const timeoutId = setTimeout(() => {
+      if (chatInput.trim()) {
+        saveWithExpiry(chatKey, chatInput);
+      } else {
+        // Se o input estiver vazio, remove o rascunho
+        remove(chatKey);
+      }
+    }, 300); // Aguarda 300ms após a última tecla
+
+    return () => clearTimeout(timeoutId);
+  }, [chatInput, linha]);
+
+  // ========================================
+  // SISTEMA DE RASCUNHO - Salvar divergências automaticamente
+  // ========================================
+  useEffect(() => {
+    if (!linha) return;
+    
+    const divergenciasKey = `draft-divergencias-${linha}`;
+    
+    // Salva as divergências sempre que mudarem
+    if (divergencias.length > 0) {
+      saveWithExpiry(divergenciasKey, divergencias);
+    } else {
+      // Se não houver divergências, remove o rascunho
+      remove(divergenciasKey);
+    }
+  }, [divergencias, linha]);
 
   // Autenticação anônima obrigatória antes de usar Supabase
   useEffect(() => {
@@ -269,6 +451,40 @@ export default function RefugoForm() {
     }
   }, [chatOpen, chatMessages]);
 
+  // Função para rolar até o final
+  const scrollToBottom = () => {
+    setTimeout(() => {
+      // Usa o viewport do ScrollArea do Radix UI
+      if (scrollAreaRef.current) {
+        const viewport = scrollAreaRef.current.querySelector('[data-radix-scroll-area-viewport]');
+        if (viewport) {
+          viewport.scrollTo({
+            top: viewport.scrollHeight,
+            behavior: "smooth"
+          });
+        }
+      }
+      // Fallback: usa o elemento de referência
+      if (messagesEndRef.current) {
+        messagesEndRef.current.scrollIntoView({ behavior: "smooth" });
+      }
+    }, 100);
+  };
+
+  // Scroll automático quando o chat abrir
+  useEffect(() => {
+    if (chatOpen && chatMessages.length > 0) {
+      scrollToBottom();
+    }
+  }, [chatOpen]);
+
+  // Scroll automático quando novas mensagens chegarem
+  useEffect(() => {
+    if (chatMessages.length > 0) {
+      scrollToBottom();
+    }
+  }, [chatMessages]);
+
   function handleChange(field, value) {
     setForm({ ...form, [field]: value });
   }
@@ -284,6 +500,7 @@ export default function RefugoForm() {
       linha,
       etapa: form.etapa,
       numero: form.numero,
+      rotuloLata: form.rotuloLata || "",
       observacao: form.observacao,
       data: new Date().toLocaleString("pt-BR"),
     };
@@ -294,10 +511,52 @@ export default function RefugoForm() {
     setForm({
       etapa: etapas[0],
       numero: "",
+      rotuloLata: "",
       observacao: "",
     });
 
+    // Limpa o rascunho do formulário após adicionar ao relatório
+    remove(`draft-form-${linha}`);
+
     alert("Registro adicionado com sucesso!");
+  }
+
+  function estornarRefugo(registroId) {
+    // Confirmação antes de estornar
+    if (!window.confirm("Tem certeza que deseja estornar este refugo? Esta ação não pode ser desfeita.")) {
+      return;
+    }
+
+    // Remove o registro da lista
+    setRegistros((prev) => prev.filter((reg) => reg.id !== registroId));
+    
+    console.log("🗑️ Refugo estornado:", registroId);
+  }
+
+  function registrarDivergencia() {
+    if (!divergenciaInput.trim()) {
+      alert("Por favor, digite a divergência antes de registrar.");
+      return;
+    }
+
+    const novaDivergencia = {
+      id: Date.now(),
+      texto: divergenciaInput.trim(),
+      status: "pendente",
+      data: new Date().toLocaleString("pt-BR"),
+      responsavel: userName,
+    };
+
+    setDivergencias((prev) => [...prev, novaDivergencia]);
+    setDivergenciaInput("");
+  }
+
+  function marcarDivergenciaComoFeita(divergenciaId) {
+    setDivergencias((prev) =>
+      prev.map((div) =>
+        div.id === divergenciaId ? { ...div, status: "feito", dataResolucao: new Date().toLocaleString("pt-BR") } : div
+      )
+    );
   }
 
   async function enviarMensagem() {
@@ -368,93 +627,170 @@ export default function RefugoForm() {
       // NÃO adiciona no state aqui
       // Quem adiciona é o Realtime
       setChatInput("");
+      // Limpa o rascunho do chat após enviar
+      remove(`draft-chat-${linha}`);
+      // Scroll para o final após enviar (o Realtime vai adicionar a mensagem)
+      setTimeout(() => scrollToBottom(), 300);
     } catch (err) {
       console.error("❌ Erro inesperado:", err);
       alert(`Erro inesperado: ${err.message}`);
     }
   }
 
+  // Função auxiliar para gerar resumo por etapa e rótulo
+  // Soma o número de latas estragadas (campo "numero") ao invés de contar registros
+  function gerarResumo(registros) {
+    const resumoMap = {};
+
+    registros.forEach((r) => {
+      const etapa = r.etapa;
+      const rotulo = r.rotuloLata || "Sem rótulo";
+      // Converte o campo "numero" para número e soma (usa 0 se não for um número válido)
+      const numeroLatas = Number(r.numero) || 0;
+
+      if (!resumoMap[etapa]) {
+        resumoMap[etapa] = {
+          etapa,
+          total: 0,
+          rotulos: {},
+        };
+      }
+
+      // Soma o número de latas estragadas ao total da etapa
+      resumoMap[etapa].total += numeroLatas;
+
+      if (!resumoMap[etapa].rotulos[rotulo]) {
+        resumoMap[etapa].rotulos[rotulo] = 0;
+      }
+      // Soma o número de latas estragadas para este rótulo
+      resumoMap[etapa].rotulos[rotulo] += numeroLatas;
+    });
+
+    return Object.values(resumoMap);
+  }
+
   function gerarPDF() {
     if (registros.length === 0) {
-      alert("Não há registros para gerar o PDF. Adicione pelo menos um registro primeiro.");
+      alert("Não há registros para gerar o PDF.");
       return;
     }
 
     const doc = new jsPDF();
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();
-    let yPosition = 20;
+    let y = 20;
 
-    // Título
-    doc.setFontSize(18);
-    doc.text("Relatório de Estragos - Linha de Montagem", pageWidth / 2, yPosition, {
-      align: "center",
-    });
-    yPosition += 10;
+    // ===== LOGO =====
+    // Logo posicionada no canto superior direito, mantendo proporções corretas
+    try {
+      // Posição: x no canto direito (largura da página - largura da logo - margem), y no topo
+      // Dimensões ajustadas: largura reduzida e altura proporcional para não distorcer
+      // A logo é mais larga que alta, então mantendo proporção aproximada de 4:1
+      doc.addImage(brasilataImage, "PNG", pageWidth - 125, 0.5, 40, 35);
+    } catch (error) {
+      console.warn("Erro ao carregar logo:", error);
+      // Continua sem o logo se houver erro
+    }
 
-    // Linha
-    doc.setFontSize(14);
-    doc.text(`Linha: ${linha}`, pageWidth / 2, yPosition, { align: "center" });
-    yPosition += 15;
+    // ===== TÍTULO =====
+    doc.setFontSize(16);
+    doc.setFont(undefined, "bold");
+    doc.text("Relatório de Estragos - Linha de Montagem", pageWidth / 2, y + 10, { align: "center" });
 
-    // Data do relatório
+    y += 25;
+
+    // ===== SUBTÍTULO =====
+    doc.setFontSize(11);
+    doc.setFont(undefined, "normal");
+    doc.text(`Linha: ${linha}`, pageWidth / 2, y, { align: "center" });
+    y += 6;
+    doc.text(`Data: ${new Date().toLocaleString("pt-BR")}`, pageWidth / 2, y, { align: "center" });
+
+    y += 10;
+    doc.line(20, y, pageWidth - 20, y);
+    y += 10;
+
+    // ===== TOTAL GERAL =====
+    const totalGeral = registros.reduce((sum, r) => sum + (Number(r.numero) || 0), 0);
+    doc.setFontSize(13);
+    doc.setFont(undefined, "bold");
+    doc.text(`Total de Latas Estragadas: ${totalGeral}`, 20, y);
+    y += 10;
+    
+    doc.line(20, y, pageWidth - 20, y);
+    y += 10;
+
+    // ===== RESUMO =====
+    doc.setFontSize(13);
+    doc.setFont(undefined, "bold");
+    doc.text("Resumo de Estragos (por Etapa e Rótulo)", 20, y);
+    y += 8;
+
+    const resumo = gerarResumo(registros);
+
     doc.setFontSize(10);
-    doc.text(
-      `Data do Relatório: ${new Date().toLocaleString("pt-BR")}`,
-      pageWidth / 2,
-      yPosition,
-      { align: "center" }
-    );
-    yPosition += 15;
+    doc.setFont(undefined, "normal");
 
-    // Separador
-    doc.line(20, yPosition, pageWidth - 20, yPosition);
-    yPosition += 10;
+    resumo.forEach((item) => {
+      doc.setFont(undefined, "bold");
+      doc.text(`${item.etapa} — Total: ${item.total}`, 20, y);
+      y += 6;
 
-    // Registros
-    doc.setFontSize(12);
-    registros.forEach((registro, index) => {
-      if (yPosition > pageHeight - 40) {
+      doc.setFont(undefined, "normal");
+      Object.entries(item.rotulos).forEach(([rotulo, total]) => {
+        doc.text(`• ${rotulo}: ${total}`, 25, y);
+        y += 5;
+      });
+
+      y += 4;
+    });
+
+    // ===== NOVA PÁGINA =====
+    doc.addPage();
+    y = 20;
+
+    // ===== DETALHES =====
+    doc.setFontSize(13);
+    doc.setFont(undefined, "bold");
+    doc.text("Registros Detalhados", 20, y);
+    y += 10;
+
+    registros.forEach((r, i) => {
+      if (y > pageHeight - 30) {
         doc.addPage();
-        yPosition = 20;
+        y = 20;
       }
 
-      doc.setFontSize(12);
       doc.setFont(undefined, "bold");
-      doc.text(`Registro ${index + 1}:`, 20, yPosition);
-      yPosition += 7;
+      doc.text(`Registro ${i + 1}`, 20, y);
+      y += 6;
 
       doc.setFont(undefined, "normal");
       doc.setFontSize(10);
-      doc.text(`Etapa: ${registro.etapa}`, 25, yPosition);
-      yPosition += 6;
-      doc.text(`Número: ${registro.numero}`, 25, yPosition);
-      yPosition += 6;
-      doc.text(`Observação: ${registro.observacao}`, 25, yPosition);
-      yPosition += 6;
-      doc.text(`Data/Hora: ${registro.data}`, 25, yPosition);
-      yPosition += 10;
+      doc.text(`Etapa: ${r.etapa}`, 25, y); y += 5;
+      doc.text(`Número: ${r.numero}`, 25, y); y += 5;
+      doc.text(`Rótulo: ${r.rotuloLata || "-"}`, 25, y); y += 5;
+      doc.text(`Observação: ${r.observacao}`, 25, y); y += 5;
+      doc.text(`Data/Hora: ${r.data}`, 25, y); y += 8;
 
-      if (index < registros.length - 1) {
-        doc.line(20, yPosition, pageWidth - 20, yPosition);
-        yPosition += 5;
-      }
+      doc.line(20, y, pageWidth - 20, y);
+      y += 5;
     });
 
-    // Rodapé
+    // ===== RODAPÉ =====
     const totalPages = doc.internal.pages.length - 1;
     for (let i = 1; i <= totalPages; i++) {
       doc.setPage(i);
       doc.setFontSize(8);
       doc.text(
-        `Página ${i} de ${totalPages}`,
+        `Página ${i} de ${totalPages} — Brazilata`,
         pageWidth / 2,
         pageHeight - 10,
         { align: "center" }
       );
     }
 
-    doc.save(`relatorio-estragos-${linha}-${new Date().toISOString().split("T")[0]}.pdf`);
+    doc.save(`relatorio-estragos-${linha}.pdf`);
   }
 
   return (
@@ -502,7 +838,7 @@ export default function RefugoForm() {
                     )}
                   </DialogDescription>
                 </DialogHeader>
-                <ScrollArea className="flex-1 pr-4">
+                <ScrollArea ref={scrollAreaRef} className="flex-1 pr-4">
                   <div className="space-y-4">
                     {chatMessages.map((msg) => {
                       const isOwnMessage = msg.sender === userName;
@@ -541,15 +877,7 @@ export default function RefugoForm() {
                                 {msg.message}
                               </p>
                               <p className={`text-xs mt-1 ${isOwnMessage ? "text-white/80" : "text-emerald-700"}`}>
-                                {msg.created_at
-                                  ? new Date(msg.created_at).toLocaleTimeString("pt-BR", {
-                                      hour: "2-digit",
-                                      minute: "2-digit",
-                                    })
-                                  : msg.time || new Date().toLocaleTimeString("pt-BR", {
-                                      hour: "2-digit",
-                                      minute: "2-digit",
-                                    })}
+                                {formatMessageDateTime(msg.created_at, msg.time)}
                               </p>
                             </div>
                             {isOwnMessage && (
@@ -564,6 +892,7 @@ export default function RefugoForm() {
                         </div>
                       );
                     })}
+                    <div ref={messagesEndRef} />
                   </div>
                 </ScrollArea>
                 <Separator className="bg-emerald-200" />
@@ -640,6 +969,18 @@ export default function RefugoForm() {
                 </div>
 
                 <div className="space-y-2">
+                  <Label htmlFor="rotuloLata" className="text-emerald-900">Rótulo Lata</Label>
+                  <Input
+                    id="rotuloLata"
+                    type="text"
+                    placeholder="Digite o rótulo da lata estragada"
+                    value={form.rotuloLata}
+                    onChange={(e) => handleChange("rotuloLata", e.target.value)}
+                    className="border-emerald-200 focus:border-emerald-400 focus:ring-emerald-200"
+                  />
+                </div>
+
+                <div className="space-y-2">
                   <Label htmlFor="observacao" className="text-emerald-900">Observação *</Label>
                   <Input
                     id="observacao"
@@ -673,17 +1014,31 @@ export default function RefugoForm() {
                         key={registro.id}
                         className="border border-emerald-200 rounded-lg p-4 hover:bg-emerald-50 transition-colors"
                       >
-                        <div className="flex items-start justify-between">
+                        <div className="flex items-start justify-between gap-4">
                           <div className="flex-1">
                             <div className="flex items-center space-x-2 mb-2">
                               <Badge className="bg-emerald-100 text-emerald-900 border-emerald-300">{registro.etapa}</Badge>
                               <span className="text-sm text-emerald-700">
                                 Nº {registro.numero}
                               </span>
+                              {registro.rotuloLata && (
+                                <Badge variant="outline" className="bg-amber-50 text-amber-900 border-amber-300">
+                                  🏷️ {registro.rotuloLata}
+                                </Badge>
+                              )}
                             </div>
                             <p className="text-sm mb-2 text-emerald-900">{registro.observacao}</p>
                             <p className="text-xs text-emerald-600">{registro.data}</p>
                           </div>
+                          <Button
+                            onClick={() => estornarRefugo(registro.id)}
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 text-red-500 hover:text-red-700 hover:bg-red-50 flex-shrink-0"
+                            title="Estornar refugo"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
                         </div>
                       </div>
                     ))}
@@ -693,54 +1048,170 @@ export default function RefugoForm() {
             )}
           </div>
 
-          {/* Sidebar - Info */}
-          <div className="lg:col-span-1">
-            <Card className="sticky top-24 border-emerald-200">
-              <CardHeader>
-                <CardTitle className="text-emerald-900">Como Funciona</CardTitle>
+          {/* Sidebar */}
+          <div className="lg:col-span-1 space-y-6">
+            {/* Card de Divergências */}
+            <Card className="sticky top-24 border-2 border-red-300 bg-gradient-to-br from-red-50 via-amber-50 to-emerald-50 shadow-lg">
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2 text-red-700">
+                  <AlertCircle className="h-5 w-5 text-red-600 animate-pulse" />
+                  Divergências
+                </CardTitle>
+                <CardDescription className="text-red-600 text-xs font-medium">
+                  Registre divergências urgentes que precisam de atenção
+                </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-2">
-                  <h4 className="font-semibold text-sm text-emerald-900">1. Preencha o Formulário</h4>
-                  <p className="text-xs text-emerald-700">
-                    Selecione a etapa, informe o número e adicione observações sobre o estrago.
-                  </p>
+                  <Input
+                    placeholder="Descreva a divergência..."
+                    value={divergenciaInput}
+                    onChange={(e) => setDivergenciaInput(e.target.value)}
+                    onKeyPress={(e) => {
+                      if (e.key === "Enter") {
+                        registrarDivergencia();
+                      }
+                    }}
+                    className="border-red-200 focus:border-red-400 focus:ring-red-200 bg-white"
+                  />
+                  <Button
+                    onClick={registrarDivergencia}
+                    className="w-full bg-gradient-to-r from-red-500 to-amber-500 hover:from-red-600 hover:to-amber-600 text-white font-semibold shadow-md hover:shadow-lg transition-all"
+                    size="sm"
+                  >
+                    Registrar Divergência
+                  </Button>
                 </div>
-                <Separator className="bg-emerald-200" />
-                <div className="space-y-2">
-                  <h4 className="font-semibold text-sm text-emerald-900">2. Registre o Estrago</h4>
-                  <p className="text-xs text-emerald-700">
-                    Clique em "Registrar Estrago" para adicionar ao relatório.
+
+                {/* Lista de Divergências */}
+                {divergencias.length > 0 && (
+                  <div className="space-y-3 max-h-96 overflow-y-auto pr-2">
+                    {divergencias.map((div) => (
+                      <div
+                        key={div.id}
+                        className={`rounded-lg p-3 border-2 transition-all ${
+                          div.status === "pendente"
+                            ? "bg-white border-red-300 shadow-md animate-pulse"
+                            : "bg-emerald-50 border-emerald-300 opacity-75"
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2 mb-1">
+                              {div.status === "pendente" ? (
+                                <Badge className="bg-red-500 text-white border-red-600 text-xs">
+                                  Pendente
+                                </Badge>
+                              ) : (
+                                <Badge className="bg-emerald-500 text-white border-emerald-600 text-xs">
+                                  Resolvido
+                                </Badge>
+                              )}
+                              <span className="text-xs text-emerald-700">
+                                {div.responsavel}
+                              </span>
+                            </div>
+                            <p className={`text-sm mb-1 ${div.status === "pendente" ? "text-emerald-900 font-medium" : "text-emerald-700 line-through"}`}>
+                              {div.texto}
+                            </p>
+                            <p className="text-xs text-emerald-600">
+                              {div.data}
+                              {div.dataResolucao && ` • Resolvido: ${div.dataResolucao}`}
+                            </p>
+                          </div>
+                          {div.status === "pendente" && (
+                            <Button
+                              onClick={() => marcarDivergenciaComoFeita(div.id)}
+                              size="sm"
+                              className="bg-emerald-500 hover:bg-emerald-600 text-white flex-shrink-0"
+                              title="Marcar como resolvido"
+                            >
+                              <CheckCircle2 className="h-4 w-4" />
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {divergencias.length === 0 && (
+                  <p className="text-xs text-center text-emerald-600 py-4">
+                    Nenhuma divergência registrada
                   </p>
-                </div>
-                <Separator className="bg-emerald-200" />
-                <div className="space-y-2">
-                  <h4 className="font-semibold text-sm text-emerald-900">3. Use o Chat</h4>
-                  <p className="text-xs text-emerald-700">
-                    Comunique-se com a equipe através do chat integrado para melhor coordenação.
-                  </p>
-                </div>
-                <Separator className="bg-emerald-200" />
-                <div className="space-y-2">
-                  <h4 className="font-semibold text-sm text-emerald-900">4. Gere o PDF</h4>
-                  <p className="text-xs text-emerald-700">
-                    Após adicionar registros, clique em "Gerar PDF" para criar o relatório completo.
-                  </p>
-                </div>
+                )}
               </CardContent>
             </Card>
 
-            <Card className="mt-6 bg-emerald-50 border-emerald-200">
-              <CardHeader>
-                <CardTitle className="text-sm text-emerald-900">💡 Dica</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-xs text-emerald-700">
-                  O relatório em PDF será gerado automaticamente com todos os registros adicionados, 
-                  incluindo data, hora e detalhes de cada estrago registrado.
-                </p>
-              </CardContent>
-            </Card>
+            {/* Botão de Informação */}
+            <div className="flex justify-center">
+              <Dialog open={infoOpen} onOpenChange={setInfoOpen}>
+                <DialogTrigger asChild>
+                  <Button 
+                    variant="outline" 
+                    size="icon" 
+                    className="w-12 h-12 rounded-full bg-blue-500 hover:bg-blue-600 text-white border-blue-600 shadow-lg hover:shadow-xl transition-all"
+                    title="Informações"
+                  >
+                    <Info className="h-6 w-6" />
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="max-w-md max-h-[80vh] overflow-y-auto">
+                  <DialogHeader>
+                    <DialogTitle className="flex items-center gap-2 text-emerald-900">
+                      <div className="flex items-center justify-center w-6 h-6 rounded-full bg-blue-500 text-white">
+                        <Info className="h-4 w-4" />
+                      </div>
+                      Informações
+                    </DialogTitle>
+                  </DialogHeader>
+                  <div className="space-y-4 mt-4">
+                    <div className="space-y-2">
+                      <h4 className="font-semibold text-sm text-emerald-900">Como Funciona</h4>
+                      <div className="space-y-2 pl-2">
+                        <div className="space-y-1">
+                          <h5 className="font-semibold text-xs text-emerald-900">1. Preencha o Formulário</h5>
+                          <p className="text-xs text-emerald-700">
+                            Selecione a etapa, informe o número e adicione observações sobre o estrago.
+                          </p>
+                        </div>
+                        <Separator className="bg-emerald-200" />
+                        <div className="space-y-1">
+                          <h5 className="font-semibold text-xs text-emerald-900">2. Registre o Estrago</h5>
+                          <p className="text-xs text-emerald-700">
+                            Clique em "Registrar Estrago" para adicionar ao relatório.
+                          </p>
+                        </div>
+                        <Separator className="bg-emerald-200" />
+                        <div className="space-y-1">
+                          <h5 className="font-semibold text-xs text-emerald-900">3. Use o Chat</h5>
+                          <p className="text-xs text-emerald-700">
+                            Comunique-se com a equipe através do chat integrado para melhor coordenação.
+                          </p>
+                        </div>
+                        <Separator className="bg-emerald-200" />
+                        <div className="space-y-1">
+                          <h5 className="font-semibold text-xs text-emerald-900">4. Gere o PDF</h5>
+                          <p className="text-xs text-emerald-700">
+                            Após adicionar registros, clique em "Gerar PDF" para criar o relatório completo.
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                    <Separator className="bg-emerald-200" />
+                    <div className="space-y-2">
+                      <h4 className="font-semibold text-sm text-emerald-900 flex items-center gap-2">
+                        <span>💡</span> Dica
+                      </h4>
+                      <p className="text-xs text-emerald-700 pl-6">
+                        O relatório em PDF será gerado automaticamente com todos os registros adicionados, 
+                        incluindo data, hora e detalhes de cada estrago registrado.
+                      </p>
+                    </div>
+                  </div>
+                </DialogContent>
+              </Dialog>
+            </div>
           </div>
         </div>
       </div>
