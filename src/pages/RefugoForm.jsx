@@ -63,6 +63,7 @@ export default function RefugoForm() {
   const [registros, setRegistros] = useState([]);
   const [newMessageCount, setNewMessageCount] = useState(0);
   const [lastReadMessageId, setLastReadMessageId] = useState(null);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
   const userName = localStorage.getItem("userName") || "Operador";
 
   // Função para gerar cor única baseada no nome do usuário
@@ -108,16 +109,63 @@ export default function RefugoForm() {
     requestNotificationPermission();
   }, []);
 
+  // Autenticação anônima obrigatória antes de usar Supabase
   useEffect(() => {
-    // Verifica se linha existe e se Supabase está configurado
+    async function authenticateUser() {
+      if (!supabase) {
+        console.warn("Supabase não configurado");
+        return;
+      }
+
+      try {
+        // Verifica se já está autenticado
+        const { data: { session } } = await supabase.auth.getSession();
+        
+        if (session) {
+          console.log("✅ Usuário já autenticado:", session.user.id);
+          setIsAuthenticated(true);
+          return;
+        }
+
+        // Se não está autenticado, faz signIn anônimo
+        console.log("🔐 Autenticando usuário anonimamente...");
+        const { data, error } = await supabase.auth.signInAnonymously();
+
+        if (error) {
+          console.error("❌ Erro ao autenticar:", error);
+          alert(`Erro de autenticação: ${error.message}. Verifique a configuração do Supabase.`);
+          return;
+        }
+
+        if (data?.user) {
+          console.log("✅ Autenticação anônima bem-sucedida:", data.user.id);
+          setIsAuthenticated(true);
+        }
+      } catch (err) {
+        console.error("❌ Erro inesperado na autenticação:", err);
+        alert(`Erro ao autenticar: ${err.message}`);
+      }
+    }
+
+    authenticateUser();
+  }, []);
+
+  useEffect(() => {
+    // Verifica se linha existe, Supabase está configurado E usuário está autenticado
     const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
     
     console.log("Configurando chat para linha:", linha);
     console.log("Supabase URL:", supabaseUrl ? "Configurado" : "Não configurado");
     console.log("Supabase client:", supabase ? "Disponível" : "Indisponível");
+    console.log("Usuário autenticado:", isAuthenticated);
     
     if (!linha || !supabaseUrl || !supabase) {
       console.warn("Chat não configurado: linha, URL ou cliente Supabase ausente");
+      return;
+    }
+
+    if (!isAuthenticated) {
+      console.warn("⚠️ Aguardando autenticação antes de configurar chat...");
       return;
     }
 
@@ -211,7 +259,7 @@ export default function RefugoForm() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [linha, chatOpen, userName]);
+  }, [linha, chatOpen, userName, isAuthenticated]);
 
   // Quando o chat abre, marcar todas as mensagens como lidas
   useEffect(() => {
@@ -256,6 +304,29 @@ export default function RefugoForm() {
     if (!chatInput.trim()) return;
     if (!linha) return;
 
+    // Verifica autenticação antes de enviar
+    if (!supabase) {
+      alert("Supabase não configurado");
+      return;
+    }
+
+    if (!isAuthenticated) {
+      alert("Usuário não autenticado. Aguarde alguns instantes e tente novamente.");
+      return;
+    }
+
+    // Verifica se realmente está autenticado (verificação dupla)
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) {
+      console.warn("⚠️ Sessão não encontrada, tentando reautenticar...");
+      const { error: authError } = await supabase.auth.signInAnonymously();
+      if (authError) {
+        console.error("❌ Erro ao reautenticar:", authError);
+        alert(`Erro de autenticação: ${authError.message}`);
+        return;
+      }
+    }
+
     try {
       const novaMensagem = {
         linha,
@@ -263,21 +334,43 @@ export default function RefugoForm() {
         message: chatInput,
       };
 
+      console.log("📤 Enviando mensagem:", novaMensagem);
+      console.log("🔐 Usuário autenticado:", session?.user?.id || "Não identificado");
+
       const { error } = await supabase
         .from("messages")
         .insert(novaMensagem);
 
       if (error) {
-        console.error("Erro ao enviar mensagem:", error);
-        alert("Erro ao enviar mensagem");
+        console.error("❌ Erro ao enviar mensagem:", error);
+        console.error("Detalhes completos:", {
+          message: error.message,
+          details: error.details,
+          hint: error.hint,
+          code: error.code,
+        });
+        
+        // Mensagem de erro mais específica
+        let errorMsg = "Erro ao enviar mensagem";
+        if (error.code === "42501") {
+          errorMsg = "Erro de permissão: Verifique se as políticas RLS estão corretas e se você está autenticado.";
+        } else if (error.code === "PGRST301") {
+          errorMsg = "Erro de RLS: Você não tem permissão para inserir mensagens.";
+        } else {
+          errorMsg = `Erro: ${error.message}`;
+        }
+        
+        alert(errorMsg);
         return;
       }
 
+      console.log("✅ Mensagem enviada com sucesso");
       // NÃO adiciona no state aqui
       // Quem adiciona é o Realtime
       setChatInput("");
     } catch (err) {
-      console.error("Erro inesperado:", err);
+      console.error("❌ Erro inesperado:", err);
+      alert(`Erro inesperado: ${err.message}`);
     }
   }
 
