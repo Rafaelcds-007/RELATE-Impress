@@ -157,79 +157,60 @@ export default function RefugoForm() {
     loadMessages();
 
     // Realtime listener
-    try {
-      const channelName = "chat-" + linha;
-      console.log("Configurando realtime channel:", channelName);
-      
-      const channel = supabase
-        .channel(channelName)
-        .on(
-          "postgres_changes",
-          {
-            event: "INSERT",
-            schema: "public",
-            table: "messages",
-            filter: `linha=eq.${linha}`,
-          },
-          (payload) => {
-            console.log("Nova mensagem recebida via realtime:", payload);
-            // Evita duplicação verificando se a mensagem já existe
-            setChatMessages((prev) => {
-              const exists = prev.some((msg) => msg.id === payload.new.id);
-              if (exists) {
-                console.log("Mensagem já existe, ignorando duplicata");
-                return prev;
-              }
-              
-              const newMessage = payload.new;
-              const isOwnMessage = newMessage.sender === userName;
-              
-              console.log("Adicionando nova mensagem:", newMessage, "É própria:", isOwnMessage);
-              
-              // Se o chat estiver fechado e não for mensagem própria, adicionar notificação
-              if (!chatOpen && !isOwnMessage) {
-                setNewMessageCount((prev) => prev + 1);
-                
-                // Notificação do navegador
-                if ("Notification" in window && Notification.permission === "granted") {
-                  new Notification(`Nova mensagem de ${newMessage.sender}`, {
-                    body: newMessage.message,
-                    icon: "/favicon.ico",
-                    tag: `chat-${linha}`,
-                  });
-                }
-              }
-              
-              // Se o chat estiver aberto, marcar como lida
-              if (chatOpen) {
-                setLastReadMessageId(newMessage.id);
-                setNewMessageCount(0);
-              }
-              
-              return [...prev, newMessage];
-            });
-          }
-        )
-        .subscribe((status) => {
-          console.log("Status da subscription realtime:", status);
-          if (status === "SUBSCRIBED") {
-            console.log("✅ Realtime conectado com sucesso!");
-          } else if (status === "CHANNEL_ERROR") {
-            console.error("❌ Erro no canal realtime");
-          } else if (status === "TIMED_OUT") {
-            console.error("⏱️ Timeout na conexão realtime");
-          } else if (status === "CLOSED") {
-            console.warn("🔒 Canal realtime fechado");
-          }
-        });
+    if (!linha) return;
 
-      return () => {
-        console.log("Removendo canal realtime:", channelName);
-        supabase.removeChannel(channel);
-      };
-    } catch (error) {
-      console.error("Erro ao configurar realtime:", error);
-    }
+    const channel = supabase
+      .channel(`messages-${linha}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "messages",
+          filter: `linha=eq.${linha}`,
+        },
+        (payload) => {
+          console.log("Mensagem recebida:", payload.new);
+          const newMessage = payload.new;
+          const isOwnMessage = newMessage.sender === userName;
+          
+          // Evita duplicação verificando se a mensagem já existe
+          setChatMessages((prev) => {
+            const exists = prev.some((msg) => msg.id === payload.new.id);
+            if (exists) {
+              console.log("Mensagem já existe, ignorando duplicata");
+              return prev;
+            }
+            
+            // Se o chat estiver fechado e não for mensagem própria, adicionar notificação
+            if (!chatOpen && !isOwnMessage) {
+              setNewMessageCount((prev) => prev + 1);
+              
+              // Notificação do navegador
+              if ("Notification" in window && Notification.permission === "granted") {
+                new Notification(`Nova mensagem de ${newMessage.sender}`, {
+                  body: newMessage.message,
+                  icon: "/favicon.ico",
+                  tag: `chat-${linha}`,
+                });
+              }
+            }
+            
+            // Se o chat estiver aberto, marcar como lida
+            if (chatOpen) {
+              setLastReadMessageId(newMessage.id);
+              setNewMessageCount(0);
+            }
+            
+            return [...prev, newMessage];
+          });
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, [linha, chatOpen, userName]);
 
   // Quando o chat abre, marcar todas as mensagens como lidas
@@ -272,51 +253,31 @@ export default function RefugoForm() {
   }
 
   async function enviarMensagem() {
-    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
     if (!chatInput.trim()) return;
-    
-    if (!linha || !supabaseUrl || !supabase) {
-      console.warn("Supabase não configurado. Usando modo local.");
-      // Se Supabase não estiver configurado, adiciona mensagem localmente
-      const novaMensagem = {
-        id: Date.now(),
-        sender: userName,
-        message: chatInput,
-        created_at: new Date().toISOString(),
-        time: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
-      };
-      setChatMessages((prev) => [...prev, novaMensagem]);
-      setChatInput("");
-      return;
-    }
-    
+    if (!linha) return;
+
     try {
       const novaMensagem = {
         linha,
         sender: userName,
         message: chatInput,
       };
-      
-      console.log("Enviando mensagem:", novaMensagem);
-      const { data, error } = await supabase.from("messages").insert(novaMensagem).select();
-      
+
+      const { error } = await supabase
+        .from("messages")
+        .insert(novaMensagem);
+
       if (error) {
         console.error("Erro ao enviar mensagem:", error);
-        console.error("Detalhes do erro:", {
-          message: error.message,
-          details: error.details,
-          hint: error.hint,
-          code: error.code
-        });
-        alert(`Erro ao enviar mensagem: ${error.message}. Verifique a configuração do Supabase e as políticas RLS.`);
+        alert("Erro ao enviar mensagem");
         return;
       }
-      
-      console.log("Mensagem enviada com sucesso:", data);
+
+      // NÃO adiciona no state aqui
+      // Quem adiciona é o Realtime
       setChatInput("");
-    } catch (error) {
-      console.error("Erro ao enviar mensagem:", error);
-      alert(`Erro ao enviar mensagem: ${error.message}. Verifique a configuração do Supabase.`);
+    } catch (err) {
+      console.error("Erro inesperado:", err);
     }
   }
 

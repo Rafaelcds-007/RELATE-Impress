@@ -166,3 +166,4 @@ SELECT * FROM pg_policies WHERE tablename = 'messages';
 5. **Funciona no mesmo dispositivo mas não entre dispositivos**
    - Solução: Problema de Realtime ou RLS bloqueando leitura
 
+
