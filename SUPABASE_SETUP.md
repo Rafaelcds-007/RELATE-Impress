@@ -113,6 +113,50 @@ No Supabase Dashboard, vá em **Authentication** → **Policies** e crie políti
 - Allowed operation: `DELETE`
 - Policy definition: `true`
 
+### Tabela `divergencias` (Divergências)
+
+Crie também a tabela `divergencias` para sincronizar divergências entre dispositivos:
+
+```sql
+CREATE TABLE divergencias (
+  id BIGSERIAL PRIMARY KEY,
+  linha TEXT NOT NULL,
+  texto TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pendente',
+  responsavel TEXT NOT NULL,
+  data TEXT NOT NULL,
+  data_resolucao TEXT,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Habilitar Realtime para sincronização em tempo real
+ALTER PUBLICATION supabase_realtime ADD TABLE divergencias;
+
+-- Criar índices para melhor performance
+CREATE INDEX idx_divergencias_linha ON divergencias(linha);
+CREATE INDEX idx_divergencias_status ON divergencias(status);
+CREATE INDEX idx_divergencias_created_at ON divergencias(created_at);
+```
+
+**Configurar Row Level Security (RLS) para a tabela `divergencias`:**
+
+No Supabase Dashboard, vá em **Authentication** → **Policies** e crie políticas para a tabela `divergencias`:
+
+**Política de SELECT (Ler divergências):**
+- Policy name: `Permitir leitura de divergências`
+- Allowed operation: `SELECT`
+- Policy definition: `true`
+
+**Política de INSERT (Criar divergências):**
+- Policy name: `Permitir inserção de divergências`
+- Allowed operation: `INSERT`
+- Policy definition: `true`
+
+**Política de UPDATE (Atualizar divergências):**
+- Policy name: `Permitir atualização de divergências`
+- Allowed operation: `UPDATE`
+- Policy definition: `true`
+
 ## Como Funciona
 
 1. Quando o componente carrega, ele busca todas as mensagens da linha atual

@@ -207,11 +207,14 @@ export default function RefugoForm() {
       setChatInput(savedChatInput);
     }
 
-    // Restaurar divergências
-    const savedDivergencias = loadWithExpiry(divergenciasKey);
-    if (savedDivergencias && Array.isArray(savedDivergencias)) {
-      console.log(`⚠️ Restaurando ${savedDivergencias.length} divergência(s) salva(s)`);
-      setDivergencias(savedDivergencias);
+    // Carregar divergências do localStorage (fallback quando não há Supabase)
+    // As divergências do Supabase serão carregadas em outro useEffect após autenticação
+    if (!supabase) {
+      const savedDivergencias = loadWithExpiry(divergenciasKey);
+      if (savedDivergencias && Array.isArray(savedDivergencias)) {
+        console.log(`⚠️ Restaurando ${savedDivergencias.length} divergência(s) do localStorage`);
+        setDivergencias(savedDivergencias);
+      }
     }
   }, [linha]);
 
@@ -271,6 +274,52 @@ export default function RefugoForm() {
 
     loadRegistros();
   }, [linha, isAuthenticated]);
+
+  // ========================================
+  // CARREGAR DIVERGÊNCIAS DO SUPABASE após autenticação
+  // ========================================
+  useEffect(() => {
+    if (!linha || !supabase) return;
+
+    async function loadDivergencias() {
+      const { data, error } = await supabase
+        .from("divergencias")
+        .select("*")
+        .eq("linha", linha)
+        .order("created_at", { ascending: true });
+
+      if (error) {
+        console.error("Erro ao carregar divergências:", error);
+        // Fallback: tenta carregar do localStorage
+        const divergenciasKey = `draft-divergencias-${linha}`;
+        const savedDivergencias = loadWithExpiry(divergenciasKey);
+        if (savedDivergencias && Array.isArray(savedDivergencias)) {
+          console.log(`⚠️ Restaurando ${savedDivergencias.length} divergência(s) do localStorage (fallback)`);
+          setDivergencias(savedDivergencias);
+        }
+        return;
+      }
+
+      const divergenciasFormatadas = data.map((div) => ({
+        id: div.id,
+        texto: div.texto,
+        status: div.status,
+        data: div.data,
+        responsavel: div.responsavel,
+        dataResolucao: div.data_resolucao,
+      }));
+
+      console.log(`⚠️ Carregadas ${divergenciasFormatadas.length} divergência(s) do Supabase`);
+      setDivergencias(divergenciasFormatadas);
+    }
+
+    // 🔥 espera a sessão existir
+    supabase.auth.getSession().then(({ data }) => {
+      if (data.session) {
+        loadDivergencias();
+      }
+    });
+  }, [linha]);
 
   // ========================================
   // SISTEMA DE RASCUNHO - Salvar formulário automaticamente
@@ -580,6 +629,108 @@ export default function RefugoForm() {
     };
   }, [supabase, isAuthenticated, linha]);
 
+  // ========================================
+  // REALTIME - Sincronização de Divergências entre dispositivos
+  // ========================================
+  useEffect(() => {
+    if (!supabase || !linha) {
+      return;
+    }
+
+    console.log("🔄 Configurando Realtime para divergências");
+
+    let channel = null;
+
+    // 🔥 espera a sessão existir antes de configurar o listener
+    supabase.auth.getSession().then(({ data }) => {
+      if (!data.session) {
+        console.warn("⚠️ Sessão não encontrada, Realtime de divergências não será configurado");
+        return;
+      }
+
+      channel = supabase
+        .channel("divergencias-realtime")
+        .on(
+          "postgres_changes",
+          {
+            event: "INSERT",
+            schema: "public",
+            table: "divergencias",
+          },
+          (payload) => {
+            console.log("⚠️ Nova divergência recebida via Realtime:", payload.new);
+            const novaDivergencia = payload.new;
+            
+            // Filtra apenas divergências da linha atual
+            if (novaDivergencia.linha !== linha) {
+              return;
+            }
+            
+            // Converte do formato do banco para o formato local
+            const divergenciaFormatada = {
+              id: novaDivergencia.id,
+              texto: novaDivergencia.texto,
+              status: novaDivergencia.status,
+              data: novaDivergencia.data,
+              responsavel: novaDivergencia.responsavel,
+              dataResolucao: novaDivergencia.data_resolucao || null,
+            };
+
+            // Adiciona a nova divergência (evita duplicação)
+            setDivergencias((prev) => {
+              const exists = prev.some((div) => div.id === divergenciaFormatada.id);
+              if (exists) {
+                console.log("⚠️ Divergência já existe, ignorando duplicata");
+                return prev;
+              }
+              return [...prev, divergenciaFormatada];
+            });
+          }
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "UPDATE",
+            schema: "public",
+            table: "divergencias",
+          },
+          (payload) => {
+            console.log("✏️ Divergência atualizada via Realtime:", payload.new);
+            const divergenciaAtualizada = payload.new;
+            
+            // Filtra apenas divergências da linha atual
+            if (divergenciaAtualizada.linha !== linha) {
+              return;
+            }
+            
+            // Converte do formato do banco para o formato local
+            const divergenciaFormatada = {
+              id: divergenciaAtualizada.id,
+              texto: divergenciaAtualizada.texto,
+              status: divergenciaAtualizada.status,
+              data: divergenciaAtualizada.data,
+              responsavel: divergenciaAtualizada.responsavel,
+              dataResolucao: divergenciaAtualizada.data_resolucao || null,
+            };
+
+            // Atualiza a divergência na lista local
+            setDivergencias((prev) =>
+              prev.map((div) =>
+                div.id === divergenciaFormatada.id ? divergenciaFormatada : div
+              )
+            );
+          }
+        )
+        .subscribe();
+    });
+
+    return () => {
+      if (channel) {
+        supabase.removeChannel(channel);
+      }
+    };
+  }, [supabase, linha]);
+
   // Quando o chat abre, marcar todas as mensagens como lidas
   useEffect(() => {
     if (chatOpen && chatMessages.length > 0) {
@@ -732,30 +883,105 @@ export default function RefugoForm() {
     console.log("🗑️ Refugo estornado:", registroId);
   }
 
-  function registrarDivergencia() {
+  async function registrarDivergencia() {
     if (!divergenciaInput.trim()) {
       alert("Por favor, digite a divergência antes de registrar.");
       return;
     }
 
-    const novaDivergencia = {
-      id: Date.now(),
+    const dataString = new Date().toLocaleString("pt-BR");
+    const novaDivergenciaLocal = {
+      id: Date.now(), // ID temporário local
       texto: divergenciaInput.trim(),
       status: "pendente",
-      data: new Date().toLocaleString("pt-BR"),
+      data: dataString,
       responsavel: userName,
     };
 
-    setDivergencias((prev) => [...prev, novaDivergencia]);
+    // Se o Supabase estiver configurado, salva no banco
+    if (supabase && isAuthenticated) {
+      try {
+        const divergenciaParaBanco = {
+          linha,
+          texto: divergenciaInput.trim(),
+          status: "pendente",
+          responsavel: userName,
+          data: dataString,
+        };
+
+        const { error } = await supabase
+          .from("divergencias")
+          .insert(divergenciaParaBanco);
+
+        if (error) {
+          console.error("❌ Erro ao salvar divergência no Supabase:", error);
+          // Fallback: adiciona localmente
+          setDivergencias((prev) => [...prev, novaDivergenciaLocal]);
+          alert("Divergência adicionada localmente, mas não foi sincronizada. Verifique a conexão.");
+        } else {
+          console.log("✅ Divergência salva no Supabase com sucesso");
+          // Não adiciona localmente aqui, o Realtime vai adicionar
+        }
+      } catch (err) {
+        console.error("❌ Erro inesperado ao salvar divergência:", err);
+        // Fallback: adiciona localmente
+        setDivergencias((prev) => [...prev, novaDivergenciaLocal]);
+        alert("Divergência adicionada localmente, mas não foi sincronizada. Verifique a conexão.");
+      }
+    } else {
+      // Se não tiver Supabase configurado, funciona apenas localmente
+      setDivergencias((prev) => [...prev, novaDivergenciaLocal]);
+      console.warn("⚠️ Supabase não configurado, divergência salva apenas localmente");
+    }
+
     setDivergenciaInput("");
   }
 
-  function marcarDivergenciaComoFeita(divergenciaId) {
-    setDivergencias((prev) =>
-      prev.map((div) =>
-        div.id === divergenciaId ? { ...div, status: "feito", dataResolucao: new Date().toLocaleString("pt-BR") } : div
-      )
-    );
+  async function marcarDivergenciaComoFeita(divergenciaId) {
+    const dataResolucaoString = new Date().toLocaleString("pt-BR");
+
+    // Se o Supabase estiver configurado, atualiza no banco
+    if (supabase && isAuthenticated) {
+      try {
+        const { error } = await supabase
+          .from("divergencias")
+          .update({
+            status: "feito",
+            data_resolucao: dataResolucaoString,
+          })
+          .eq("id", divergenciaId);
+
+        if (error) {
+          console.error("❌ Erro ao atualizar divergência no Supabase:", error);
+          // Fallback: atualiza localmente
+          setDivergencias((prev) =>
+            prev.map((div) =>
+              div.id === divergenciaId ? { ...div, status: "feito", dataResolucao: dataResolucaoString } : div
+            )
+          );
+          alert("Divergência atualizada localmente, mas não foi sincronizada. Verifique a conexão.");
+        } else {
+          console.log("✅ Divergência atualizada no Supabase com sucesso");
+          // Não atualiza localmente aqui, o Realtime vai atualizar
+        }
+      } catch (err) {
+        console.error("❌ Erro inesperado ao atualizar divergência:", err);
+        // Fallback: atualiza localmente
+        setDivergencias((prev) =>
+          prev.map((div) =>
+            div.id === divergenciaId ? { ...div, status: "feito", dataResolucao: dataResolucaoString } : div
+          )
+        );
+      }
+    } else {
+      // Se não tiver Supabase configurado, atualiza apenas localmente
+      setDivergencias((prev) =>
+        prev.map((div) =>
+          div.id === divergenciaId ? { ...div, status: "feito", dataResolucao: dataResolucaoString } : div
+        )
+      );
+      console.warn("⚠️ Supabase não configurado, divergência atualizada apenas localmente");
+    }
   }
 
   async function enviarMensagem() {
