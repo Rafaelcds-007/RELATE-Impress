@@ -715,11 +715,15 @@ export default function RefugoForm() {
             table: "divergencias",
           },
           (payload) => {
-            console.log("✏️ Divergência atualizada via Realtime:", payload.new);
+            console.log("✏️ Divergência atualizada via Realtime:", payload);
+            console.log("✏️ Payload.new:", payload.new);
+            console.log("✏️ Payload.old:", payload.old);
+            
             const divergenciaAtualizada = payload.new;
             
             // Filtra apenas divergências da linha atual
             if (divergenciaAtualizada.linha !== linha) {
+              console.log(`⚠️ Ignorando divergência de outra linha: ${divergenciaAtualizada.linha} (atual: ${linha})`);
               return;
             }
             
@@ -733,12 +737,26 @@ export default function RefugoForm() {
               dataResolucao: divergenciaAtualizada.data_resolucao || null,
             };
 
+            console.log("✏️ Divergência formatada para atualização:", divergenciaFormatada);
+
             // Atualiza a divergência na lista local
-            setDivergencias((prev) =>
-              prev.map((div) =>
+            setDivergencias((prev) => {
+              const existe = prev.some((div) => div.id === divergenciaFormatada.id);
+              
+              if (!existe) {
+                console.warn(`⚠️ Divergência com ID ${divergenciaFormatada.id} não encontrada localmente. Tentando adicionar...`);
+                // Se não encontrou, adiciona (pode ser que tenha sido criada em outro dispositivo)
+                return [...prev, divergenciaFormatada];
+              }
+              
+              // Se encontrou, atualiza
+              const atualizado = prev.map((div) =>
                 div.id === divergenciaFormatada.id ? divergenciaFormatada : div
-              )
-            );
+              );
+              
+              console.log("✅ Divergência atualizada localmente via Realtime");
+              return atualizado;
+            });
           }
         )
         .subscribe();
