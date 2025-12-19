@@ -132,6 +132,10 @@ CREATE TABLE divergencias (
 -- Habilitar Realtime para sincronização em tempo real
 ALTER PUBLICATION supabase_realtime ADD TABLE divergencias;
 
+-- ⚠️ IMPORTANTE: Configurar REPLICA IDENTITY FULL para Realtime UPDATE funcionar
+-- Sem isso, eventos UPDATE não serão enviados via Realtime
+ALTER TABLE divergencias REPLICA IDENTITY FULL;
+
 -- Criar índices para melhor performance
 CREATE INDEX idx_divergencias_linha ON divergencias(linha);
 CREATE INDEX idx_divergencias_status ON divergencias(status);
@@ -140,22 +144,57 @@ CREATE INDEX idx_divergencias_created_at ON divergencias(created_at);
 
 **Configurar Row Level Security (RLS) para a tabela `divergencias`:**
 
+⚠️ **IMPORTANTE**: Todas as políticas devem ter `role authenticated` para funcionar com autenticação anônima.
+
 No Supabase Dashboard, vá em **Authentication** → **Policies** e crie políticas para a tabela `divergencias`:
 
-**Política de SELECT (Ler divergências):**
+**1. Política de SELECT (Ler divergências):**
 - Policy name: `Permitir leitura de divergências`
 - Allowed operation: `SELECT`
-- Policy definition: `true`
+- Target roles: `authenticated`
+- USING expression: `true`
 
-**Política de INSERT (Criar divergências):**
+**2. Política de INSERT (Criar divergências):**
 - Policy name: `Permitir inserção de divergências`
 - Allowed operation: `INSERT`
-- Policy definition: `true`
+- Target roles: `authenticated`
+- WITH CHECK expression: `true`
 
-**Política de UPDATE (Atualizar divergências):**
+**3. Política de UPDATE (Atualizar divergências) - ⚠️ ESSENCIAL PARA O BOTÃO "FEITO":**
 - Policy name: `Permitir atualização de divergências`
 - Allowed operation: `UPDATE`
-- Policy definition: `true`
+- Target roles: `authenticated`
+- USING expression: `true`
+- WITH CHECK expression: `true`
+
+**Ou execute via SQL Editor no Supabase:**
+
+```sql
+-- Habilitar RLS na tabela
+ALTER TABLE divergencias ENABLE ROW LEVEL SECURITY;
+
+-- Política SELECT
+CREATE POLICY "Permitir leitura de divergências"
+ON divergencias
+FOR SELECT
+TO authenticated
+USING (true);
+
+-- Política INSERT
+CREATE POLICY "Permitir inserção de divergências"
+ON divergencias
+FOR INSERT
+TO authenticated
+WITH CHECK (true);
+
+-- Política UPDATE (ESSENCIAL para o botão "Feito" funcionar)
+CREATE POLICY "Permitir atualização de divergências"
+ON divergencias
+FOR UPDATE
+TO authenticated
+USING (true)
+WITH CHECK (true);
+```
 
 ## Como Funciona
 
