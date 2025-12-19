@@ -676,14 +676,30 @@ export default function RefugoForm() {
               dataResolucao: novaDivergencia.data_resolucao || null,
             };
 
-            // Adiciona a nova divergência (evita duplicação)
+            // Adiciona a nova divergência (evita duplicação e remove temporárias)
             setDivergencias((prev) => {
               const exists = prev.some((div) => div.id === divergenciaFormatada.id);
               if (exists) {
                 console.log("⚠️ Divergência já existe, ignorando duplicata");
                 return prev;
               }
-              return [...prev, divergenciaFormatada];
+              
+              // Remove divergência local temporária se existir (mesmo texto, responsável, data e status pendente)
+              const filtered = prev.filter((div) => {
+                // Se for ID temporário (número grande) e tiver mesmo conteúdo, remove
+                if (typeof div.id === 'number' && div.id > 1000000000000) {
+                  if (div.texto === divergenciaFormatada.texto &&
+                      div.responsavel === divergenciaFormatada.responsavel &&
+                      div.data === divergenciaFormatada.data &&
+                      div.status === "pendente") {
+                    console.log("🔄 Removendo divergência local temporária, usando versão do banco");
+                    return false;
+                  }
+                }
+                return true;
+              });
+              
+              return [...filtered, divergenciaFormatada];
             });
           }
         )
@@ -940,9 +956,36 @@ export default function RefugoForm() {
   async function marcarDivergenciaComoFeita(divergenciaId) {
     const dataResolucaoString = new Date().toLocaleString("pt-BR");
 
+    // Atualiza localmente primeiro para feedback imediato
+    setDivergencias((prev) =>
+      prev.map((div) =>
+        div.id === divergenciaId ? { ...div, status: "feito", dataResolucao: dataResolucaoString } : div
+      )
+    );
+
     // Se o Supabase estiver configurado, atualiza no banco
-    if (supabase && isAuthenticated) {
+    if (supabase) {
       try {
+        // Verifica sessão antes de atualizar
+        const { data: { session } } = await supabase.auth.getSession();
+        
+        if (!session) {
+          console.warn("⚠️ Sessão não encontrada, tentando reautenticar...");
+          const { error: authError } = await supabase.auth.signInAnonymously();
+          if (authError) {
+            console.error("❌ Erro ao reautenticar:", authError);
+            alert("Erro de autenticação. A divergência foi atualizada localmente apenas.");
+            return;
+          }
+        }
+
+        // Verifica se o ID é um número grande (criado localmente com Date.now())
+        // Se for, a divergência ainda não foi salva no banco, então não tenta atualizar
+        if (typeof divergenciaId === 'number' && divergenciaId > 1000000000000) {
+          console.warn("⚠️ Divergência criada localmente ainda não foi salva no banco. Atualização apenas local.");
+          return;
+        }
+
         const { error } = await supabase
           .from("divergencias")
           .update({
@@ -953,33 +996,25 @@ export default function RefugoForm() {
 
         if (error) {
           console.error("❌ Erro ao atualizar divergência no Supabase:", error);
-          // Fallback: atualiza localmente
-          setDivergencias((prev) =>
-            prev.map((div) =>
-              div.id === divergenciaId ? { ...div, status: "feito", dataResolucao: dataResolucaoString } : div
-            )
-          );
+          console.error("Detalhes do erro:", {
+            message: error.message,
+            details: error.details,
+            hint: error.hint,
+            code: error.code,
+          });
+          // Mantém a atualização local que já fizemos
           alert("Divergência atualizada localmente, mas não foi sincronizada. Verifique a conexão.");
         } else {
           console.log("✅ Divergência atualizada no Supabase com sucesso");
-          // Não atualiza localmente aqui, o Realtime vai atualizar
+          // A atualização local já foi feita, o Realtime vai garantir consistência
         }
       } catch (err) {
         console.error("❌ Erro inesperado ao atualizar divergência:", err);
-        // Fallback: atualiza localmente
-        setDivergencias((prev) =>
-          prev.map((div) =>
-            div.id === divergenciaId ? { ...div, status: "feito", dataResolucao: dataResolucaoString } : div
-          )
-        );
+        // Mantém a atualização local que já fizemos
+        alert("Erro ao sincronizar. A divergência foi atualizada localmente.");
       }
     } else {
-      // Se não tiver Supabase configurado, atualiza apenas localmente
-      setDivergencias((prev) =>
-        prev.map((div) =>
-          div.id === divergenciaId ? { ...div, status: "feito", dataResolucao: dataResolucaoString } : div
-        )
-      );
+      // Se não tiver Supabase configurado, já atualizou localmente acima
       console.warn("⚠️ Supabase não configurado, divergência atualizada apenas localmente");
     }
   }
