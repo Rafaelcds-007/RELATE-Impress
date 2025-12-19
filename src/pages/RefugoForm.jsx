@@ -50,6 +50,10 @@ export default function RefugoForm() {
     "Final de Linha",
     "Pestanha",
     "Tesoura",
+    "Pulmão",
+    "Transportadora",
+    "Teste",
+    "Expansora",
   ];
 
   const [form, setForm] = useState({
