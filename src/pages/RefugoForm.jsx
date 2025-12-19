@@ -1565,43 +1565,33 @@ export default function RefugoForm() {
                   </Button>
                 </div>
 
-                {/* Lista de Divergências */}
-                {divergencias.length > 0 && (
+                {/* Lista de Divergências (apenas pendentes) */}
+                {divergencias.filter((div) => div.status === "pendente").length > 0 && (
                   <div className="space-y-3 max-h-96 overflow-y-auto pr-2">
-                    {divergencias.map((div) => (
-                      <div
-                        key={div.id}
-                        className={`rounded-lg p-3 border-2 transition-all ${
-                          div.status === "pendente"
-                            ? "bg-white border-red-300 shadow-md animate-pulse"
-                            : "bg-emerald-50 border-emerald-300 opacity-75"
-                        }`}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex-1">
-                            <div className="flex items-center gap-2 mb-1">
-                              {div.status === "pendente" ? (
+                    {divergencias
+                      .filter((div) => div.status === "pendente")
+                      .map((div) => (
+                        <div
+                          key={div.id}
+                          className="rounded-lg p-3 border-2 bg-white border-red-300 shadow-md animate-pulse transition-all"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex-1">
+                              <div className="flex items-center gap-2 mb-1">
                                 <Badge className="bg-red-500 text-white border-red-600 text-xs">
                                   Pendente
                                 </Badge>
-                              ) : (
-                                <Badge className="bg-emerald-500 text-white border-emerald-600 text-xs">
-                                  Resolvido
-                                </Badge>
-                              )}
-                              <span className="text-xs text-emerald-700">
-                                {div.responsavel}
-                              </span>
+                                <span className="text-xs text-emerald-700">
+                                  {div.responsavel}
+                                </span>
+                              </div>
+                              <p className="text-sm mb-1 text-emerald-900 font-medium">
+                                {div.texto}
+                              </p>
+                              <p className="text-xs text-emerald-600">
+                                {div.data}
+                              </p>
                             </div>
-                            <p className={`text-sm mb-1 ${div.status === "pendente" ? "text-emerald-900 font-medium" : "text-emerald-700 line-through"}`}>
-                              {div.texto}
-                            </p>
-                            <p className="text-xs text-emerald-600">
-                              {div.data}
-                              {div.dataResolucao && ` • Resolvido: ${div.dataResolucao}`}
-                            </p>
-                          </div>
-                          {div.status === "pendente" && (
                             <Button
                               onClick={() => marcarDivergenciaComoFeita(div.id)}
                               size="sm"
@@ -1610,16 +1600,15 @@ export default function RefugoForm() {
                             >
                               <CheckCircle2 className="h-4 w-4" />
                             </Button>
-                          )}
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      ))}
                   </div>
                 )}
 
-                {divergencias.length === 0 && (
+                {divergencias.filter((div) => div.status === "pendente").length === 0 && (
                   <p className="text-xs text-center text-emerald-600 py-4">
-                    Nenhuma divergência registrada
+                    Nenhuma divergência pendente
                   </p>
                 )}
               </CardContent>
