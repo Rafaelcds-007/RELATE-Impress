@@ -190,11 +190,14 @@ export default function RefugoForm() {
       });
     }
 
-    // Restaurar registros
-    const savedRegistros = loadWithExpiry(registrosKey);
-    if (savedRegistros && Array.isArray(savedRegistros)) {
-      console.log(`📋 Restaurando ${savedRegistros.length} registro(s) salvo(s)`);
-      setRegistros(savedRegistros);
+    // Carregar registros do localStorage (fallback quando não há Supabase)
+    // Os registros do Supabase serão carregados em outro useEffect após autenticação
+    if (!supabase) {
+      const savedRegistros = loadWithExpiry(registrosKey);
+      if (savedRegistros && Array.isArray(savedRegistros)) {
+        console.log(`📋 Restaurando ${savedRegistros.length} registro(s) do localStorage`);
+        setRegistros(savedRegistros);
+      }
     }
 
     // Restaurar texto do chat (draft)
@@ -211,6 +214,63 @@ export default function RefugoForm() {
       setDivergencias(savedDivergencias);
     }
   }, [linha]);
+
+  // ========================================
+  // CARREGAR REGISTROS DO SUPABASE após autenticação
+  // ========================================
+  useEffect(() => {
+    if (!linha || !supabase || !isAuthenticated) {
+      return;
+    }
+
+    async function loadRegistros() {
+      try {
+        const { data, error } = await supabase
+          .from("registros")
+          .select("*")
+          .eq("linha", linha)
+          .order("created_at", { ascending: true });
+
+        if (error) {
+          console.error("Erro ao carregar registros do Supabase:", error);
+          // Fallback: tenta carregar do localStorage
+          const registrosKey = `draft-registros-${linha}`;
+          const savedRegistros = loadWithExpiry(registrosKey);
+          if (savedRegistros && Array.isArray(savedRegistros)) {
+            console.log(`📋 Restaurando ${savedRegistros.length} registro(s) do localStorage (fallback)`);
+            setRegistros(savedRegistros);
+          }
+          return;
+        }
+
+        if (data && data.length > 0) {
+          // Converte do formato do banco (rotulo_lata) para o formato local (rotuloLata)
+          const registrosFormatados = data.map((reg) => ({
+            id: reg.id,
+            linha: reg.linha,
+            etapa: reg.etapa,
+            numero: reg.numero,
+            rotuloLata: reg.rotulo_lata || "",
+            observacao: reg.observacao,
+            data: reg.data,
+          }));
+          console.log(`📋 Carregados ${registrosFormatados.length} registro(s) do Supabase`);
+          setRegistros(registrosFormatados);
+        }
+      } catch (err) {
+        console.error("Erro ao carregar registros:", err);
+        // Fallback: tenta carregar do localStorage
+        const registrosKey = `draft-registros-${linha}`;
+        const savedRegistros = loadWithExpiry(registrosKey);
+        if (savedRegistros && Array.isArray(savedRegistros)) {
+          console.log(`📋 Restaurando ${savedRegistros.length} registro(s) do localStorage (fallback)`);
+          setRegistros(savedRegistros);
+        }
+      }
+    }
+
+    loadRegistros();
+  }, [linha, isAuthenticated]);
 
   // ========================================
   // SISTEMA DE RASCUNHO - Salvar formulário automaticamente
@@ -443,6 +503,83 @@ export default function RefugoForm() {
     };
   }, [linha, chatOpen, userName, isAuthenticated]);
 
+  // ========================================
+  // REALTIME - Sincronização de Registros entre dispositivos
+  // ========================================
+  useEffect(() => {
+    if (!supabase || !isAuthenticated) {
+      return;
+    }
+
+    console.log("🔄 Configurando Realtime para registros");
+
+    const channel = supabase
+      .channel("registros-realtime")
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "registros",
+        },
+        (payload) => {
+          console.log("📝 Novo registro recebido via Realtime:", payload.new);
+          const novoRegistro = payload.new;
+          
+          // Filtra apenas registros da linha atual
+          if (novoRegistro.linha !== linha) {
+            return;
+          }
+          
+          // Converte do formato do banco para o formato local
+          const registroFormatado = {
+            id: novoRegistro.id,
+            linha: novoRegistro.linha,
+            etapa: novoRegistro.etapa,
+            numero: novoRegistro.numero,
+            rotuloLata: novoRegistro.rotulo_lata || "",
+            observacao: novoRegistro.observacao,
+            data: novoRegistro.data,
+          };
+
+          // Adiciona o novo registro (evita duplicação)
+          setRegistros((prev) => {
+            const exists = prev.some((reg) => reg.id === registroFormatado.id);
+            if (exists) {
+              console.log("⚠️ Registro já existe, ignorando duplicata");
+              return prev;
+            }
+            return [...prev, registroFormatado];
+          });
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "DELETE",
+          schema: "public",
+          table: "registros",
+        },
+        (payload) => {
+          console.log("🗑️ Registro deletado via Realtime:", payload.old);
+          const registroDeletado = payload.old;
+          
+          // Filtra apenas registros da linha atual
+          if (registroDeletado.linha !== linha) {
+            return;
+          }
+          
+          // Remove o registro da lista local
+          setRegistros((prev) => prev.filter((reg) => reg.id !== registroDeletado.id));
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [supabase, isAuthenticated, linha]);
+
   // Quando o chat abre, marcar todas as mensagens como lidas
   useEffect(() => {
     if (chatOpen && chatMessages.length > 0) {
@@ -489,23 +626,59 @@ export default function RefugoForm() {
     setForm({ ...form, [field]: value });
   }
 
-  function enviar() {
+  async function enviar() {
     if (!form.numero || !form.observacao) {
       alert("Por favor, preencha todos os campos obrigatórios.");
       return;
     }
 
-    const novoRegistro = {
-      id: Date.now(),
+    const dataString = new Date().toLocaleString("pt-BR");
+    const novoRegistroLocal = {
+      id: Date.now(), // ID temporário local
       linha,
       etapa: form.etapa,
       numero: form.numero,
       rotuloLata: form.rotuloLata || "",
       observacao: form.observacao,
-      data: new Date().toLocaleString("pt-BR"),
+      data: dataString,
     };
 
-    setRegistros([...registros, novoRegistro]);
+    // Se o Supabase estiver configurado, salva no banco
+    if (supabase && isAuthenticated) {
+      try {
+        const registroParaBanco = {
+          linha,
+          etapa: form.etapa,
+          numero: form.numero,
+          rotulo_lata: form.rotuloLata || "",
+          observacao: form.observacao,
+          data: dataString,
+        };
+
+        const { error } = await supabase
+          .from("registros")
+          .insert(registroParaBanco);
+
+        if (error) {
+          console.error("❌ Erro ao salvar registro no Supabase:", error);
+          // Ainda adiciona localmente mesmo se der erro
+          setRegistros([...registros, novoRegistroLocal]);
+          alert("Registro adicionado localmente, mas não foi sincronizado. Verifique a conexão.");
+        } else {
+          console.log("✅ Registro salvo no Supabase com sucesso");
+          // Não adiciona localmente aqui, o Realtime vai adicionar
+        }
+      } catch (err) {
+        console.error("❌ Erro inesperado ao salvar registro:", err);
+        // Fallback: adiciona localmente
+        setRegistros([...registros, novoRegistroLocal]);
+        alert("Registro adicionado localmente, mas não foi sincronizado. Verifique a conexão.");
+      }
+    } else {
+      // Se não tiver Supabase configurado, funciona apenas localmente
+      setRegistros([...registros, novoRegistroLocal]);
+      console.warn("⚠️ Supabase não configurado, registro salvo apenas localmente");
+    }
 
     // Limpa o formulário
     setForm({
@@ -521,14 +694,40 @@ export default function RefugoForm() {
     alert("Registro adicionado com sucesso!");
   }
 
-  function estornarRefugo(registroId) {
+  async function estornarRefugo(registroId) {
     // Confirmação antes de estornar
     if (!window.confirm("Tem certeza que deseja estornar este refugo? Esta ação não pode ser desfeita.")) {
       return;
     }
 
-    // Remove o registro da lista
-    setRegistros((prev) => prev.filter((reg) => reg.id !== registroId));
+    // Se o Supabase estiver configurado, deleta do banco
+    if (supabase && isAuthenticated) {
+      try {
+        // O registroId pode ser um número (local) ou o ID real do banco
+        const { error } = await supabase
+          .from("registros")
+          .delete()
+          .eq("id", registroId);
+
+        if (error) {
+          console.error("❌ Erro ao deletar registro do Supabase:", error);
+          // Remove localmente mesmo se der erro
+          setRegistros((prev) => prev.filter((reg) => reg.id !== registroId));
+          alert("Registro removido localmente, mas não foi sincronizado. Verifique a conexão.");
+        } else {
+          console.log("✅ Registro deletado do Supabase com sucesso");
+          // Não remove localmente aqui, o Realtime vai remover
+        }
+      } catch (err) {
+        console.error("❌ Erro inesperado ao deletar registro:", err);
+        // Fallback: remove localmente
+        setRegistros((prev) => prev.filter((reg) => reg.id !== registroId));
+      }
+    } else {
+      // Se não tiver Supabase configurado, remove apenas localmente
+      setRegistros((prev) => prev.filter((reg) => reg.id !== registroId));
+      console.warn("⚠️ Supabase não configurado, registro removido apenas localmente");
+    }
     
     console.log("🗑️ Refugo estornado:", registroId);
   }
@@ -565,7 +764,7 @@ export default function RefugoForm() {
 
     // Verifica autenticação antes de enviar
     if (!supabase) {
-      alert("Supabase não configurado");
+      alert("⚠️ Supabase não configurado!\n\nPara o chat funcionar, configure as variáveis de ambiente no Vercel:\n\n1. Acesse o painel do Vercel\n2. Vá em Settings → Environment Variables\n3. Adicione:\n   - VITE_SUPABASE_URL\n   - VITE_SUPABASE_ANON_KEY\n4. Faça um redeploy\n\nConsulte VERCEL_SETUP.md para mais detalhes.");
       return;
     }
 

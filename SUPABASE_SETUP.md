@@ -59,7 +59,9 @@ Após criar o arquivo `.env`, reinicie o servidor de desenvolvimento:
 npm run dev
 ```
 
-## Estrutura da Tabela
+## Estrutura das Tabelas
+
+### Tabela `messages` (Chat)
 
 A tabela `messages` deve ter os seguintes campos:
 - `id`: BIGSERIAL (auto-incremento)
@@ -67,6 +69,49 @@ A tabela `messages` deve ter os seguintes campos:
 - `sender`: TEXT (nome do remetente, ex: "Operador")
 - `message`: TEXT (conteúdo da mensagem)
 - `created_at`: TIMESTAMP (data/hora de criação, automático)
+
+### Tabela `registros` (Registros de Refugo)
+
+Crie também a tabela `registros` para sincronizar registros de refugo entre dispositivos:
+
+```sql
+CREATE TABLE registros (
+  id BIGSERIAL PRIMARY KEY,
+  linha TEXT NOT NULL,
+  etapa TEXT NOT NULL,
+  numero TEXT NOT NULL,
+  rotulo_lata TEXT,
+  observacao TEXT NOT NULL,
+  data TEXT NOT NULL,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Habilitar Realtime para sincronização em tempo real
+ALTER PUBLICATION supabase_realtime ADD TABLE registros;
+
+-- Criar índices para melhor performance
+CREATE INDEX idx_registros_linha ON registros(linha);
+CREATE INDEX idx_registros_created_at ON registros(created_at);
+```
+
+**Configurar Row Level Security (RLS) para a tabela `registros`:**
+
+No Supabase Dashboard, vá em **Authentication** → **Policies** e crie políticas para a tabela `registros`:
+
+**Política de SELECT (Ler registros):**
+- Policy name: `Permitir leitura de registros`
+- Allowed operation: `SELECT`
+- Policy definition: `true`
+
+**Política de INSERT (Criar registros):**
+- Policy name: `Permitir inserção de registros`
+- Allowed operation: `INSERT`
+- Policy definition: `true`
+
+**Política de DELETE (Deletar registros):**
+- Policy name: `Permitir deleção de registros`
+- Allowed operation: `DELETE`
+- Policy definition: `true`
 
 ## Como Funciona
 
