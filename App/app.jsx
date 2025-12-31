@@ -1,15 +1,16 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import Home from "../src/pages/Home";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Login from "../src/pages/Login";
 import RefugoForm from "../src/pages/RefugoForm";
+import AdminPanel from "../src/pages/AdminPanel";
 
 export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<Home />} />
+        <Route path="/" element={<Navigate to="/login" replace />} />
         <Route path="/login" element={<Login />} />
         <Route path="/refugo" element={<RefugoForm />} />
+        <Route path="/admin" element={<AdminPanel />} />
       </Routes>
     </BrowserRouter>
   );

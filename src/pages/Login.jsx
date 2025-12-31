@@ -2,15 +2,29 @@ import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Factory, ArrowRight, Eye, EyeOff, User, Mail } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Factory, ArrowRight, Eye, EyeOff, User, Mail, Shield } from "lucide-react";
 import { useState } from "react";
-import brasilataImage from "../imagem/Brasilata.jpeg";
+import brasilataImage from "../imagem/Brasilata.png";
+import brazilataLogo from "../imagem/brazilata.png.png";
+import lataHibridoImage from "../imagem/latahibrido.png";
 
 export default function Login() {
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
   const [operador, setOperador] = useState("");
   const [selectedLinha, setSelectedLinha] = useState(null);
+  const [adminDialogOpen, setAdminDialogOpen] = useState(false);
+  const [adminPassword, setAdminPassword] = useState("");
+  const [passwordError, setPasswordError] = useState(false);
+
+  const ADMIN_PASSWORD = "admin123"; // Senha padrão - considere usar variável de ambiente em produção
 
   const linhas = [
     { id: "16-litros", name: "16 Litros", icon: "📦", description: "Linha de produção de latas de 16 litros" },
@@ -42,6 +56,24 @@ export default function Login() {
     setSelectedLinha(linha);
   };
 
+  const handleAdminAccess = () => {
+    setAdminDialogOpen(true);
+    setAdminPassword("");
+    setPasswordError(false);
+  };
+
+  const handleAdminPasswordSubmit = (e) => {
+    e.preventDefault();
+    if (adminPassword === ADMIN_PASSWORD) {
+      setAdminDialogOpen(false);
+      setAdminPassword("");
+      setPasswordError(false);
+      navigate("/admin");
+    } else {
+      setPasswordError(true);
+    }
+  };
+
   return (
     <div className="min-h-screen flex bg-gradient-to-br from-emerald-50 via-white to-amber-50">
       {/* Left Section - Promotional/Background */}
@@ -51,8 +83,15 @@ export default function Login() {
           className="absolute inset-0 bg-cover bg-center"
           style={{ backgroundImage: `url(${brasilataImage})` }}
         >
-          {/* Overlay with subtle green to yellow gradient */}
-          <div className="absolute inset-0 bg-gradient-to-br from-green-700/45 via-green-500/35 to-yellow-500/35" />
+          {/* Overlay com gradiente preto suave - transição gradual */}
+          <div 
+            className="absolute inset-0"
+            style={{
+              background: 'linear-gradient(to right, rgba(0,0,0,0.3) 0%, rgba(0,0,0,0.35) 50%, rgba(0,0,0,0.5) 80%, rgba(0,0,0,0.7) 95%, rgba(0,0,0,0.85) 100%)',
+              backdropFilter: 'blur(1px)',
+              WebkitBackdropFilter: 'blur(8px)',
+            }}
+          />
         </div>
         
         {/* Content */}
@@ -65,9 +104,9 @@ export default function Login() {
 
           {/* Promotional Text */}
           <div className="mb-8">
-            <h2 className="text-4xl font-bold mb-4">Não tem uma conta?</h2>
+            <h2 className="text-4xl font-bold mb-4">Muito alem de produção de Embalagens </h2>
             <p className="text-lg leading-relaxed">
-              Registre-se para acessar todos os recursos do nosso serviço. Gerencie seu negócio em um só lugar. É gratuito!
+            entregamos experiencia e inovação a cadad contato com o nosso produto  
             </p>
           </div>
 
@@ -79,13 +118,34 @@ export default function Login() {
       </div>
 
       {/* Right Section - Login Form */}
-      <div className="w-full lg:w-[40%] flex items-center justify-center p-8 bg-gradient-to-br from-white via-emerald-50 to-amber-50 relative overflow-hidden">
-        {/* Subtle background pattern */}
-        <div className="absolute inset-0 opacity-5">
-          <div className="absolute inset-0 bg-gradient-to-br from-green-500 via-emerald-400 to-amber-400" />
-        </div>
-        
-        <div className="w-full max-w-md relative z-10">
+      <div 
+        className="w-full lg:w-[40%] flex items-center justify-center p-8 relative overflow-hidden"
+        style={{
+          backgroundImage: `url(${lataHibridoImage})`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+        }}
+      >
+        {/* Admin Button - Top Right */}
+        <Button
+          onClick={handleAdminAccess}
+          variant="outline"
+          className="absolute top-4 right-4 z-20 border-emerald- text-emerald-700 hover:bg-emerald-50 hover:border-emerald-400"
+        >
+          <Shield className="h-4 w-4 mr-2" />
+          Painel ADM
+        </Button>
+
+        <div className="w-full max-w-md relative z-10 bg-white/80 backdrop-blur-sm rounded-lg p-8 shadow-lg">
+          {/* Logo Brazilata */}
+          <div className="flex justify-center mb-6">
+            <img 
+              src={brazilataLogo} 
+              alt="Brazilata Logo" 
+              className="h-40 object-contain"
+            />
+          </div>
+          
           <form onSubmit={handleLogin} className="space-y-6">
             <h2 className="text-4xl font-bold text-emerald-900 mb-8">Login</h2>
 
@@ -143,6 +203,60 @@ export default function Login() {
           </form>
         </div>
       </div>
+
+      {/* Admin Password Dialog */}
+      <Dialog open={adminDialogOpen} onOpenChange={setAdminDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-emerald-900">Acesso ao Painel Administrativo</DialogTitle>
+            <DialogDescription>
+              Digite a senha para acessar o painel administrativo
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleAdminPasswordSubmit} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="adminPassword" className="text-emerald-900">Senha</Label>
+              <Input
+                id="adminPassword"
+                type="password"
+                value={adminPassword}
+                onChange={(e) => {
+                  setAdminPassword(e.target.value);
+                  setPasswordError(false);
+                }}
+                placeholder="Digite a senha"
+                className={`bg-white border-emerald-200 text-emerald-900 placeholder:text-emerald-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-200 ${
+                  passwordError ? "border-red-400 focus:border-red-400 focus:ring-red-200" : ""
+                }`}
+                autoFocus
+              />
+              {passwordError && (
+                <p className="text-sm text-red-600">Senha incorreta. Tente novamente.</p>
+              )}
+            </div>
+            <div className="flex justify-end space-x-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setAdminDialogOpen(false);
+                  setAdminPassword("");
+                  setPasswordError(false);
+                }}
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                className="bg-gradient-to-r from-emerald-600 to-amber-500 hover:from-emerald-700 hover:to-amber-600 text-white"
+              >
+                Acessar
+                <ArrowRight className="ml-2 h-4 w-4" />
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

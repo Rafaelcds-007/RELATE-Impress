@@ -952,34 +952,31 @@ export default function RefugoForm() {
   }
 
   async function marcarDivergenciaComoFeita(divergenciaId) {
-    console.log("🔵 marcarDivergenciaComoFeita chamado com ID:", divergenciaId, typeof divergenciaId);
+    console.log("🗑️ Deletando divergência com ID:", divergenciaId, typeof divergenciaId);
 
     if (!supabase) {
       alert("⚠️ Supabase não configurado. Configure as variáveis de ambiente.");
       return;
     }
 
-    // Atualização otimista: atualiza localmente imediatamente para feedback visual
-    const dataResolucaoString = new Date().toLocaleString("pt-BR");
-    const divergenciaAtualizadaLocal = divergencias.find((div) => div.id === divergenciaId);
+    // Confirmação antes de deletar
+    if (!confirm("Tem certeza que deseja deletar esta divergência?")) {
+      return;
+    }
+
+    const divergenciaParaDeletar = divergencias.find((div) => div.id === divergenciaId);
     
-    if (!divergenciaAtualizadaLocal) {
+    if (!divergenciaParaDeletar) {
       console.error("❌ Divergência não encontrada localmente com ID:", divergenciaId);
       alert("Erro: Divergência não encontrada.");
       return;
     }
 
-    // Atualiza localmente primeiro (otimista) - desaparece da UI imediatamente
-    setDivergencias((prev) =>
-      prev.map((div) =>
-        div.id === divergenciaId
-          ? { ...div, status: "feito", dataResolucao: dataResolucaoString }
-          : div
-      )
-    );
+    // Remove localmente primeiro (otimista) - desaparece da UI imediatamente
+    setDivergencias((prev) => prev.filter((div) => div.id !== divergenciaId));
 
     try {
-      // Verifica sessão antes de atualizar
+      // Verifica sessão antes de deletar
       const { data: { session } } = await supabase.auth.getSession();
       
       if (!session) {
@@ -987,80 +984,50 @@ export default function RefugoForm() {
         const { error: authError } = await supabase.auth.signInAnonymously();
         if (authError) {
           console.error("❌ Erro ao reautenticar:", authError);
-          // Reverte a atualização local se a autenticação falhar
-          setDivergencias((prev) =>
-            prev.map((div) =>
-              div.id === divergenciaId
-                ? { ...div, status: "pendente", dataResolucao: null }
-                : div
-            )
-          );
+          // Reverte a remoção local se a autenticação falhar
+          setDivergencias((prev) => [...prev, divergenciaParaDeletar]);
           alert("Erro de autenticação. Tente novamente.");
           return;
         }
       }
 
       // Verifica se o ID é um número grande (criado localmente com Date.now())
-      // Se for, a divergência ainda não foi salva no banco
+      // Se for, a divergência ainda não foi salva no banco, então só remove localmente
       if (typeof divergenciaId === 'number' && divergenciaId > 1000000000000) {
-        console.warn("⚠️ Divergência criada localmente ainda não foi salva no banco.");
-        // Reverte a atualização local
-        setDivergencias((prev) =>
-          prev.map((div) =>
-            div.id === divergenciaId
-              ? { ...div, status: "pendente", dataResolucao: null }
-              : div
-          )
-        );
-        alert("Aguarde a divergência ser salva no banco antes de marcá-la como resolvida.");
+        console.warn("⚠️ Divergência criada localmente, removendo apenas do estado local.");
+        // Já foi removido do estado, apenas limpa o rascunho
+        remove(`draft-divergencias-${linha}`);
         return;
       }
 
-      console.log("📤 Enviando UPDATE para Supabase, ID:", divergenciaId);
-      const { data, error } = await supabase
+      console.log("📤 Enviando DELETE para Supabase, ID:", divergenciaId);
+      const { error } = await supabase
         .from("divergencias")
-        .update({
-          status: "feito",
-          data_resolucao: dataResolucaoString,
-        })
-        .eq("id", divergenciaId)
-        .select(); // Retorna os dados atualizados
+        .delete()
+        .eq("id", divergenciaId);
 
       if (error) {
-        console.error("❌ Erro ao atualizar divergência no Supabase:", error);
+        console.error("❌ Erro ao deletar divergência no Supabase:", error);
         console.error("Detalhes do erro:", {
           message: error.message,
           details: error.details,
           hint: error.hint,
           code: error.code,
         });
-        // Reverte a atualização local se o UPDATE falhar
-        setDivergencias((prev) =>
-          prev.map((div) =>
-            div.id === divergenciaId
-              ? { ...div, status: "pendente", dataResolucao: null }
-              : div
-          )
-        );
-        alert(`Erro ao atualizar divergência: ${error.message}`);
+        // Reverte a remoção local se o DELETE falhar
+        setDivergencias((prev) => [...prev, divergenciaParaDeletar]);
+        alert(`Erro ao deletar divergência: ${error.message}`);
         return;
       }
 
-      console.log("✅ Divergência atualizada no Supabase com sucesso, dados retornados:", data);
-      // A atualização local já foi feita, o Realtime vai garantir consistência com outros dispositivos
-      // Limpa o rascunho após UPDATE bem-sucedido
+      console.log("✅ Divergência deletada do Supabase com sucesso");
+      // Limpa o rascunho após DELETE bem-sucedido
       remove(`draft-divergencias-${linha}`);
     } catch (err) {
-      console.error("❌ Erro inesperado ao atualizar divergência:", err);
-      // Reverte a atualização local se houver erro
-      setDivergencias((prev) =>
-        prev.map((div) =>
-          div.id === divergenciaId
-            ? { ...div, status: "pendente", dataResolucao: null }
-            : div
-        )
-      );
-      alert(`Erro ao atualizar divergência: ${err.message}`);
+      console.error("❌ Erro inesperado ao deletar divergência:", err);
+      // Reverte a remoção local se houver erro
+      setDivergencias((prev) => [...prev, divergenciaParaDeletar]);
+      alert(`Erro ao deletar divergência: ${err.message}`);
     }
   }
 
@@ -1618,10 +1585,10 @@ export default function RefugoForm() {
                             <Button
                               onClick={() => marcarDivergenciaComoFeita(div.id)}
                               size="sm"
-                              className="bg-emerald-500 hover:bg-emerald-600 text-white flex-shrink-0"
-                              title="Marcar como resolvido"
+                              className="bg-red-500 hover:bg-red-600 text-white flex-shrink-0"
+                              title="Deletar divergência"
                             >
-                              <CheckCircle2 className="h-4 w-4" />
+                              <Trash2 className="h-4 w-4" />
                             </Button>
                           </div>
                         </div>

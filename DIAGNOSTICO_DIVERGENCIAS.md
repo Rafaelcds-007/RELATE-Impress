@@ -176,3 +176,6 @@ O código JavaScript já está correto e não precisa de SQL adicional. O proble
 3. ✅ Verifique se a tabela está na publication do Realtime
 
 Após executar essas configurações, o botão "Feito" deve funcionar e sincronizar entre dispositivos automaticamente!
+
+
+
