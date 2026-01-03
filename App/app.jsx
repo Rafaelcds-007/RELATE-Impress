@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Login from "../src/pages/Login";
 import RefugoForm from "../src/pages/RefugoForm";
 import AdminPanel from "../src/pages/AdminPanel";
+import AdminBackups from "../src/pages/AdminBackups";
 
 export default function App() {
   return (
@@ -11,6 +12,7 @@ export default function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/refugo" element={<RefugoForm />} />
         <Route path="/admin" element={<AdminPanel />} />
+        <Route path="/admin/backups" element={<AdminBackups />} />
       </Routes>
     </BrowserRouter>
   );

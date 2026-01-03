@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, FileText, AlertTriangle, MessageCircle, BarChart3 } from "lucide-react";
+import { ArrowLeft, FileText, AlertTriangle, MessageCircle, BarChart3, Database } from "lucide-react";
 import brazilataBackImage from "../imagem/Brazilata.back.png";
 
 const LINHAS = [
@@ -35,6 +35,7 @@ export default function AdminPanel() {
   const [selectedLinhaChat, setSelectedLinhaChat] = useState("");
   const [mensagensChat, setMensagensChat] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [backupCounts, setBackupCounts] = useState({});
 
   // Carregar dados do Supabase
   useEffect(() => {
@@ -105,6 +106,26 @@ export default function AdminPanel() {
           });
           setChatsPorLinha(chats);
         }
+
+        // Carregar contagens dos backups
+        const tabelasBackup = [
+          "divergencias_backup",
+          "estragos_backup",
+          "messages_backup",
+          "registros_backup",
+        ];
+        
+        const counts = {};
+        for (const tabela of tabelasBackup) {
+          const { count, error: countError } = await supabase
+            .from(tabela)
+            .select("*", { count: "exact", head: true });
+          
+          if (!countError) {
+            counts[tabela] = count || 0;
+          }
+        }
+        setBackupCounts(counts);
       } catch (err) {
         console.error("Erro ao carregar dados:", err);
       } finally {
@@ -148,6 +169,11 @@ export default function AdminPanel() {
       hour: "2-digit",
       minute: "2-digit",
     });
+  };
+
+  // Função para navegar para página de backups
+  const handleOpenBackups = () => {
+    navigate("/admin/backups");
   };
 
   const totalEstragos = Object.values(registrosPorLinha).reduce((sum, valor) => sum + valor, 0);
@@ -210,7 +236,7 @@ export default function AdminPanel() {
         </div>
 
         {/* Cards Grid */}
-        <div className="grid md:grid-cols-3 gap-6">
+        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
           {/* Card 1: Relatórios */}
           <Card
             className="border-2 border-blue-400/50 hover:border-blue-400 transition-colors bg-black/90 backdrop-blur-sm cursor-pointer hover:shadow-lg"
@@ -302,6 +328,30 @@ export default function AdminPanel() {
                   );
                 })}
               </div>
+            </CardContent>
+          </Card>
+
+          {/* Card 4: Backups */}
+          <Card
+            className="border-2 border-purple-400/50 hover:border-purple-400 transition-colors bg-black/90 backdrop-blur-sm cursor-pointer hover:shadow-lg"
+            onClick={handleOpenBackups}
+          >
+            <CardHeader>
+              <div className="h-12 w-12 bg-purple-500/30 rounded-lg flex items-center justify-center mb-4">
+                <Database className="h-6 w-6 text-purple-400" />
+              </div>
+              <CardTitle className="text-purple-300">Backups</CardTitle>
+              <CardDescription className="text-purple-200">
+                Visualizar dados em backup
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="text-4xl font-bold text-purple-400 mb-4">
+                {Object.values(backupCounts).reduce((sum, count) => sum + count, 0)}
+              </div>
+              <p className="text-sm text-purple-200">
+                Clique para ver os backups
+              </p>
             </CardContent>
           </Card>
         </div>
@@ -402,4 +452,6 @@ export default function AdminPanel() {
     </div>
   );
 }
+
+
 
