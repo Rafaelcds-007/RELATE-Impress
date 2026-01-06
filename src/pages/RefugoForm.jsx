@@ -24,7 +24,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
-import { Factory, ArrowLeft, Download, MessageCircle, Send, X, Trash2, Info, CheckCircle2, AlertCircle } from "lucide-react";
+import { Factory, ArrowLeft, Download, MessageCircle, Send, X, Trash2, Info, CheckCircle2, AlertCircle, Plus, Folder, ChevronDown, ChevronRight } from "lucide-react";
 import jsPDF from "jspdf";
 import brasilataImage from "@/imagem/brazilata.png.png";
 
@@ -77,6 +77,12 @@ export default function RefugoForm() {
   const userName = localStorage.getItem("userName") || "Operador";
   const messagesEndRef = useRef(null);
   const scrollAreaRef = useRef(null);
+  const [rotulosSalvos, setRotulosSalvos] = useState([]);
+  const [rotuloDropdownOpen, setRotuloDropdownOpen] = useState(false);
+  const [novoRotuloInput, setNovoRotuloInput] = useState("");
+  const rotuloInputRef = useRef(null);
+  const rotuloDropdownRef = useRef(null);
+  const [pastasAbertas, setPastasAbertas] = useState(new Set());
 
   // Função para gerar cor única baseada no nome do usuário
   function getUserColor(senderName) {
@@ -213,6 +219,16 @@ export default function RefugoForm() {
 
     // NÃO restaurar divergências do localStorage quando Supabase está disponível
     // localStorage só é usado como fallback offline (nunca como fonte principal)
+
+    // Carregar rótulos salvos
+    const rotulosKey = `rotulos-salvos-${linha}`;
+    const rotulosCarregados = loadWithExpiry(rotulosKey);
+    if (rotulosCarregados && Array.isArray(rotulosCarregados)) {
+      setRotulosSalvos(rotulosCarregados);
+    } else {
+      // Inicializar com array vazio se não houver rótulos salvos
+      setRotulosSalvos([]);
+    }
   }, [linha]);
 
   // ========================================
@@ -586,6 +602,13 @@ export default function RefugoForm() {
               console.log("⚠️ Registro já existe, ignorando duplicata");
               return prev;
             }
+            // Abrir automaticamente a pasta do rótulo quando um novo registro é recebido via Realtime
+            const rotulo = registroFormatado.rotuloLata || "Sem Rótulo";
+            setPastasAbertas((prevPastas) => {
+              const novasPastas = new Set(prevPastas);
+              novasPastas.add(rotulo);
+              return novasPastas;
+            });
             return [...prev, registroFormatado];
           });
         }
@@ -801,6 +824,61 @@ export default function RefugoForm() {
     setForm({ ...form, [field]: value });
   }
 
+  // Função para adicionar novo rótulo
+  function adicionarRotulo() {
+    const rotulo = novoRotuloInput.trim();
+    if (rotulo && !rotulosSalvos.includes(rotulo)) {
+      const novosRotulos = [...rotulosSalvos, rotulo];
+      setRotulosSalvos(novosRotulos);
+      const rotulosKey = `rotulos-salvos-${linha}`;
+      saveWithExpiry(rotulosKey, novosRotulos, 365 * 24 * 60 * 60 * 1000); // Salva por 1 ano
+      handleChange("rotuloLata", rotulo);
+      setNovoRotuloInput("");
+      setRotuloDropdownOpen(false);
+    } else if (rotulo && rotulosSalvos.includes(rotulo)) {
+      // Se o rótulo já existe, apenas seleciona ele
+      handleChange("rotuloLata", rotulo);
+      setNovoRotuloInput("");
+      setRotuloDropdownOpen(false);
+    }
+  }
+
+  // Função para selecionar um rótulo salvo
+  function selecionarRotulo(rotulo) {
+    handleChange("rotuloLata", rotulo);
+    setRotuloDropdownOpen(false);
+  }
+
+  // Fechar dropdown ao clicar fora
+  useEffect(() => {
+    function handleClickOutside(event) {
+      if (
+        rotuloDropdownRef.current &&
+        !rotuloDropdownRef.current.contains(event.target) &&
+        rotuloInputRef.current &&
+        !rotuloInputRef.current.contains(event.target)
+      ) {
+        setRotuloDropdownOpen(false);
+      }
+    }
+
+    if (rotuloDropdownOpen) {
+      document.addEventListener("mousedown", handleClickOutside);
+      return () => {
+        document.removeEventListener("mousedown", handleClickOutside);
+      };
+    }
+  }, [rotuloDropdownOpen]);
+
+  // Abrir todas as pastas quando os registros são carregados pela primeira vez
+  useEffect(() => {
+    if (registros.length > 0 && pastasAbertas.size === 0) {
+      const rotulosUnicos = new Set(registros.map((r) => r.rotuloLata || "Sem Rótulo"));
+      setPastasAbertas(rotulosUnicos);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [registros.length]); // Só executa quando o número de registros muda
+
   async function enviar() {
     if (!form.numero || !form.observacao) {
       alert("Por favor, preencha todos os campos obrigatórios.");
@@ -854,6 +932,12 @@ export default function RefugoForm() {
       setRegistros([...registros, novoRegistroLocal]);
       console.warn("⚠️ Supabase não configurado, registro salvo apenas localmente");
     }
+
+    // Abrir automaticamente a pasta do rótulo quando um novo registro é adicionado
+    const rotulo = form.rotuloLata || "Sem Rótulo";
+    const novasPastas = new Set(pastasAbertas);
+    novasPastas.add(rotulo);
+    setPastasAbertas(novasPastas);
 
     // Limpa o formulário
     setForm({
@@ -1435,21 +1519,89 @@ export default function RefugoForm() {
                     type="text"
                     placeholder="Digite o número do estrago"
                     value={form.numero}
-                    onChange={(e) => handleChange("numero", e.target.value)}
+                    onChange={(e) => {
+                      const apenasNumeros = e.target.value.replace(/\D/g, "");
+                      handleChange("numero", apenasNumeros);
+                    }}
                     className="border-emerald-200 focus:border-emerald-400 focus:ring-emerald-200"
                   />
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-2 relative">
                   <Label htmlFor="rotuloLata" className="text-emerald-900">Rótulo Lata</Label>
-                  <Input
-                    id="rotuloLata"
-                    type="text"
-                    placeholder="Digite o rótulo da lata estragada"
-                    value={form.rotuloLata}
-                    onChange={(e) => handleChange("rotuloLata", e.target.value)}
-                    className="border-emerald-200 focus:border-emerald-400 focus:ring-emerald-200"
-                  />
+                  <div className="relative">
+                    <Input
+                      ref={rotuloInputRef}
+                      id="rotuloLata"
+                      type="text"
+                      placeholder="Digite o rótulo da lata estragada"
+                      value={form.rotuloLata}
+                      onChange={(e) => handleChange("rotuloLata", e.target.value)}
+                      onFocus={() => setRotuloDropdownOpen(true)}
+                      className="border-emerald-200 focus:border-emerald-400 focus:ring-emerald-200 pr-10"
+                    />
+                    {rotuloDropdownOpen && (
+                      <div
+                        ref={rotuloDropdownRef}
+                        className="absolute z-50 w-full mt-1 bg-white border border-emerald-200 rounded-md shadow-lg max-h-60 overflow-auto"
+                      >
+                        {rotulosSalvos.length > 0 && (
+                          <div className="p-2 border-b border-emerald-100">
+                            <div className="text-xs font-semibold text-emerald-700 mb-1">Rótulos salvos:</div>
+                            <div className="space-y-1">
+                              {rotulosSalvos
+                                .filter((rotulo) =>
+                                  rotulo.toLowerCase().includes(form.rotuloLata.toLowerCase())
+                                )
+                                .map((rotulo, index) => (
+                                  <button
+                                    key={index}
+                                    type="button"
+                                    onClick={() => selecionarRotulo(rotulo)}
+                                    className="w-full text-left px-3 py-2 text-sm rounded hover:bg-emerald-50 transition-colors"
+                                  >
+                                    {rotulo}
+                                  </button>
+                                ))}
+                              {rotulosSalvos.filter((rotulo) =>
+                                rotulo.toLowerCase().includes(form.rotuloLata.toLowerCase())
+                              ).length === 0 && form.rotuloLata && (
+                                <div className="px-3 py-2 text-sm text-gray-500">
+                                  Nenhum rótulo encontrado
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                        <div className="p-2 border-t border-emerald-100">
+                          <div className="text-xs font-semibold text-emerald-700 mb-2">Adicionar novo rótulo:</div>
+                          <div className="flex gap-2">
+                            <Input
+                              type="text"
+                              placeholder="Digite o novo rótulo"
+                              value={novoRotuloInput}
+                              onChange={(e) => setNovoRotuloInput(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.preventDefault();
+                                  adicionarRotulo();
+                                }
+                              }}
+                              className="flex-1 text-sm border-emerald-200 focus:border-emerald-400 focus:ring-emerald-200"
+                            />
+                            <Button
+                              type="button"
+                              onClick={adicionarRotulo}
+                              className="bg-emerald-600 hover:bg-emerald-700 text-white px-3"
+                              size="sm"
+                            >
+                              <Plus className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 <div className="space-y-2">
@@ -1471,53 +1623,113 @@ export default function RefugoForm() {
             </Card>
 
             {/* Lista de Registros */}
-            {registros.length > 0 && (
-              <Card className="mt-6 border-emerald-200">
-                <CardHeader>
-                  <CardTitle className="text-emerald-900">Registros Adicionados</CardTitle>
-                  <CardDescription className="text-emerald-700">
-                    {registros.length} registro(s) adicionado(s) neste relatório
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    {registros.map((registro) => (
-                      <div
-                        key={registro.id}
-                        className="border border-emerald-200 rounded-lg p-4 hover:bg-emerald-50 transition-colors"
-                      >
-                        <div className="flex items-start justify-between gap-4">
-                          <div className="flex-1">
-                            <div className="flex items-center space-x-2 mb-2">
-                              <Badge className="bg-emerald-100 text-emerald-900 border-emerald-300">{registro.etapa}</Badge>
-                              <span className="text-sm text-emerald-700">
-                                Nº {registro.numero}
-                              </span>
-                              {registro.rotuloLata && (
-                                <Badge variant="outline" className="bg-amber-50 text-amber-900 border-amber-300">
-                                  🏷️ {registro.rotuloLata}
-                                </Badge>
-                              )}
-                            </div>
-                            <p className="text-sm mb-2 text-emerald-900">{registro.observacao}</p>
-                            <p className="text-xs text-emerald-600">{registro.data}</p>
-                          </div>
-                          <Button
-                            onClick={() => estornarRefugo(registro.id)}
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-red-500 hover:text-red-700 hover:bg-red-50 flex-shrink-0"
-                            title="Estornar refugo"
+            {registros.length > 0 && (() => {
+              // Agrupar registros por rótulo
+              const registrosAgrupados = registros.reduce((acc, registro) => {
+                const rotulo = registro.rotuloLata || "Sem Rótulo";
+                if (!acc[rotulo]) {
+                  acc[rotulo] = [];
+                }
+                acc[rotulo].push(registro);
+                return acc;
+              }, {});
+
+              // Ordenar as chaves (rótulos)
+              const rotulosOrdenados = Object.keys(registrosAgrupados).sort((a, b) => {
+                if (a === "Sem Rótulo") return 1;
+                if (b === "Sem Rótulo") return -1;
+                return a.localeCompare(b);
+              });
+
+              return (
+                <Card className="mt-6 border-emerald-200">
+                  <CardHeader>
+                    <CardTitle className="text-emerald-900">Registros Adicionados</CardTitle>
+                    <CardDescription className="text-emerald-700">
+                      {registros.length} registro(s) adicionado(s) neste relatório
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-4">
+                      {rotulosOrdenados.map((rotulo) => {
+                        const registrosDoRotulo = registrosAgrupados[rotulo];
+                        const isAberta = pastasAbertas.has(rotulo);
+                        const totalRegistros = registrosDoRotulo.length;
+
+                        return (
+                          <div
+                            key={rotulo}
+                            className="border border-emerald-200 rounded-lg overflow-hidden"
                           >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-            )}
+                            {/* Cabeçalho da Pasta */}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const novasPastas = new Set(pastasAbertas);
+                                if (isAberta) {
+                                  novasPastas.delete(rotulo);
+                                } else {
+                                  novasPastas.add(rotulo);
+                                }
+                                setPastasAbertas(novasPastas);
+                              }}
+                              className="w-full flex items-center justify-between p-4 bg-emerald-100 hover:bg-emerald-200 transition-colors text-left"
+                            >
+                              <div className="flex items-center gap-3">
+                                {isAberta ? (
+                                  <ChevronDown className="h-5 w-5 text-emerald-700" />
+                                ) : (
+                                  <ChevronRight className="h-5 w-5 text-emerald-700" />
+                                )}
+                                <Folder className="h-5 w-5 text-emerald-700" />
+                                <span className="font-semibold text-emerald-900">{rotulo}</span>
+                                <Badge className="bg-emerald-200 text-emerald-900 border-emerald-300">
+                                  {totalRegistros} {totalRegistros === 1 ? "registro" : "registros"}
+                                </Badge>
+                              </div>
+                            </button>
+
+                            {/* Conteúdo da Pasta */}
+                            {isAberta && (
+                              <div className="p-4 space-y-3 bg-white">
+                                {registrosDoRotulo.map((registro) => (
+                                  <div
+                                    key={registro.id}
+                                    className="border border-emerald-200 rounded-lg p-4 hover:bg-emerald-50 transition-colors"
+                                  >
+                                    <div className="flex items-start justify-between gap-4">
+                                      <div className="flex-1">
+                                        <div className="flex items-center space-x-2 mb-2">
+                                          <Badge className="bg-emerald-100 text-emerald-900 border-emerald-300">{registro.etapa}</Badge>
+                                          <span className="text-sm text-emerald-700">
+                                            Nº {registro.numero}
+                                          </span>
+                                        </div>
+                                        <p className="text-sm mb-2 text-emerald-900">{registro.observacao}</p>
+                                        <p className="text-xs text-emerald-600">{registro.data}</p>
+                                      </div>
+                                      <Button
+                                        onClick={() => estornarRefugo(registro.id)}
+                                        variant="ghost"
+                                        size="icon"
+                                        className="h-8 w-8 text-red-500 hover:text-red-700 hover:bg-red-50 flex-shrink-0"
+                                        title="Estornar refugo"
+                                      >
+                                        <Trash2 className="h-4 w-4" />
+                                      </Button>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })()}
           </div>
 
           {/* Sidebar */}
