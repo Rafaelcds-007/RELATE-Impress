@@ -67,7 +67,6 @@ export default function RefugoForm() {
   const [chatMessages, setChatMessages] = useState([]);
 
   const [chatInput, setChatInput] = useState("");
-  const [chatOpen, setChatOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
   const [divergenciaInput, setDivergenciaInput] = useState("");
   const [divergencias, setDivergencias] = useState([]);
@@ -603,7 +602,7 @@ export default function RefugoForm() {
         console.log(`Mensagens carregadas: ${messages.length}`, messages);
         setChatMessages(messages);
         // Marcar última mensagem como lida se o chat estiver aberto
-        if (messages.length > 0 && chatOpen) {
+        if (messages.length > 0) {
           setLastReadMessageId(messages[messages.length - 1].id);
           setNewMessageCount(0);
         }
@@ -639,8 +638,8 @@ export default function RefugoForm() {
               return prev;
             }
             
-            // Se o chat estiver fechado e não for mensagem própria, adicionar notificação
-            if (!chatOpen && !isOwnMessage) {
+            // Se não for mensagem própria, adicionar notificação (chat sempre aberto agora)
+            if (!isOwnMessage) {
               setNewMessageCount((prev) => prev + 1);
               
               // Notificação do navegador
@@ -653,11 +652,9 @@ export default function RefugoForm() {
               }
             }
             
-            // Se o chat estiver aberto, marcar como lida
-            if (chatOpen) {
-              setLastReadMessageId(newMessage.id);
-              setNewMessageCount(0);
-            }
+            // Chat sempre aberto, então sempre marca como lida
+            setLastReadMessageId(newMessage.id);
+            setNewMessageCount(0);
             
             return [...prev, newMessage];
           });
@@ -668,7 +665,7 @@ export default function RefugoForm() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [linha, chatOpen, userName, isAuthenticated]);
+  }, [linha, userName, isAuthenticated]);
 
   // ========================================
   // REALTIME - Sincronização de Registros entre dispositivos
@@ -967,11 +964,11 @@ export default function RefugoForm() {
 
   // Quando o chat abre, marcar todas as mensagens como lidas
   useEffect(() => {
-    if (chatOpen && chatMessages.length > 0) {
+    if (chatMessages.length > 0) {
       setLastReadMessageId(chatMessages[chatMessages.length - 1].id);
       setNewMessageCount(0);
     }
-  }, [chatOpen, chatMessages]);
+  }, [chatMessages]);
 
   // Função para rolar até o final
   const scrollToBottom = () => {
@@ -995,10 +992,10 @@ export default function RefugoForm() {
 
   // Scroll automático quando o chat abrir
   useEffect(() => {
-    if (chatOpen && chatMessages.length > 0) {
+    if (chatMessages.length > 0) {
       scrollToBottom();
     }
-  }, [chatOpen]);
+  }, [chatMessages]);
 
   // Scroll automático quando novas mensagens chegarem
   useEffect(() => {
@@ -1750,30 +1747,43 @@ export default function RefugoForm() {
             </div>
           </div>
           <div className="flex items-center space-x-2">
-            <Dialog open={chatOpen} onOpenChange={setChatOpen}>
-              <DialogTrigger asChild>
-                <Button variant="outline" size="icon" className="relative border-emerald-200 text-emerald-700 hover:bg-emerald-50 hover:border-emerald-400">
+            {registros.length > 0 && (
+              <Button onClick={gerarPDF} variant="outline" className="border-emerald-200 text-emerald-700 hover:bg-emerald-50 hover:border-emerald-400">
+                <Download className="h-4 w-4 mr-2" />
+                Gerar PDF ({registros.length})
+              </Button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <div className="container mx-auto px-4 py-8 max-w-7xl">
+        <div className="grid lg:grid-cols-3 gap-6">
+          {/* Chat - Card Fixo à Esquerda */}
+          <div className="lg:col-span-1">
+            <Card className="border-emerald-200 h-[600px] flex flex-col">
+              <CardHeader>
+                <CardTitle className="text-emerald-900 flex items-center space-x-2">
                   <MessageCircle className="h-5 w-5" />
+                  <span>Chat de Comunicação</span>
                   {newMessageCount > 0 && (
-                    <Badge className="absolute -top-2 -right-2 h-5 w-5 p-0 flex items-center justify-center bg-red-500 text-white">
+                    <Badge className="bg-red-500 text-white">
                       {newMessageCount > 9 ? "9+" : newMessageCount}
                     </Badge>
                   )}
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="max-w-md h-[600px] flex flex-col">
-                <DialogHeader>
-                  <DialogTitle className="text-emerald-900">Chat de Comunicação</DialogTitle>
-                  <DialogDescription className="text-emerald-700">
-                    Comunique-se com a equipe enquanto preenche o relatório
-                    {userName && (
-                      <span className="block mt-1 text-xs font-medium text-emerald-700">
-                        Você está logado como: <span className="text-emerald-900 font-semibold">{userName}</span>
-                      </span>
-                    )}
-                  </DialogDescription>
-                </DialogHeader>
-                <ScrollArea ref={scrollAreaRef} className="flex-1 pr-4">
+                </CardTitle>
+                <CardDescription className="text-emerald-700">
+                  Comunique-se com a equipe enquanto preenche o relatório
+                  {userName && (
+                    <span className="block mt-1 text-xs font-medium text-emerald-700">
+                      Você está logado como: <span className="text-emerald-900 font-semibold">{userName}</span>
+                    </span>
+                  )}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="flex-1 flex flex-col min-h-0">
+                <ScrollArea ref={scrollAreaRef} className="flex-1 pr-4 mb-4">
                   <div className="space-y-4">
                     {chatMessages.map((msg) => {
                       const isOwnMessage = msg.sender === userName;
@@ -1787,7 +1797,7 @@ export default function RefugoForm() {
                             isOwnMessage ? "items-end" : "items-start"
                           }`}
                         >
-                          <div className="flex items-start space-x-2 max-w-[80%]">
+                          <div className="flex items-start space-x-2 max-w-[90%]">
                             {!isOwnMessage && (
                               <div
                                 className={`${userColor} text-white rounded-full w-8 h-8 flex items-center justify-center text-xs font-bold flex-shrink-0 mt-1`}
@@ -1830,7 +1840,7 @@ export default function RefugoForm() {
                     <div ref={messagesEndRef} />
                   </div>
                 </ScrollArea>
-                <Separator className="bg-emerald-200" />
+                <Separator className="bg-emerald-200 mb-4" />
                 <div className="flex space-x-2">
                   <Input
                     placeholder="Digite sua mensagem..."
@@ -1847,21 +1857,9 @@ export default function RefugoForm() {
                     <Send className="h-4 w-4" />
                   </Button>
                 </div>
-              </DialogContent>
-            </Dialog>
-            {registros.length > 0 && (
-              <Button onClick={gerarPDF} variant="outline" className="border-emerald-200 text-emerald-700 hover:bg-emerald-50 hover:border-emerald-400">
-                <Download className="h-4 w-4 mr-2" />
-                Gerar PDF ({registros.length})
-              </Button>
-            )}
+              </CardContent>
+            </Card>
           </div>
-        </div>
-      </header>
-
-      {/* Main Content */}
-      <div className="container mx-auto px-4 py-8 max-w-6xl">
-        <div className="grid lg:grid-cols-3 gap-6">
           {/* Formulário */}
           <div className="lg:col-span-2">
             <Card className="border-emerald-200">

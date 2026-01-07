@@ -9,7 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Factory, ArrowRight, Eye, EyeOff, User, Mail, Shield } from "lucide-react";
+import { Factory, ArrowRight, Eye, EyeOff, User, Mail, Shield, Sword } from "lucide-react";
 import { useState } from "react";
 import brasilataImage from "../imagem/Brasilata.png";
 import brazilataLogo from "../imagem/brazilata.png.png";
@@ -23,8 +23,12 @@ export default function Login() {
   const [adminDialogOpen, setAdminDialogOpen] = useState(false);
   const [adminPassword, setAdminPassword] = useState("");
   const [passwordError, setPasswordError] = useState(false);
+  const [moderadorDialogOpen, setModeradorDialogOpen] = useState(false);
+  const [moderadorPassword, setModeradorPassword] = useState("");
+  const [moderadorPasswordError, setModeradorPasswordError] = useState(false);
 
   const ADMIN_PASSWORD = "admin123"; // Senha padrão - considere usar variável de ambiente em produção
+  const MODERADOR_PASSWORD = "moderador123"; // Senha do moderador
 
   const linhas = [
     { id: "16-litros", name: "16 Litros", icon: "📦", description: "Linha de produção de latas de 16 litros" },
@@ -71,6 +75,24 @@ export default function Login() {
       navigate("/admin");
     } else {
       setPasswordError(true);
+    }
+  };
+
+  const handleModeradorAccess = () => {
+    setModeradorDialogOpen(true);
+    setModeradorPassword("");
+    setModeradorPasswordError(false);
+  };
+
+  const handleModeradorPasswordSubmit = (e) => {
+    e.preventDefault();
+    if (moderadorPassword === MODERADOR_PASSWORD) {
+      setModeradorDialogOpen(false);
+      setModeradorPassword("");
+      setModeradorPasswordError(false);
+      navigate("/moderador");
+    } else {
+      setModeradorPasswordError(true);
     }
   };
 
@@ -130,10 +152,20 @@ export default function Login() {
         <Button
           onClick={handleAdminAccess}
           variant="outline"
-          className="absolute top-4 right-4 z-20 border-emerald- text-emerald-700 hover:bg-emerald-50 hover:border-emerald-400"
+          className="absolute top-4 right-4 z-20 border-emerald-300 text-emerald-700 hover:bg-emerald-50 hover:border-emerald-400"
         >
           <Shield className="h-4 w-4 mr-2" />
           Painel ADM
+        </Button>
+
+        {/* Moderador Button - Bottom Left */}
+        <Button
+          onClick={handleModeradorAccess}
+          variant="outline"
+          className="absolute bottom-4 left-4 z-20 border-amber-400 bg-amber-50/80 backdrop-blur-sm text-amber-800 hover:bg-amber-100 hover:border-amber-500 shadow-lg"
+        >
+          <Sword className="h-5 w-5 mr-2" />
+          Moderador
         </Button>
 
         <div className="w-full max-w-md relative z-10 bg-white/80 backdrop-blur-sm rounded-lg p-8 shadow-lg">
@@ -249,6 +281,63 @@ export default function Login() {
               <Button
                 type="submit"
                 className="bg-gradient-to-r from-emerald-600 to-amber-500 hover:from-emerald-700 hover:to-amber-600 text-white"
+              >
+                Acessar
+                <ArrowRight className="ml-2 h-4 w-4" />
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Moderador Password Dialog */}
+      <Dialog open={moderadorDialogOpen} onOpenChange={setModeradorDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-amber-900 flex items-center space-x-2">
+              <Sword className="h-5 w-5" />
+              <span>Acesso ao Painel do Moderador</span>
+            </DialogTitle>
+            <DialogDescription>
+              Digite a senha do moderador para acessar todas as divergências
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleModeradorPasswordSubmit} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="moderadorPassword" className="text-amber-900">Senha do Moderador</Label>
+              <Input
+                id="moderadorPassword"
+                type="password"
+                value={moderadorPassword}
+                onChange={(e) => {
+                  setModeradorPassword(e.target.value);
+                  setModeradorPasswordError(false);
+                }}
+                placeholder="Digite a senha"
+                className={`bg-white border-amber-200 text-amber-900 placeholder:text-amber-400 focus:border-amber-400 focus:ring-2 focus:ring-amber-200 ${
+                  moderadorPasswordError ? "border-red-400 focus:border-red-400 focus:ring-red-200" : ""
+                }`}
+                autoFocus
+              />
+              {moderadorPasswordError && (
+                <p className="text-sm text-red-600">Senha incorreta. Tente novamente.</p>
+              )}
+            </div>
+            <div className="flex justify-end space-x-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setModeradorDialogOpen(false);
+                  setModeradorPassword("");
+                  setModeradorPasswordError(false);
+                }}
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                className="bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white"
               >
                 Acessar
                 <ArrowRight className="ml-2 h-4 w-4" />

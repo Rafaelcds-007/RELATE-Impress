@@ -3,6 +3,7 @@ import Login from "../src/pages/Login";
 import RefugoForm from "../src/pages/RefugoForm";
 import AdminPanel from "../src/pages/AdminPanel";
 import AdminBackups from "../src/pages/AdminBackups";
+import ModeradorPanel from "../src/pages/ModeradorPanel";
 
 export default function App() {
   return (
@@ -13,6 +14,7 @@ export default function App() {
         <Route path="/refugo" element={<RefugoForm />} />
         <Route path="/admin" element={<AdminPanel />} />
         <Route path="/admin/backups" element={<AdminBackups />} />
+        <Route path="/moderador" element={<ModeradorPanel />} />
       </Routes>
     </BrowserRouter>
   );
