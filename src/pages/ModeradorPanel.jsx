@@ -27,6 +27,7 @@ export default function ModeradorPanel() {
   const navigate = useNavigate();
   const [divergenciasPendentes, setDivergenciasPendentes] = useState([]);
   const [divergenciasResolvidas, setDivergenciasResolvidas] = useState([]);
+  const [divergenciasBackup, setDivergenciasBackup] = useState([]);
   const [loading, setLoading] = useState(true);
   const [currentMissionIndex, setCurrentMissionIndex] = useState(0);
   const [linhaFiltro, setLinhaFiltro] = useState("Todas");
@@ -83,6 +84,17 @@ export default function ModeradorPanel() {
 
         if (!resolvidasError && resolvidasData) {
           setDivergenciasResolvidas(resolvidasData);
+        }
+
+        // Carregar divergências do backup (apenas pendentes)
+        const { data: backupData, error: backupError } = await supabase
+          .from("divergencias_backup")
+          .select("*")
+          .eq("status", "pendente")
+          .order("created_at", { ascending: false });
+
+        if (!backupError && backupData) {
+          setDivergenciasBackup(backupData);
         }
       } catch (err) {
         console.error("Erro ao carregar dados:", err);
@@ -270,7 +282,7 @@ export default function ModeradorPanel() {
           </div>
 
           {/* Boxes de Status */}
-          <div className="flex justify-center space-x-6 mb-12">
+          <div className="flex justify-center space-x-6 mb-12 flex-wrap gap-4">
             {/* Pendentes */}
             <Card className="border-4 border-red-400 bg-red-500/90 backdrop-blur-sm px-8 py-6 min-w-[200px]">
               <div className="text-center">
@@ -284,6 +296,14 @@ export default function ModeradorPanel() {
               <div className="text-center">
                 <div className="text-6xl font-bold text-white mb-2">{divergenciasResolvidas.length}</div>
                 <div className="text-xl font-semibold text-white">RESOLVIDAS</div>
+              </div>
+            </Card>
+
+            {/* Não Resolvidas (Backup) */}
+            <Card className="border-4 border-black bg-gray-600/90 backdrop-blur-sm px-8 py-6 min-w-[200px]">
+              <div className="text-center">
+                <div className="text-6xl font-bold text-white mb-2">{divergenciasBackup.length}</div>
+                <div className="text-xl font-semibold text-white">NÃO RESOLVIDAS</div>
               </div>
             </Card>
           </div>
