@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, FileText, AlertTriangle, MessageCircle, BarChart3, Database } from "lucide-react";
+import { ArrowLeft, FileText, AlertTriangle, MessageCircle, BarChart3, Database, CheckCircle, FileUp, Download, Calendar } from "lucide-react";
 import brazilataBackImage from "../imagem/Brazilata.back.png";
 
 const LINHAS = [
@@ -24,18 +24,27 @@ const LINHAS = [
   "Galão",
 ];
 
+// ⚠️ IMPORTANTE: Nome do bucket no Supabase Storage (case-sensitive)
+// DEVE ser exatamente igual ao nome criado no Supabase Dashboard
+const PDF_BUCKET = 'relatorios-pdf';
+
 export default function AdminPanel() {
   const navigate = useNavigate();
   const [registrosPorLinha, setRegistrosPorLinha] = useState({});
   const [totalDivergencias, setTotalDivergencias] = useState(0);
   const [divergencias, setDivergencias] = useState([]);
+  const [divergenciasResolvidas, setDivergenciasResolvidas] = useState([]);
   const [divergenciasDialogOpen, setDivergenciasDialogOpen] = useState(false);
+  const [divergenciasResolvidasDialogOpen, setDivergenciasResolvidasDialogOpen] = useState(false);
   const [chatsPorLinha, setChatsPorLinha] = useState({});
   const [chatDialogOpen, setChatDialogOpen] = useState(false);
   const [selectedLinhaChat, setSelectedLinhaChat] = useState("");
   const [mensagensChat, setMensagensChat] = useState([]);
   const [loading, setLoading] = useState(true);
   const [backupCounts, setBackupCounts] = useState({});
+  const [relatoriosDialogOpen, setRelatoriosDialogOpen] = useState(false);
+  const [relatorios, setRelatorios] = useState([]);
+  const [uploading, setUploading] = useState(false);
 
   // Carregar dados do Supabase
   useEffect(() => {
@@ -78,15 +87,28 @@ export default function AdminPanel() {
           setRegistrosPorLinha(somaPorLinha);
         }
 
-        // Carregar divergências
+        // Carregar divergências pendentes
         const { data: divergenciasData, error: divergenciasError } = await supabase
           .from("divergencias")
           .select("*")
+          .eq("status", "pendente")
           .order("created_at", { ascending: false });
 
         if (!divergenciasError && divergenciasData) {
           setDivergencias(divergenciasData);
           setTotalDivergencias(divergenciasData.length);
+        }
+
+        // Carregar divergências resolvidas (mesma tabela, filtro por status)
+        const { data: resolvidasData, error: resolvidasError } = await supabase
+          .from("divergencias")
+          .select("*")
+          .eq("status", "resolvido")
+          .order("data_resolucao", { ascending: false })
+          .order("created_at", { ascending: false });
+
+        if (!resolvidasError && resolvidasData) {
+          setDivergenciasResolvidas(resolvidasData);
         }
 
         // Carregar mensagens (chats) por linha
@@ -176,6 +198,137 @@ export default function AdminPanel() {
     navigate("/admin/backups");
   };
 
+  // Função para carregar relatórios do Supabase
+  const loadRelatorios = async () => {
+    if (!supabase) {
+      console.warn("⚠️ Supabase não configurado");
+      return;
+    }
+
+    try {
+      console.log("🔄 Carregando relatórios do Supabase...");
+      const { data, error } = await supabase
+        .from("relatorios")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        console.error("❌ Erro ao carregar relatórios:", error);
+        alert(`Erro ao carregar relatórios: ${error.message}`);
+        return;
+      }
+
+      console.log(`✅ Relatórios carregados: ${data?.length || 0} arquivo(s)`, data);
+      if (data) {
+        setRelatorios(data);
+      } else {
+        setRelatorios([]);
+      }
+    } catch (err) {
+      console.error("❌ Erro inesperado ao carregar relatórios:", err);
+      alert(`Erro ao carregar relatórios: ${err.message}`);
+    }
+  };
+
+  // Função para fazer upload de PDF
+  const handleUploadPDF = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file || !supabase) return;
+
+    // Verificar se é PDF
+    if (file.type !== "application/pdf") {
+      alert("Por favor, selecione um arquivo PDF.");
+      return;
+    }
+
+    setUploading(true);
+
+    try {
+      // Gerar nome único para o arquivo
+      const fileName = `${Date.now()}_${file.name}`;
+      const caminho = `pdfs/${fileName}`;
+
+      // 🟢 PASSO 1: Upload do PDF para Storage
+      const { error: uploadError } = await supabase.storage
+        .from(PDF_BUCKET)
+        .upload(caminho, file, {
+          upsert: true,
+          contentType: 'application/pdf',
+        });
+
+      if (uploadError) {
+        console.error("Erro ao fazer upload:", uploadError);
+        // Erro comum: nome do bucket diferente
+        if (uploadError.message?.includes("Bucket not found") || uploadError.message?.includes("not found")) {
+          alert(`❌ Erro: Bucket "${PDF_BUCKET}" não encontrado!\n\nVerifique:\n1. O bucket foi criado no Supabase Dashboard?\n2. O nome do bucket no código (constante PDF_BUCKET) está igual ao nome no Supabase?\n3. O nome é exatamente "relatorios-pdf" (minúsculas, com hífen)?`);
+        } else {
+          alert(`Erro ao fazer upload: ${uploadError.message}`);
+        }
+        setUploading(false);
+        return;
+      }
+
+      // 🟢 PASSO 2: Salvar metadados na tabela relatorios
+      // Storage guarda o arquivo, tabela guarda informações sobre o arquivo
+      const { error: insertError } = await supabase
+        .from("relatorios")
+        .insert({
+          nome: file.name,
+          caminho: caminho,
+          linha: 'Geral', // Ajuste conforme necessário (ex: '16 Litros', '18 Litros', etc)
+        });
+
+      if (insertError) {
+        console.error("Erro ao salvar metadados:", insertError);
+        alert(`Erro ao salvar metadados: ${insertError.message}`);
+        setUploading(false);
+        return;
+      }
+
+      // Recarregar lista de relatórios
+      await loadRelatorios();
+      alert("PDF enviado com sucesso!");
+    } catch (err) {
+      console.error("Erro ao fazer upload:", err);
+      alert(`Erro ao fazer upload: ${err.message}`);
+    } finally {
+      setUploading(false);
+      // Limpar input
+      event.target.value = "";
+    }
+  };
+
+  // Função para agrupar relatórios por data
+  const agruparPorData = (relatorios) => {
+    const agrupados = {};
+    
+    if (!relatorios || relatorios.length === 0) {
+      return agrupados;
+    }
+
+    relatorios.forEach((relatorio) => {
+      if (!relatorio.created_at) {
+        console.warn("⚠️ Relatório sem created_at:", relatorio);
+        return;
+      }
+
+      const data = new Date(relatorio.created_at);
+      const dataFormatada = data.toLocaleDateString("pt-BR", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+      });
+
+      if (!agrupados[dataFormatada]) {
+        agrupados[dataFormatada] = [];
+      }
+      agrupados[dataFormatada].push(relatorio);
+    });
+
+    return agrupados;
+  };
+
+
   const totalEstragos = Object.values(registrosPorLinha).reduce((sum, valor) => sum + valor, 0);
 
   if (loading) {
@@ -233,6 +386,17 @@ export default function AdminPanel() {
             </Button>
             <h1 className="text-4xl font-bold text-white drop-shadow-lg">Painel Administrativo</h1>
           </div>
+          <Button
+            variant="outline"
+            onClick={async () => {
+              setRelatoriosDialogOpen(true);
+              await loadRelatorios();
+            }}
+            className="border-white/30 bg-white/80 backdrop-blur-sm text-emerald-700 hover:bg-white/90"
+          >
+            <FileText className="h-4 w-4 mr-2" />
+            Relatórios
+          </Button>
         </div>
 
         {/* Cards Grid */}
@@ -268,7 +432,7 @@ export default function AdminPanel() {
             </CardContent>
           </Card>
 
-          {/* Card 2: Divergências */}
+          {/* Card 2: Divergências Pendentes */}
           <Card
             className="border-2 border-red-400/50 hover:border-red-400 transition-colors bg-black/90 backdrop-blur-sm cursor-pointer hover:shadow-lg"
             onClick={() => setDivergenciasDialogOpen(true)}
@@ -277,9 +441,9 @@ export default function AdminPanel() {
               <div className="h-12 w-12 bg-red-500/30 rounded-lg flex items-center justify-center mb-4">
                 <AlertTriangle className="h-6 w-6 text-red-400" />
               </div>
-              <CardTitle className="text-red-300">Divergências</CardTitle>
+              <CardTitle className="text-red-300">Divergências Pendentes</CardTitle>
               <CardDescription className="text-red-200">
-                Total de divergências registradas
+                Total de divergências pendentes
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -287,12 +451,36 @@ export default function AdminPanel() {
                 {totalDivergencias}
               </div>
               <p className="text-sm text-red-200">
-                Clique para ver todas as divergências
+                Clique para ver todas as divergências pendentes
               </p>
             </CardContent>
           </Card>
 
-          {/* Card 3: Chats */}
+          {/* Card 3: Divergências Resolvidas */}
+          <Card
+            className="border-2 border-green-400/50 hover:border-green-400 transition-colors bg-black/90 backdrop-blur-sm cursor-pointer hover:shadow-lg"
+            onClick={() => setDivergenciasResolvidasDialogOpen(true)}
+          >
+            <CardHeader>
+              <div className="h-12 w-12 bg-green-500/30 rounded-lg flex items-center justify-center mb-4">
+                <CheckCircle className="h-6 w-6 text-green-400" />
+              </div>
+              <CardTitle className="text-green-300">Divergências Resolvidas</CardTitle>
+              <CardDescription className="text-green-200">
+                Total de divergências resolvidas
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="text-4xl font-bold text-green-400 mb-4">
+                {divergenciasResolvidas.length}
+              </div>
+              <p className="text-sm text-green-200">
+                Clique para ver todas as divergências resolvidas
+              </p>
+            </CardContent>
+          </Card>
+
+          {/* Card 4: Chats */}
           <Card className="border-2 border-emerald-400/50 hover:border-emerald-400 transition-colors bg-black/90 backdrop-blur-sm">
             <CardHeader>
               <div className="h-12 w-12 bg-emerald-500/30 rounded-lg flex items-center justify-center mb-4">
@@ -331,7 +519,7 @@ export default function AdminPanel() {
             </CardContent>
           </Card>
 
-          {/* Card 4: Backups */}
+          {/* Card 5: Backups */}
           <Card
             className="border-2 border-purple-400/50 hover:border-purple-400 transition-colors bg-black/90 backdrop-blur-sm cursor-pointer hover:shadow-lg"
             onClick={handleOpenBackups}
@@ -356,52 +544,96 @@ export default function AdminPanel() {
           </Card>
         </div>
 
-        {/* Dialog de Divergências */}
+        {/* Dialog de Divergências Pendentes */}
         <Dialog open={divergenciasDialogOpen} onOpenChange={setDivergenciasDialogOpen}>
         <DialogContent className="sm:max-w-3xl max-h-[80vh]">
           <DialogHeader>
-            <DialogTitle className="text-emerald-900">Todas as Divergências</DialogTitle>
+            <DialogTitle className="text-red-900">Divergências Pendentes</DialogTitle>
             <DialogDescription>
-              Lista completa de divergências registradas em todas as linhas
+              Lista de divergências pendentes que precisam de atenção
             </DialogDescription>
           </DialogHeader>
           <ScrollArea className="h-[60vh] pr-4">
             <div className="space-y-4">
               {divergencias.length === 0 ? (
-                <p className="text-center text-emerald-700 py-8">
-                  Nenhuma divergência registrada
+                <p className="text-center text-red-700 py-8">
+                  Nenhuma divergência pendente
                 </p>
               ) : (
                 divergencias.map((div) => (
-                  <Card key={div.id} className="border-emerald-200">
+                  <Card key={div.id} className="border-red-200">
                     <CardContent className="pt-4">
                       <div className="flex justify-between items-start mb-2">
                         <div>
-                      <div className="font-semibold text-emerald-900">{div.linha}</div>
-                      <div className="text-sm text-emerald-600">
+                      <div className="font-semibold text-red-900">{div.linha}</div>
+                      <div className="text-sm text-red-600">
                         {formatDate(div.created_at || div.data)}
                       </div>
                         </div>
                         <Badge
-                          variant={div.status === "feito" ? "default" : "outline"}
-                          className={
-                            div.status === "feito"
-                              ? "bg-emerald-600"
-                              : "border-amber-400 text-amber-700"
-                          }
+                          variant="outline"
+                          className="border-amber-400 text-amber-700"
                         >
-                          {div.status === "feito" ? "Resolvida" : "Pendente"}
+                          Pendente
                         </Badge>
                       </div>
-                      <p className="text-emerald-700 mt-2">{div.texto}</p>
+                      <p className="text-red-700 mt-2">{div.texto}</p>
                       {div.responsavel && (
-                        <p className="text-sm text-emerald-600 mt-2">
+                        <p className="text-sm text-red-600 mt-2">
+                          Responsável: {div.responsavel}
+                        </p>
+                      )}
+                    </CardContent>
+                  </Card>
+                ))
+              )}
+            </div>
+          </ScrollArea>
+        </DialogContent>
+        </Dialog>
+
+        {/* Dialog de Divergências Resolvidas */}
+        <Dialog open={divergenciasResolvidasDialogOpen} onOpenChange={setDivergenciasResolvidasDialogOpen}>
+        <DialogContent className="sm:max-w-3xl max-h-[80vh]">
+          <DialogHeader>
+            <DialogTitle className="text-green-900">Divergências Resolvidas</DialogTitle>
+            <DialogDescription>
+              Lista de divergências que foram resolvidas
+            </DialogDescription>
+          </DialogHeader>
+          <ScrollArea className="h-[60vh] pr-4">
+            <div className="space-y-4">
+              {divergenciasResolvidas.length === 0 ? (
+                <p className="text-center text-green-700 py-8">
+                  Nenhuma divergência resolvida ainda
+                </p>
+              ) : (
+                divergenciasResolvidas.map((div) => (
+                  <Card key={div.id} className="border-green-200">
+                    <CardContent className="pt-4">
+                      <div className="flex justify-between items-start mb-2">
+                        <div>
+                      <div className="font-semibold text-green-900">{div.linha}</div>
+                      <div className="text-sm text-green-600">
+                        Registrada em: {formatDate(div.created_at || div.data)}
+                      </div>
+                      </div>
+                        <Badge
+                          variant="default"
+                          className="bg-green-600 text-white"
+                        >
+                          Resolvida
+                        </Badge>
+                      </div>
+                      <p className="text-green-700 mt-2">{div.texto}</p>
+                      {div.responsavel && (
+                        <p className="text-sm text-green-600 mt-2">
                           Responsável: {div.responsavel}
                         </p>
                       )}
                       {div.data_resolucao && (
-                        <p className="text-sm text-emerald-600 mt-1">
-                          Resolvida em: {formatDate(div.data_resolucao)}
+                        <p className="text-sm text-green-600 mt-1 font-semibold">
+                          Resolvida em: {div.data_resolucao}
                         </p>
                       )}
                     </CardContent>
@@ -447,6 +679,137 @@ export default function AdminPanel() {
             </div>
           </ScrollArea>
         </DialogContent>
+        </Dialog>
+
+        {/* Dialog de Relatórios PDF */}
+        <Dialog 
+          open={relatoriosDialogOpen} 
+          onOpenChange={(open) => {
+            setRelatoriosDialogOpen(open);
+            if (open) {
+              // Carregar relatórios quando o dialog abrir
+              loadRelatorios();
+            }
+          }}
+        >
+          <DialogContent className="sm:max-w-4xl max-h-[85vh]">
+            <DialogHeader>
+              <DialogTitle className="text-emerald-900">Relatórios PDF</DialogTitle>
+              <DialogDescription>
+                Gerencie e visualize os relatórios PDF organizados por data (mais recente primeiro)
+              </DialogDescription>
+            </DialogHeader>
+            
+            {/* Botão de Upload */}
+            <div className="mb-4">
+              <label className="flex items-center justify-center w-full p-3 border-2 border-dashed border-emerald-300 rounded-lg cursor-pointer hover:bg-emerald-50 transition-colors">
+                <FileUp className="h-5 w-5 mr-2 text-emerald-600" />
+                <span className="text-emerald-700 font-medium">
+                  {uploading ? "Enviando..." : "Adicionar PDF"}
+                </span>
+                <input
+                  type="file"
+                  accept="application/pdf"
+                  onChange={handleUploadPDF}
+                  disabled={uploading}
+                  className="hidden"
+                />
+              </label>
+            </div>
+
+            {/* Lista de PDFs */}
+            <ScrollArea className="h-[55vh] pr-4">
+              {relatorios.length === 0 ? (
+                <div className="text-center py-8 text-gray-500">
+                  <FileText className="h-12 w-12 mx-auto mb-4 text-gray-400" />
+                  <p className="font-medium">Nenhum relatório PDF encontrado</p>
+                  <p className="text-sm mt-2">Clique em "Adicionar PDF" acima para enviar um relatório</p>
+                </div>
+              ) : (
+                <div className="space-y-6">
+                  {Object.entries(agruparPorData(relatorios))
+                    .sort((a, b) => {
+                      // Ordenar por data (mais recente primeiro)
+                      const dateA = a[1][0]?.created_at ? new Date(a[1][0].created_at) : new Date(0);
+                      const dateB = b[1][0]?.created_at ? new Date(b[1][0].created_at) : new Date(0);
+                      return dateB - dateA; // Mais recente primeiro
+                    })
+                    .map(([dataFormatada, relatoriosData]) => (
+                      <div key={dataFormatada} className="space-y-3">
+                        {/* Cabeçalho da data */}
+                        <div className="flex items-center space-x-2 pb-2 border-b-2 border-emerald-300">
+                          <Calendar className="h-5 w-5 text-emerald-600" />
+                          <h3 className="font-bold text-lg text-emerald-900">{dataFormatada}</h3>
+                          <Badge variant="outline" className="border-emerald-400 text-emerald-700 bg-emerald-50">
+                            {relatoriosData.length} {relatoriosData.length === 1 ? "relatório" : "relatórios"}
+                          </Badge>
+                        </div>
+                        
+                        {/* Lista de PDFs do dia */}
+                        <div className="space-y-2 pl-2">
+                          {relatoriosData
+                            .sort((a, b) => {
+                              // Ordenar por hora dentro do mesmo dia (mais recente primeiro)
+                              const dateA = new Date(a.created_at);
+                              const dateB = new Date(b.created_at);
+                              return dateB - dateA;
+                            })
+                            .map((relatorio) => (
+                              <Card 
+                                key={relatorio.id} 
+                                className="border-emerald-200 hover:border-emerald-400 hover:shadow-md transition-all"
+                              >
+                                <CardContent className="pt-4 pb-4">
+                                  <div className="flex items-center justify-between">
+                                    <div className="flex-1 min-w-0">
+                                      <div className="flex items-center space-x-2 mb-2">
+                                        <FileText className="h-5 w-5 text-emerald-600 flex-shrink-0" />
+                                        <span className="font-semibold text-emerald-900 truncate">
+                                          {relatorio.nome}
+                                        </span>
+                                      </div>
+                                      <div className="text-xs text-emerald-600 ml-7 space-x-2">
+                                        <span className="font-medium">{relatorio.linha}</span>
+                                        <span>•</span>
+                                        <span>{formatDate(relatorio.created_at)}</span>
+                                      </div>
+                                    </div>
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() => {
+                                        try {
+                                          // Gerar URL pública a partir do caminho
+                                          const { data } = supabase.storage
+                                            .from(PDF_BUCKET)
+                                            .getPublicUrl(relatorio.caminho);
+                                          
+                                          if (data?.publicUrl) {
+                                            window.open(data.publicUrl, "_blank");
+                                          } else {
+                                            alert("Erro ao gerar URL do arquivo");
+                                          }
+                                        } catch (err) {
+                                          console.error("Erro ao abrir PDF:", err);
+                                          alert(`Erro ao abrir PDF: ${err.message}`);
+                                        }
+                                      }}
+                                      className="border-emerald-400 text-emerald-700 hover:bg-emerald-50 ml-4 flex-shrink-0"
+                                    >
+                                      <Download className="h-4 w-4 mr-2" />
+                                      Abrir
+                                    </Button>
+                                  </div>
+                                </CardContent>
+                              </Card>
+                            ))}
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </ScrollArea>
+          </DialogContent>
         </Dialog>
       </div>
     </div>

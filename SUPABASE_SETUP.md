@@ -187,13 +187,194 @@ FOR INSERT
 TO authenticated
 WITH CHECK (true);
 
--- Política UPDATE (ESSENCIAL para o botão "Feito" funcionar)
+-- Política UPDATE (ESSENCIAL para marcar como resolvido)
 CREATE POLICY "Permitir atualização de divergências"
 ON divergencias
 FOR UPDATE
 TO authenticated
 USING (true)
 WITH CHECK (true);
+```
+
+**Nota:** As divergências resolvidas ficam na mesma tabela `divergencias`, apenas com o campo `status` alterado para `'resolvido'` e o campo `data_resolucao` preenchido. Isso simplifica a estrutura e não requer tabelas separadas.
+
+### Tabela `rotulos` (Rótulos de Latas)
+
+Crie a tabela `rotulos` para sincronizar rótulos entre dispositivos:
+
+```sql
+CREATE TABLE IF NOT EXISTS rotulos (
+  id BIGSERIAL PRIMARY KEY,
+  linha TEXT NOT NULL,
+  nome TEXT NOT NULL,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  UNIQUE(linha, nome) -- Evita duplicatas por linha
+);
+
+-- Habilitar Realtime para sincronização em tempo real
+ALTER PUBLICATION supabase_realtime ADD TABLE rotulos;
+
+-- Criar índices para melhor performance
+CREATE INDEX IF NOT EXISTS idx_rotulos_linha ON rotulos(linha);
+CREATE INDEX IF NOT EXISTS idx_rotulos_nome ON rotulos(nome);
+CREATE INDEX IF NOT EXISTS idx_rotulos_created_at ON rotulos(created_at);
+```
+
+**Configurar Row Level Security (RLS) para a tabela `rotulos`:**
+
+```sql
+-- Habilitar RLS na tabela
+ALTER TABLE rotulos ENABLE ROW LEVEL SECURITY;
+
+-- Política SELECT (Ler rótulos)
+CREATE POLICY "Permitir leitura de rótulos"
+ON rotulos FOR SELECT
+TO authenticated
+USING (true);
+
+-- Política INSERT (Inserir rótulos)
+CREATE POLICY "Permitir inserção de rótulos"
+ON rotulos FOR INSERT
+TO authenticated
+WITH CHECK (true);
+```
+
+**⚠️ Se a tabela `rotulos` já existir mas não tiver a coluna `linha`:**
+
+Execute este SQL para adicionar a coluna:
+
+```sql
+-- Adicionar coluna linha se não existir
+ALTER TABLE rotulos 
+ADD COLUMN IF NOT EXISTS linha TEXT;
+
+-- Se houver dados antigos sem linha, você pode precisar atualizar manualmente
+-- UPDATE rotulos SET linha = 'Nome da Linha' WHERE linha IS NULL;
+
+-- Tornar a coluna obrigatória após atualizar os dados
+ALTER TABLE rotulos 
+ALTER COLUMN linha SET NOT NULL;
+
+-- Criar índice na coluna linha
+CREATE INDEX IF NOT EXISTS idx_rotulos_linha ON rotulos(linha);
+```
+
+### Tabela `estragos` (Estragos Registrados)
+
+Crie também a tabela `estragos` para armazenar os estragos:
+
+```sql
+CREATE TABLE IF NOT EXISTS estragos (
+  id BIGSERIAL PRIMARY KEY,
+  linha TEXT NOT NULL,
+  descricao TEXT NOT NULL,
+  quantidade INTEGER NOT NULL DEFAULT 1,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Habilitar Realtime para sincronização em tempo real
+ALTER PUBLICATION supabase_realtime ADD TABLE estragos;
+
+-- Criar índices para melhor performance
+CREATE INDEX IF NOT EXISTS idx_estragos_linha ON estragos(linha);
+CREATE INDEX IF NOT EXISTS idx_estragos_created_at ON estragos(created_at);
+```
+
+**Configurar Row Level Security (RLS) para a tabela `estragos`:**
+
+```sql
+-- Habilitar RLS na tabela
+ALTER TABLE estragos ENABLE ROW LEVEL SECURITY;
+
+-- Política SELECT (Ler estragos)
+CREATE POLICY "Permitir leitura de estragos"
+ON estragos FOR SELECT
+TO authenticated
+USING (true);
+
+-- Política INSERT (Inserir estragos)
+CREATE POLICY "Permitir inserção de estragos"
+ON estragos FOR INSERT
+TO authenticated
+WITH CHECK (true);
+```
+
+### Tabela `relatorios` (Relatórios PDF)
+
+Crie a tabela `relatorios` para armazenar metadados dos PDFs:
+
+```sql
+CREATE TABLE IF NOT EXISTS relatorios (
+  id BIGSERIAL PRIMARY KEY,
+  nome TEXT NOT NULL,
+  caminho_arquivo TEXT NOT NULL,
+  url TEXT NOT NULL,
+  tamanho BIGINT NOT NULL,
+  data_criacao TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Criar índices para melhor performance
+CREATE INDEX IF NOT EXISTS idx_relatorios_data_criacao ON relatorios(data_criacao);
+```
+
+**Configurar Row Level Security (RLS) para a tabela `relatorios`:**
+
+```sql
+-- Habilitar RLS na tabela
+ALTER TABLE relatorios ENABLE ROW LEVEL SECURITY;
+
+-- Política SELECT (Ler relatórios)
+CREATE POLICY "Permitir leitura de relatórios"
+ON relatorios FOR SELECT
+TO authenticated
+USING (true);
+
+-- Política INSERT (Inserir relatórios)
+CREATE POLICY "Permitir inserção de relatórios"
+ON relatorios FOR INSERT
+TO authenticated
+WITH CHECK (true);
+```
+
+**⚠️ IMPORTANTE: Configurar Storage Bucket no Supabase**
+
+1. No Supabase Dashboard, vá em **Storage**
+2. Clique em **Create Bucket**
+3. Nome do bucket: `relatorios`
+4. Marque como **Public bucket** (para permitir acesso público aos PDFs)
+5. Clique em **Create bucket**
+
+**Configurar Políticas de Storage:**
+
+No Supabase Dashboard, vá em **Storage** → **Policies** → **relatorios** e crie:
+
+**Política de SELECT (Ler arquivos):**
+- Policy name: `Permitir leitura de relatórios`
+- Allowed operation: `SELECT`
+- Policy definition: `true`
+
+**Política de INSERT (Upload de arquivos):**
+- Policy name: `Permitir upload de relatórios`
+- Allowed operation: `INSERT`
+- Policy definition: `true`
+
+**Ou execute via SQL Editor:**
+
+```sql
+-- Criar bucket se não existir (via SQL não é possível, faça pelo Dashboard)
+-- Mas você pode criar as políticas via SQL:
+
+-- Política SELECT para storage
+CREATE POLICY "Permitir leitura de relatórios storage"
+ON storage.objects FOR SELECT
+TO authenticated
+USING (bucket_id = 'relatorios');
+
+-- Política INSERT para storage
+CREATE POLICY "Permitir upload de relatórios storage"
+ON storage.objects FOR INSERT
+TO authenticated
+WITH CHECK (bucket_id = 'relatorios');
 ```
 
 ## Como Funciona

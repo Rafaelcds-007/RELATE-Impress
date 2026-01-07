@@ -24,14 +24,15 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
-import { Factory, ArrowLeft, Download, MessageCircle, Send, X, Trash2, Info, CheckCircle2, AlertCircle, Plus, Folder, ChevronDown, ChevronRight } from "lucide-react";
+import { Factory, ArrowLeft, Download, MessageCircle, Send, X, Trash2, Info, CheckCircle2, AlertCircle, Plus, Folder, ChevronDown, ChevronRight, Check } from "lucide-react";
 import jsPDF from "jspdf";
 import brasilataImage from "@/imagem/brazilata.png.png";
 
 export default function RefugoForm() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const linha = params.get("linha");
+  // ⚠️ IMPORTANTE: Decodifica a URL para converter "16%20Litros" em "16 Litros"
+  const linha = decodeURIComponent(params.get("linha") || "");
 
   // Redireciona se linha não estiver definida
   useEffect(() => {
@@ -78,6 +79,8 @@ export default function RefugoForm() {
   const messagesEndRef = useRef(null);
   const scrollAreaRef = useRef(null);
   const [rotulosSalvos, setRotulosSalvos] = useState([]);
+  const [rotulosFiltrados, setRotulosFiltrados] = useState([]); // Rótulos filtrados via ilike no backend
+  const [rotulosLoading, setRotulosLoading] = useState(false); // Estado de loading para busca
   const [rotuloDropdownOpen, setRotuloDropdownOpen] = useState(false);
   const [novoRotuloInput, setNovoRotuloInput] = useState("");
   const rotuloInputRef = useRef(null);
@@ -220,15 +223,8 @@ export default function RefugoForm() {
     // NÃO restaurar divergências do localStorage quando Supabase está disponível
     // localStorage só é usado como fallback offline (nunca como fonte principal)
 
-    // Carregar rótulos salvos
-    const rotulosKey = `rotulos-salvos-${linha}`;
-    const rotulosCarregados = loadWithExpiry(rotulosKey);
-    if (rotulosCarregados && Array.isArray(rotulosCarregados)) {
-      setRotulosSalvos(rotulosCarregados);
-    } else {
-      // Inicializar com array vazio se não houver rótulos salvos
-      setRotulosSalvos([]);
-    }
+    // Rótulos são sempre carregados do backend via useEffect
+    // Não usar mais localStorage para rótulos
   }, [linha]);
 
   // ========================================
@@ -289,6 +285,123 @@ export default function RefugoForm() {
   }, [linha, isAuthenticated]);
 
   // ========================================
+  // CARREGAR RÓTULOS DO SUPABASE (sempre do backend)
+  // ========================================
+  useEffect(() => {
+    if (!linha || !supabase || !isAuthenticated) {
+      return;
+    }
+
+    async function loadRotulos() {
+      try {
+        // ⚠️ DEBUG: Loga o valor da linha para verificar
+        console.log(`🔄 Carregando rótulos para linha: "${linha}"`);
+        console.log(`🔍 Linha codificada: ${encodeURIComponent(linha)}`);
+        console.log(`🔍 Tipo da linha: ${typeof linha}, Tamanho: ${linha.length}`);
+        
+        const { data, error } = await supabase
+          .from("rotulos")
+          .select("id, nome, linha")
+          .eq("linha", linha)
+          .order("nome", { ascending: true });
+
+        if (error) {
+          console.error("❌ Erro ao carregar rótulos do Supabase:", error);
+          console.error("Detalhes:", { message: error.message, code: error.code });
+          setRotulosSalvos([]);
+          return;
+        }
+
+        console.log(`📦 Dados recebidos do Supabase:`, data);
+
+        if (data && data.length > 0) {
+          // Extrai apenas os nomes dos rótulos
+          const rotulosNomes = data.map((r) => r.nome);
+          console.log(`✅ Carregados ${rotulosNomes.length} rótulo(s) do Supabase:`, rotulosNomes);
+          setRotulosSalvos(rotulosNomes);
+          // Inicializa rotulosFiltrados com todos os rótulos
+          setRotulosFiltrados(rotulosNomes);
+        } else {
+          console.log("⚠️ Nenhum rótulo encontrado no Supabase para esta linha");
+          setRotulosSalvos([]);
+          setRotulosFiltrados([]);
+        }
+      } catch (err) {
+        console.error("❌ Erro inesperado ao carregar rótulos:", err);
+        setRotulosSalvos([]);
+      }
+    }
+
+    loadRotulos();
+  }, [linha, supabase, isAuthenticated]);
+
+  // ========================================
+  // BUSCAR RÓTULOS NO BACKEND COM ILIKE (conforme o usuário digita)
+  // ========================================
+  useEffect(() => {
+    if (!linha || !supabase || !isAuthenticated) {
+      setRotulosFiltrados([]);
+      setRotulosLoading(false);
+      return;
+    }
+
+    const textoDigitado = form.rotuloLata?.trim() || "";
+
+    // Se o campo estiver vazio, mostra todos os rótulos salvos
+    if (!textoDigitado) {
+      setRotulosFiltrados(rotulosSalvos);
+      setRotulosLoading(false);
+      return;
+    }
+
+    // ⚠️ IMPORTANTE: Ativa loading ANTES do debounce para não mostrar "não encontrado" prematuramente
+    setRotulosLoading(true);
+    // Não limpa rotulosFiltrados aqui para manter os resultados anteriores visíveis durante a busca
+
+    // Debounce para não fazer muitas queries
+    const timeoutId = setTimeout(async () => {
+      try {
+        console.log(`🔍 Buscando rótulos com ilike para linha: "${linha}", texto: "${textoDigitado}"`);
+        
+        // ⚠️ QUERY CORRETA: usa ilike para busca parcial
+        const { data, error } = await supabase
+          .from("rotulos")
+          .select("id, nome")
+          .eq("linha", linha) // Linha tem que ser EXATAMENTE igual (já decodificada)
+          .ilike("nome", `%${textoDigitado}%`) // Permite busca parcial (b, su, massa) com %${texto}%
+          .order("created_at", { ascending: false });
+
+        if (error) {
+          console.error("❌ Erro ao buscar rótulos com ilike:", error);
+          setRotulosFiltrados([]);
+          setRotulosLoading(false);
+          return;
+        }
+
+        if (data && data.length > 0) {
+          const rotulosNomes = data.map((r) => r.nome);
+          console.log(`✅ Encontrados ${rotulosNomes.length} rótulo(s) com ilike:`, rotulosNomes);
+          setRotulosFiltrados(rotulosNomes);
+        } else {
+          console.log(`⚠️ Nenhum rótulo encontrado com ilike para "${textoDigitado}"`);
+          setRotulosFiltrados([]);
+        }
+        setRotulosLoading(false);
+      } catch (err) {
+        console.error("❌ Erro inesperado ao buscar rótulos com ilike:", err);
+        setRotulosFiltrados([]);
+        setRotulosLoading(false);
+      }
+    }, 300); // Aguarda 300ms após parar de digitar
+
+    return () => {
+      clearTimeout(timeoutId);
+      // Se o componente desmontar ou o texto mudar antes do timeout, cancela o loading
+      setRotulosLoading(false);
+    };
+  }, [form.rotuloLata, linha, supabase, isAuthenticated, rotulosSalvos]);
+
+  // ========================================
   // CARREGAR DIVERGÊNCIAS DO SUPABASE (fonte única de verdade)
   // ========================================
   useEffect(() => {
@@ -307,6 +420,7 @@ export default function RefugoForm() {
           .from("divergencias")
           .select("*")
           .eq("linha", linha)
+          .eq("status", "pendente")
           .order("created_at", { ascending: true });
 
         if (error) {
@@ -672,8 +786,8 @@ export default function RefugoForm() {
             console.log("⚠️ Nova divergência recebida via Realtime:", payload.new);
             const novaDivergencia = payload.new;
             
-            // Filtra apenas divergências da linha atual
-            if (novaDivergencia.linha !== linha) {
+            // Filtra apenas divergências da linha atual e pendentes
+            if (novaDivergencia.linha !== linha || novaDivergencia.status !== "pendente") {
               return;
             }
             
@@ -734,6 +848,13 @@ export default function RefugoForm() {
               return;
             }
             
+            // Se o status não for pendente, remove da lista (foi resolvida)
+            if (divergenciaAtualizada.status !== "pendente") {
+              console.log(`✅ Divergência resolvida, removendo da lista: ${divergenciaAtualizada.id}`);
+              setDivergencias((prev) => prev.filter((div) => div.id !== divergenciaAtualizada.id));
+              return;
+            }
+            
             // Converte do formato do banco para o formato local
             const divergenciaAtualizadaFormatada = {
               id: divergenciaAtualizada.id,
@@ -777,6 +898,72 @@ export default function RefugoForm() {
       }
     };
   }, [supabase, linha]);
+
+  // ========================================
+  // REALTIME - Sincronização de Rótulos entre dispositivos
+  // ========================================
+  useEffect(() => {
+    if (!supabase || !isAuthenticated) {
+      return;
+    }
+
+    console.log("🔄 Configurando Realtime para rótulos");
+
+    const channel = supabase
+      .channel("rotulos")
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "rotulos",
+        },
+        async (payload) => {
+          console.log("🏷️ Novo rótulo recebido via Realtime:", payload.new);
+          const novoRotulo = payload.new;
+
+          // Filtra apenas rótulos da linha atual
+          if (novoRotulo.linha !== linha) {
+            return;
+          }
+
+          // Recarrega todos os rótulos do backend (ordenação correta)
+          try {
+            console.log(`🔄 Realtime: Recarregando rótulos para linha: "${linha}"`);
+            const { data, error } = await supabase
+              .from("rotulos")
+              .select("id, nome, linha")
+              .eq("linha", linha) // ⚠️ IMPORTANTE: Deve usar .eq('linha', linha)
+              .order("nome", { ascending: true });
+
+            if (error) {
+              console.error("❌ Erro ao recarregar rótulos via Realtime:", error);
+              return;
+            }
+
+            if (data) {
+              const rotulosNomes = data.map((r) => r.nome);
+              console.log(`✅ Rótulos atualizados via Realtime: ${rotulosNomes.length} rótulo(s)`, rotulosNomes);
+              setRotulosSalvos(rotulosNomes);
+              
+              // Se não houver texto digitado, atualiza também os filtrados
+              const textoDigitado = form.rotuloLata?.trim() || "";
+              if (!textoDigitado) {
+                setRotulosFiltrados(rotulosNomes);
+              }
+              // Se houver texto, o useEffect vai fazer a busca com ilike automaticamente
+            }
+          } catch (err) {
+            console.error("❌ Erro ao recarregar rótulos via Realtime:", err);
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [supabase, linha, isAuthenticated]);
 
   // Quando o chat abre, marcar todas as mensagens como lidas
   useEffect(() => {
@@ -825,21 +1012,178 @@ export default function RefugoForm() {
   }
 
   // Função para adicionar novo rótulo
-  function adicionarRotulo() {
-    const rotulo = novoRotuloInput.trim();
-    if (rotulo && !rotulosSalvos.includes(rotulo)) {
-      const novosRotulos = [...rotulosSalvos, rotulo];
-      setRotulosSalvos(novosRotulos);
-      const rotulosKey = `rotulos-salvos-${linha}`;
-      saveWithExpiry(rotulosKey, novosRotulos, 365 * 24 * 60 * 60 * 1000); // Salva por 1 ano
-      handleChange("rotuloLata", rotulo);
+  async function adicionarRotulo(rotuloParaAdicionar = null) {
+    // Permite passar o rótulo como parâmetro (quando vem do botão "+" no dropdown)
+    // ou usa o novoRotuloInput (quando vem do campo de adicionar)
+    const novoRotulo = (rotuloParaAdicionar || novoRotuloInput || form.rotuloLata).trim();
+    if (!novoRotulo) return;
+
+    // Se o Supabase não estiver configurado, não faz nada
+    if (!supabase || !isAuthenticated) {
+      alert("⚠️ Supabase não configurado. Configure as variáveis de ambiente.");
+      return;
+    }
+
+    try {
+      // ⚠️ 1️⃣ ANTES de inserir, verifica se já existe no banco
+      console.log(`🔍 Verificando se rótulo já existe:`, { 
+        linha: `"${linha}"`, 
+        nome: `"${novoRotulo}"`
+      });
+      
+      const { data: existente, error: checkError } = await supabase
+        .from("rotulos")
+        .select("id, nome")
+        .eq("nome", novoRotulo)
+        .eq("linha", linha)
+        .maybeSingle();
+
+      if (checkError) {
+        console.error("❌ Erro ao verificar rótulo existente:", checkError);
+        // Continua para tentar inserir mesmo assim
+      }
+
+      // Se já existe, apenas seleciona
+      if (existente) {
+        console.log(`✅ Rótulo já existe no banco, apenas selecionando:`, existente);
+        handleChange("rotuloLata", novoRotulo);
+        setNovoRotuloInput("");
+        setRotuloDropdownOpen(false);
+        return;
+      }
+
+      // ⚠️ 2️⃣ Usa UPSERT em vez de INSERT (blindagem total)
+      console.log(`📤 Inserindo novo rótulo com UPSERT:`, { 
+        linha: `"${linha}"`, 
+        nome: `"${novoRotulo}"`
+      });
+      
+      const { data, error } = await supabase
+        .from("rotulos")
+        .upsert(
+          {
+            nome: novoRotulo,
+            linha: linha,
+          },
+          { 
+            onConflict: "nome,linha" // ⚠️ IMPORTANTE: Constraint única por (nome, linha)
+          }
+        );
+
+      if (error) {
+        console.error("❌ Erro ao salvar rótulo no Supabase:", error);
+        console.error("Detalhes do erro:", {
+          message: error.message,
+          details: error.details,
+          hint: error.hint,
+          code: error.code,
+        });
+
+        // Se for erro de duplicata (mesmo com UPSERT, pode acontecer em race condition)
+        if (error.code === "23505") {
+          console.log("⚠️ Rótulo já existe (race condition), apenas selecionando");
+          handleChange("rotuloLata", novoRotulo);
+          setNovoRotuloInput("");
+          setRotuloDropdownOpen(false);
+          return;
+        }
+
+        // Diagnóstico de tipo de erro
+        const errorMessage = error.message?.toLowerCase() || "";
+        const errorCode = error.code || "";
+
+        // Erros de conexão/rede
+        if (
+          errorMessage.includes("failed to fetch") ||
+          errorMessage.includes("network") ||
+          errorMessage.includes("connection") ||
+          errorMessage.includes("err_connection") ||
+          errorMessage.includes("cors") ||
+          errorCode === "PGRST301" || // Network error
+          errorCode === "PGRST302"    // Connection timeout
+        ) {
+          alert("❌ Erro de conexão com o Supabase!\n\nVerifique:\n- Se o Supabase está configurado corretamente\n- Sua conexão com a internet\n- As variáveis de ambiente VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY\n\nAbra o Console (F12) para mais detalhes.");
+        }
+        // Erros de schema/tabela
+        else if (
+          errorMessage.includes("column") ||
+          errorMessage.includes("schema") ||
+          errorMessage.includes("table") ||
+          errorMessage.includes("does not exist") ||
+          errorCode === "42703" || // Undefined column
+          errorCode === "42P01"    // Undefined table
+        ) {
+          alert(`❌ Erro de estrutura da tabela!\n\n${error.message}\n\nExecute o SQL do arquivo SQL_ROTULOS_FIX.sql no Supabase SQL Editor para corrigir.`);
+        }
+        // Outros erros
+        else {
+          alert(`❌ Erro ao salvar rótulo: ${error.message}\n\nCódigo: ${error.code || "N/A"}\n\nAbra o Console (F12) para mais detalhes.`);
+        }
+        return;
+      }
+
+      console.log("✅ Rótulo salvo no Supabase com sucesso", data);
+      
+      // Seleciona o rótulo no campo principal
+      handleChange("rotuloLata", novoRotulo);
       setNovoRotuloInput("");
-      setRotuloDropdownOpen(false);
-    } else if (rotulo && rotulosSalvos.includes(rotulo)) {
-      // Se o rótulo já existe, apenas seleciona ele
-      handleChange("rotuloLata", rotulo);
-      setNovoRotuloInput("");
-      setRotuloDropdownOpen(false);
+      
+      // ⚠️ OBRIGATÓRIO: Recarrega imediatamente todos os rótulos após inserir
+      // Sem isso, "salva no banco mas não aparece na tela"
+      try {
+        console.log(`🔄 Recarregando rótulos após inserção para linha: "${linha}"`);
+        const { data: rotulosData, error: reloadError } = await supabase
+          .from("rotulos")
+          .select("id, nome, linha")
+          .eq("linha", linha) // ⚠️ IMPORTANTE: Deve usar .eq('linha', linha) senão gaveta fica vazia
+          .order("nome", { ascending: true });
+        
+        if (reloadError) {
+          console.error("❌ Erro ao recarregar rótulos:", reloadError);
+          return;
+        }
+
+        if (rotulosData) {
+          const rotulosNomes = rotulosData.map((r) => r.nome);
+          console.log(`✅ Rótulos recarregados: ${rotulosNomes.length} rótulo(s):`, rotulosNomes);
+          setRotulosSalvos(rotulosNomes);
+          
+          // Atualiza também os filtrados
+          const textoDigitado = form.rotuloLata?.trim() || "";
+          if (textoDigitado) {
+            // Refaz a busca com ilike para atualizar os filtrados
+            setRotulosFiltrados(rotulosNomes.filter((r) =>
+              r.toLowerCase().includes(textoDigitado.toLowerCase())
+            ));
+          } else {
+            setRotulosFiltrados(rotulosNomes);
+          }
+          
+          // Mantém o dropdown aberto após adicionar para ver o resultado
+          setRotuloDropdownOpen(true);
+        }
+      } catch (reloadErr) {
+        console.error("⚠️ Erro ao recarregar rótulos após inserção:", reloadErr);
+        // Continua mesmo se falhar o reload, o Realtime vai atualizar
+      }
+    } catch (err) {
+      console.error("❌ Erro inesperado ao salvar rótulo:", err);
+      
+      // Verifica se é erro de rede
+      const errMessage = err.message?.toLowerCase() || "";
+      const errName = err.name?.toLowerCase() || "";
+      
+      if (
+        errMessage.includes("failed to fetch") ||
+        errMessage.includes("network") ||
+        errMessage.includes("connection") ||
+        errName.includes("network") ||
+        errName.includes("typeerror")
+      ) {
+        alert("❌ Erro de conexão!\n\nNão foi possível conectar ao Supabase.\nVerifique sua conexão com a internet e as configurações do Supabase.\n\nAbra o Console (F12) para mais detalhes.");
+      } else {
+        alert(`❌ Erro inesperado: ${err.message}\n\nAbra o Console (F12) para mais detalhes.`);
+      }
     }
   }
 
@@ -908,19 +1252,39 @@ export default function RefugoForm() {
           data: dataString,
         };
 
-        const { error } = await supabase
+        // Salva na tabela "registros"
+        const { error: registrosError } = await supabase
           .from("registros")
           .insert(registroParaBanco);
 
-        if (error) {
-          console.error("❌ Erro ao salvar registro no Supabase:", error);
+        if (registrosError) {
+          console.error("❌ Erro ao salvar registro no Supabase:", registrosError);
           // Ainda adiciona localmente mesmo se der erro
           setRegistros([...registros, novoRegistroLocal]);
           alert("Registro adicionado localmente, mas não foi sincronizado. Verifique a conexão.");
         } else {
-          console.log("✅ Registro salvo no Supabase com sucesso");
-          // Não adiciona localmente aqui, o Realtime vai adicionar
+          console.log("✅ Registro salvo na tabela 'registros' com sucesso");
         }
+
+        // Também salva na tabela "estragos"
+        const estragoParaBanco = {
+          linha,
+          descricao: `${form.etapa}: ${form.observacao}`,
+          quantidade: parseFloat(form.numero) || 1,
+        };
+
+        const { error: estragosError } = await supabase
+          .from("estragos")
+          .insert(estragoParaBanco);
+
+        if (estragosError) {
+          console.error("❌ Erro ao salvar estrago no Supabase:", estragosError);
+          // Não impede o processo, apenas loga o erro
+        } else {
+          console.log("✅ Estrago salvo na tabela 'estragos' com sucesso");
+        }
+
+        // Não adiciona localmente aqui, o Realtime vai adicionar
       } catch (err) {
         console.error("❌ Erro inesperado ao salvar registro:", err);
         // Fallback: adiciona localmente
@@ -1036,21 +1400,21 @@ export default function RefugoForm() {
   }
 
   async function marcarDivergenciaComoFeita(divergenciaId) {
-    console.log("🗑️ Deletando divergência com ID:", divergenciaId, typeof divergenciaId);
+    console.log("✅ Marcando divergência como resolvida, ID:", divergenciaId);
 
     if (!supabase) {
       alert("⚠️ Supabase não configurado. Configure as variáveis de ambiente.");
       return;
     }
 
-    // Confirmação antes de deletar
-    if (!confirm("Tem certeza que deseja deletar esta divergência?")) {
+    // Confirmação antes de marcar como resolvido
+    if (!confirm("Tem certeza que deseja marcar esta divergência como resolvida?")) {
       return;
     }
 
-    const divergenciaParaDeletar = divergencias.find((div) => div.id === divergenciaId);
+    const divergenciaParaResolver = divergencias.find((div) => div.id === divergenciaId);
     
-    if (!divergenciaParaDeletar) {
+    if (!divergenciaParaResolver) {
       console.error("❌ Divergência não encontrada localmente com ID:", divergenciaId);
       alert("Erro: Divergência não encontrada.");
       return;
@@ -1060,7 +1424,7 @@ export default function RefugoForm() {
     setDivergencias((prev) => prev.filter((div) => div.id !== divergenciaId));
 
     try {
-      // Verifica sessão antes de deletar
+      // Verifica sessão antes de marcar como resolvido
       const { data: { session } } = await supabase.auth.getSession();
       
       if (!session) {
@@ -1069,7 +1433,7 @@ export default function RefugoForm() {
         if (authError) {
           console.error("❌ Erro ao reautenticar:", authError);
           // Reverte a remoção local se a autenticação falhar
-          setDivergencias((prev) => [...prev, divergenciaParaDeletar]);
+          setDivergencias((prev) => [...prev, divergenciaParaResolver]);
           alert("Erro de autenticação. Tente novamente.");
           return;
         }
@@ -1084,34 +1448,43 @@ export default function RefugoForm() {
         return;
       }
 
-      console.log("📤 Enviando DELETE para Supabase, ID:", divergenciaId);
+      // Prepara a data de resolução
+      const dataResolucao = new Date().toLocaleString("pt-BR", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      });
+
+      console.log("📤 Atualizando divergência no Supabase, ID:", divergenciaId);
+      
+      // Atualiza a divergência na mesma tabela
       const { error } = await supabase
         .from("divergencias")
-        .delete()
+        .update({
+          status: "resolvido",
+          data_resolucao: dataResolucao,
+        })
         .eq("id", divergenciaId);
 
       if (error) {
-        console.error("❌ Erro ao deletar divergência no Supabase:", error);
-        console.error("Detalhes do erro:", {
-          message: error.message,
-          details: error.details,
-          hint: error.hint,
-          code: error.code,
-        });
-        // Reverte a remoção local se o DELETE falhar
-        setDivergencias((prev) => [...prev, divergenciaParaDeletar]);
-        alert(`Erro ao deletar divergência: ${error.message}`);
+        console.error("❌ Erro ao atualizar divergência no Supabase:", error);
+        // Reverte a remoção local se o UPDATE falhar
+        setDivergencias((prev) => [...prev, divergenciaParaResolver]);
+        alert(`Erro ao marcar divergência como resolvida: ${error.message}`);
         return;
       }
 
-      console.log("✅ Divergência deletada do Supabase com sucesso");
-      // Limpa o rascunho após DELETE bem-sucedido
+      console.log("✅ Divergência marcada como resolvida com sucesso");
+      // Limpa o rascunho após sucesso
       remove(`draft-divergencias-${linha}`);
     } catch (err) {
-      console.error("❌ Erro inesperado ao deletar divergência:", err);
+      console.error("❌ Erro inesperado ao marcar divergência como resolvida:", err);
       // Reverte a remoção local se houver erro
-      setDivergencias((prev) => [...prev, divergenciaParaDeletar]);
-      alert(`Erro ao deletar divergência: ${err.message}`);
+      setDivergencias((prev) => [...prev, divergenciaParaResolver]);
+      alert(`Erro ao marcar divergência como resolvida: ${err.message}`);
     }
   }
 
@@ -1193,7 +1566,7 @@ export default function RefugoForm() {
     }
   }
 
-  // Função auxiliar para gerar resumo por etapa e rótulo
+  // Função auxiliar para gerar resumo por rótulo e etapa (invertido)
   // Soma o número de latas estragadas (campo "numero") ao invés de contar registros
   function gerarResumo(registros) {
     const resumoMap = {};
@@ -1204,22 +1577,22 @@ export default function RefugoForm() {
       // Converte o campo "numero" para número e soma (usa 0 se não for um número válido)
       const numeroLatas = Number(r.numero) || 0;
 
-      if (!resumoMap[etapa]) {
-        resumoMap[etapa] = {
-          etapa,
+      if (!resumoMap[rotulo]) {
+        resumoMap[rotulo] = {
+          rotulo,
           total: 0,
-          rotulos: {},
+          etapas: {},
         };
       }
 
-      // Soma o número de latas estragadas ao total da etapa
-      resumoMap[etapa].total += numeroLatas;
+      // Soma o número de latas estragadas ao total do rótulo
+      resumoMap[rotulo].total += numeroLatas;
 
-      if (!resumoMap[etapa].rotulos[rotulo]) {
-        resumoMap[etapa].rotulos[rotulo] = 0;
+      if (!resumoMap[rotulo].etapas[etapa]) {
+        resumoMap[rotulo].etapas[etapa] = 0;
       }
-      // Soma o número de latas estragadas para este rótulo
-      resumoMap[etapa].rotulos[rotulo] += numeroLatas;
+      // Soma o número de latas estragadas para esta etapa
+      resumoMap[rotulo].etapas[etapa] += numeroLatas;
     });
 
     return Object.values(resumoMap);
@@ -1279,7 +1652,7 @@ export default function RefugoForm() {
     // ===== RESUMO =====
     doc.setFontSize(13);
     doc.setFont(undefined, "bold");
-    doc.text("Resumo de Estragos (por Etapa e Rótulo)", 20, y);
+    doc.text("Resumo de Estragos (por Rótulo e Etapa)", 20, y);
     y += 8;
 
     const resumo = gerarResumo(registros);
@@ -1288,13 +1661,19 @@ export default function RefugoForm() {
     doc.setFont(undefined, "normal");
 
     resumo.forEach((item) => {
+      // Verifica se precisa de nova página
+      if (y > pageHeight - 50) {
+        doc.addPage();
+        y = 20;
+      }
+
       doc.setFont(undefined, "bold");
-      doc.text(`${item.etapa} — Total: ${item.total}`, 20, y);
+      doc.text(`${item.rotulo} — Total: ${item.total}`, 20, y);
       y += 6;
 
       doc.setFont(undefined, "normal");
-      Object.entries(item.rotulos).forEach(([rotulo, total]) => {
-        doc.text(`• ${rotulo}: ${total}`, 25, y);
+      Object.entries(item.etapas).forEach(([etapa, total]) => {
+        doc.text(`• ${etapa}: ${total}`, 25, y);
         y += 5;
       });
 
@@ -1536,69 +1915,109 @@ export default function RefugoForm() {
                       type="text"
                       placeholder="Digite o rótulo da lata estragada"
                       value={form.rotuloLata}
-                      onChange={(e) => handleChange("rotuloLata", e.target.value)}
+                      onChange={(e) => {
+                        handleChange("rotuloLata", e.target.value);
+                        // Mantém o dropdown aberto quando está digitando
+                        if (!rotuloDropdownOpen) {
+                          setRotuloDropdownOpen(true);
+                        }
+                      }}
                       onFocus={() => setRotuloDropdownOpen(true)}
-                      className="border-emerald-200 focus:border-emerald-400 focus:ring-emerald-200 pr-10"
+                      className="border-emerald-200 focus:border-emerald-400 focus:ring-emerald-200"
                     />
                     {rotuloDropdownOpen && (
                       <div
                         ref={rotuloDropdownRef}
                         className="absolute z-50 w-full mt-1 bg-white border border-emerald-200 rounded-md shadow-lg max-h-60 overflow-auto"
+                        style={{ position: 'absolute', top: '100%', left: 0, right: 0 }}
                       >
-                        {rotulosSalvos.length > 0 && (
-                          <div className="p-2 border-b border-emerald-100">
-                            <div className="text-xs font-semibold text-emerald-700 mb-1">Rótulos salvos:</div>
-                            <div className="space-y-1">
-                              {rotulosSalvos
-                                .filter((rotulo) =>
-                                  rotulo.toLowerCase().includes(form.rotuloLata.toLowerCase())
-                                )
-                                .map((rotulo, index) => (
-                                  <button
-                                    key={index}
-                                    type="button"
-                                    onClick={() => selecionarRotulo(rotulo)}
-                                    className="w-full text-left px-3 py-2 text-sm rounded hover:bg-emerald-50 transition-colors"
-                                  >
-                                    {rotulo}
-                                  </button>
-                                ))}
-                              {rotulosSalvos.filter((rotulo) =>
-                                rotulo.toLowerCase().includes(form.rotuloLata.toLowerCase())
-                              ).length === 0 && form.rotuloLata && (
-                                <div className="px-3 py-2 text-sm text-gray-500">
-                                  Nenhum rótulo encontrado
+                        {(() => {
+                          const textoFiltro = form.rotuloLata?.trim() || "";
+                          
+                          // ✅ SOLUÇÃO: Usa sempre rotulosFiltrados (não mistura listas)
+                          const rotulosParaMostrar = rotulosFiltrados;
+                          
+                          // Verifica se o rótulo digitado já existe exatamente
+                          const rotuloJaExiste = textoFiltro && rotulosFiltrados.some(
+                            (r) => r.toLowerCase() === textoFiltro.toLowerCase()
+                          );
+                          
+                          // Verifica se há resultados da busca
+                          const temResultados = rotulosParaMostrar.length > 0;
+                          
+                          return (
+                            <>
+                              {rotulosLoading ? (
+                                <div className="p-3 border-b border-emerald-100">
+                                  <div className="px-3 py-2 text-sm text-emerald-600">
+                                    Buscando rótulos...
+                                  </div>
+                                </div>
+                              ) : rotulosFiltrados.length > 0 ? (
+                                <div className="p-2 border-b border-emerald-100">
+                                  <div className="text-xs font-semibold text-emerald-700 mb-1">
+                                    {textoFiltro 
+                                      ? `Rótulos encontrados (${rotulosFiltrados.length}):`
+                                      : `Rótulos salvos (${rotulosFiltrados.length}):`
+                                    }
+                                  </div>
+                                  <div className="space-y-1">
+                                    {rotulosFiltrados.map((rotulo) => (
+                                      <button
+                                        key={rotulo}
+                                        type="button"
+                                        onClick={() => selecionarRotulo(rotulo)}
+                                        className="w-full text-left px-3 py-2 text-sm rounded hover:bg-emerald-50 transition-colors text-emerald-900"
+                                      >
+                                        {rotulo}
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
+                              ) : (
+                                <div className="p-2 border-b border-emerald-100">
+                                  <div className="px-3 py-2 text-sm text-gray-500">
+                                    {textoFiltro 
+                                      ? `"${form.rotuloLata}" não encontrado`
+                                      : "Nenhum rótulo salvo ainda"
+                                    }
+                                  </div>
                                 </div>
                               )}
-                            </div>
-                          </div>
-                        )}
-                        <div className="p-2 border-t border-emerald-100">
-                          <div className="text-xs font-semibold text-emerald-700 mb-2">Adicionar novo rótulo:</div>
-                          <div className="flex gap-2">
-                            <Input
-                              type="text"
-                              placeholder="Digite o novo rótulo"
-                              value={novoRotuloInput}
-                              onChange={(e) => setNovoRotuloInput(e.target.value)}
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter") {
-                                  e.preventDefault();
-                                  adicionarRotulo();
-                                }
-                              }}
-                              className="flex-1 text-sm border-emerald-200 focus:border-emerald-400 focus:ring-emerald-200"
-                            />
-                            <Button
-                              type="button"
-                              onClick={adicionarRotulo}
-                              className="bg-emerald-600 hover:bg-emerald-700 text-white px-3"
-                              size="sm"
-                            >
-                              <Plus className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </div>
+                              
+                              {/* Mostra botão de adicionar apenas se está digitando, não está carregando e o rótulo não existe exatamente */}
+                              {textoFiltro && !rotulosLoading && !rotuloJaExiste && (
+                                <div className="p-2">
+                                  <div className="flex items-center gap-2">
+                                    <div className="flex-1 text-sm text-gray-600 px-2 py-2 bg-gray-50 rounded border border-gray-200">
+                                      {rotulosFiltrados.length === 0 
+                                        ? `"${form.rotuloLata}" não encontrado`
+                                        : `Adicionar novo rótulo: "${form.rotuloLata}"`
+                                      }
+                                    </div>
+                                    <Button
+                                      type="button"
+                                      onClick={async () => {
+                                        // Usa o texto digitado no campo principal
+                                        const rotuloParaAdicionar = form.rotuloLata.trim();
+                                        if (rotuloParaAdicionar) {
+                                          await adicionarRotulo(rotuloParaAdicionar);
+                                        }
+                                      }}
+                                      disabled={rotuloJaExiste}
+                                      className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed"
+                                      size="sm"
+                                    >
+                                      <Plus className="h-4 w-4" />
+                                      <span>Adicionar</span>
+                                    </Button>
+                                  </div>
+                                </div>
+                              )}
+                              
+                            </>
+                          );
+                        })()}
                       </div>
                     )}
                   </div>
@@ -1797,10 +2216,10 @@ export default function RefugoForm() {
                             <Button
                               onClick={() => marcarDivergenciaComoFeita(div.id)}
                               size="sm"
-                              className="bg-red-500 hover:bg-red-600 text-white flex-shrink-0"
-                              title="Deletar divergência"
+                              className="bg-green-500 hover:bg-green-600 text-white flex-shrink-0"
+                              title="Marcar como resolvida"
                             >
-                              <Trash2 className="h-4 w-4" />
+                              <Check className="h-4 w-4" />
                             </Button>
                           </div>
                         </div>
