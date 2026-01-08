@@ -11,6 +11,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { ArrowLeft, AlertTriangle, CheckCircle, ChevronLeft, ChevronRight, Trophy, Star, Wrench, Crown, Factory, Calendar, Filter } from "lucide-react";
 import brazilataBackImage from "../imagem/Brasilatapixel.png";
 
@@ -31,6 +39,7 @@ export default function ModeradorPanel() {
   const [loading, setLoading] = useState(true);
   const [currentMissionIndex, setCurrentMissionIndex] = useState(0);
   const [linhaFiltro, setLinhaFiltro] = useState("Todas");
+  const [backupDialogOpen, setBackupDialogOpen] = useState(false);
 
   // Conquistas baseadas no número de divergências resolvidas
   const resolvidasCount = divergenciasResolvidas.length;
@@ -255,56 +264,65 @@ export default function ModeradorPanel() {
       ></div>
       
       {/* Conteúdo */}
-      <div className="relative z-10 container mx-auto px-4 py-8">
+      <div className="relative z-10 container mx-auto px-3 sm:px-4 py-4 sm:py-8">
         {/* Botão Voltar */}
-        <div className="mb-6">
+        <div className="mb-4 sm:mb-6">
           <Button
             variant="outline"
             onClick={() => navigate("/login")}
-            className="border-white/30 bg-white/80 backdrop-blur-sm text-emerald-700 hover:bg-white/90"
+            className="border-white/30 bg-white/80 backdrop-blur-sm text-emerald-700 hover:bg-white/90 text-sm sm:text-base"
           >
-            <ArrowLeft className="h-4 w-4 mr-2" />
+            <ArrowLeft className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2" />
             Voltar
           </Button>
         </div>
 
         {/* Header - Título Central */}
-        <div className="text-center mb-8">
-          <div className="flex items-center justify-center space-x-3 mb-4">
-            <Factory className="h-8 w-8 text-emerald-400" />
-            <h1 className="text-5xl font-bold text-white drop-shadow-lg">Brasilata</h1>
-            <Factory className="h-8 w-8 text-emerald-400" />
+        <div className="text-center mb-6 sm:mb-8">
+          <div className="flex items-center justify-center space-x-2 sm:space-x-3 mb-3 sm:mb-4">
+            <Factory className="h-6 w-6 sm:h-8 sm:w-8 text-emerald-400" />
+            <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold text-white drop-shadow-lg">Brasilata</h1>
+            <Factory className="h-6 w-6 sm:h-8 sm:w-8 text-emerald-400" />
           </div>
-          <div className="flex items-center justify-center space-x-2 mb-8">
-            <div className="w-2 h-2 rounded-full bg-amber-400"></div>
-            <h2 className="text-2xl font-bold text-amber-400 drop-shadow-lg">• CENTRAL DE MISSÕES •</h2>
-            <div className="w-2 h-2 rounded-full bg-amber-400"></div>
+          <div className="flex items-center justify-center space-x-2 mb-6 sm:mb-8">
+            <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-amber-400"></div>
+            <h2 className="text-lg sm:text-xl md:text-2xl font-bold text-amber-400 drop-shadow-lg whitespace-nowrap">• CENTRAL DE MISSÕES •</h2>
+            <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-amber-400"></div>
           </div>
 
           {/* Boxes de Status */}
           <div className="flex justify-center space-x-6 mb-12 flex-wrap gap-4">
             {/* Pendentes */}
-            <Card className="border-4 border-red-400 bg-red-500/90 backdrop-blur-sm px-8 py-6 min-w-[200px]">
-              <div className="text-center">
-                <div className="text-6xl font-bold text-white mb-2">{divergenciasPendentes.length}</div>
-                <div className="text-xl font-semibold text-white">PENDENTES</div>
-              </div>
+            <Card className="border-4 border-red-400 bg-red-500/90 backdrop-blur-sm px-6 py-6 min-w-[180px] max-w-[200px] w-full sm:w-auto">
+              <CardContent className="p-0">
+                <div className="text-center">
+                  <div className="text-5xl sm:text-6xl font-bold text-white mb-2 break-words">{divergenciasPendentes.length}</div>
+                  <div className="text-lg sm:text-xl font-semibold text-white">PENDENTES</div>
+                </div>
+              </CardContent>
             </Card>
 
             {/* Resolvidas */}
-            <Card className="border-4 border-emerald-400 bg-emerald-500/90 backdrop-blur-sm px-8 py-6 min-w-[200px]">
-              <div className="text-center">
-                <div className="text-6xl font-bold text-white mb-2">{divergenciasResolvidas.length}</div>
-                <div className="text-xl font-semibold text-white">RESOLVIDAS</div>
-              </div>
+            <Card className="border-4 border-emerald-400 bg-emerald-500/90 backdrop-blur-sm px-6 py-6 min-w-[180px] max-w-[200px] w-full sm:w-auto">
+              <CardContent className="p-0">
+                <div className="text-center">
+                  <div className="text-5xl sm:text-6xl font-bold text-white mb-2 break-words">{divergenciasResolvidas.length}</div>
+                  <div className="text-lg sm:text-xl font-semibold text-white">RESOLVIDAS</div>
+                </div>
+              </CardContent>
             </Card>
 
-            {/* Não Resolvidas (Backup) */}
-            <Card className="border-4 border-black bg-gray-600/90 backdrop-blur-sm px-8 py-6 min-w-[200px]">
-              <div className="text-center">
-                <div className="text-6xl font-bold text-white mb-2">{divergenciasBackup.length}</div>
-                <div className="text-xl font-semibold text-white">NÃO RESOLVIDAS</div>
-              </div>
+            {/* Não Resolvidas (Backup) - Botão Clicável */}
+            <Card 
+              onClick={() => setBackupDialogOpen(true)}
+              className="border-4 border-black bg-gray-600/90 backdrop-blur-sm px-6 py-6 min-w-[180px] max-w-[200px] w-full sm:w-auto cursor-pointer hover:bg-gray-700/90 transition-all hover:scale-105 hover:border-gray-500"
+            >
+              <CardContent className="p-0">
+                <div className="text-center">
+                  <div className="text-5xl sm:text-6xl font-bold text-white mb-2 break-words">{divergenciasBackup.length}</div>
+                  <div className="text-lg sm:text-xl font-semibold text-white">NÃO RESOLVIDAS</div>
+                </div>
+              </CardContent>
             </Card>
           </div>
         </div>
@@ -313,15 +331,15 @@ export default function ModeradorPanel() {
         {totalMissions > 0 ? (
           <div className="mb-12">
             <div className="text-center mb-4">
-              <h3 className="text-2xl font-bold text-white drop-shadow-lg mb-4">
+              <h3 className="text-lg sm:text-xl md:text-2xl font-bold text-white drop-shadow-lg mb-3 sm:mb-4">
                 MISSÃO {currentMissionIndex + 1} DE {totalMissions}
               </h3>
               
               {/* Filtro por Linha */}
-              <div className="flex items-center justify-center space-x-3 mb-6">
-                <Filter className="h-5 w-5 text-amber-400" />
+              <div className="flex items-center justify-center space-x-2 sm:space-x-3 mb-4 sm:mb-6">
+                <Filter className="h-4 w-4 sm:h-5 sm:w-5 text-amber-400" />
                 <Select value={linhaFiltro} onValueChange={setLinhaFiltro}>
-                  <SelectTrigger className="w-[200px] bg-white/90 backdrop-blur-sm border-2 border-amber-400 text-emerald-900 font-semibold">
+                  <SelectTrigger className="w-[160px] sm:w-[200px] bg-white/90 backdrop-blur-sm border-2 border-amber-400 text-emerald-900 font-semibold text-sm sm:text-base">
                     <SelectValue placeholder="Filtrar por linha" />
                   </SelectTrigger>
                   <SelectContent>
@@ -337,7 +355,7 @@ export default function ModeradorPanel() {
             </div>
 
             {/* Card da Missão */}
-            <div className="relative max-w-4xl mx-auto">
+            <div className="relative max-w-4xl mx-auto px-4 sm:px-0">
               {/* Setas de Navegação */}
               {totalMissions > 1 && (
                 <>
@@ -345,50 +363,50 @@ export default function ModeradorPanel() {
                     variant="ghost"
                     size="icon"
                     onClick={handlePreviousMission}
-                    className="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-12 w-12 h-12 rounded-full bg-white/20 backdrop-blur-sm hover:bg-white/30 text-white border-2 border-white/30"
+                    className="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-4 sm:-translate-x-12 w-8 h-8 sm:w-12 sm:h-12 rounded-full bg-white/20 backdrop-blur-sm hover:bg-white/30 text-white border-2 border-white/30"
                   >
-                    <ChevronLeft className="h-6 w-6" />
+                    <ChevronLeft className="h-4 w-4 sm:h-6 sm:w-6" />
                   </Button>
                   <Button
                     variant="ghost"
                     size="icon"
                     onClick={handleNextMission}
-                    className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-12 w-12 h-12 rounded-full bg-white/20 backdrop-blur-sm hover:bg-white/30 text-white border-2 border-white/30"
+                    className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-4 sm:translate-x-12 w-8 h-8 sm:w-12 sm:h-12 rounded-full bg-white/20 backdrop-blur-sm hover:bg-white/30 text-white border-2 border-white/30"
                   >
-                    <ChevronRight className="h-6 w-6" />
+                    <ChevronRight className="h-4 w-4 sm:h-6 sm:w-6" />
                   </Button>
                 </>
               )}
 
               {/* Card Principal */}
-              <Card className="border-4 border-amber-400 bg-amber-50/95 backdrop-blur-sm">
-                <CardContent className="p-8">
-                  <div className="flex items-start space-x-3 mb-4">
-                    <AlertTriangle className="h-6 w-6 text-amber-600 flex-shrink-0 mt-1" />
-                    <div className="flex-1">
-                      <div className="text-lg font-bold text-amber-900 mb-2">A MISSÃO ATIVA</div>
-                      <div className="text-2xl font-bold text-emerald-900 mb-4">{currentMission.texto}</div>
-                      <div className="text-base text-emerald-700 mb-4">
+              <Card className="border-2 sm:border-4 border-amber-400 bg-amber-50/95 backdrop-blur-sm">
+                <CardContent className="p-4 sm:p-6 md:p-8">
+                  <div className="flex items-start space-x-2 sm:space-x-3 mb-3 sm:mb-4">
+                    <AlertTriangle className="h-5 w-5 sm:h-6 sm:w-6 text-amber-600 flex-shrink-0 mt-1" />
+                    <div className="flex-1 min-w-0">
+                      <div className="text-sm sm:text-base md:text-lg font-bold text-amber-900 mb-2">A MISSÃO ATIVA</div>
+                      <div className="text-lg sm:text-xl md:text-2xl font-bold text-emerald-900 mb-3 sm:mb-4 break-words">{currentMission.texto}</div>
+                      <div className="text-sm sm:text-base text-emerald-700 mb-3 sm:mb-4">
                         <div className="font-semibold mb-1">Linha: {currentMission.linha}</div>
                         {currentMission.responsavel && (
-                          <div className="text-sm text-emerald-600">
+                          <div className="text-xs sm:text-sm text-emerald-600">
                             Responsável: {currentMission.responsavel}
                           </div>
                         )}
                       </div>
-                      <div className="flex items-center space-x-2 text-sm text-emerald-600">
-                        <Calendar className="h-4 w-4" />
+                      <div className="flex items-center space-x-2 text-xs sm:text-sm text-emerald-600">
+                        <Calendar className="h-3 w-3 sm:h-4 sm:w-4" />
                         <span>{formatDate(currentMission.created_at || currentMission.data)}</span>
                       </div>
                     </div>
                   </div>
 
-                  <div className="mt-6">
+                  <div className="mt-4 sm:mt-6">
                     <Button
                       onClick={handleResolveMission}
-                      className="w-full bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white font-bold py-4 text-lg border-4 border-white shadow-lg"
+                      className="w-full bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white font-bold py-3 sm:py-4 text-base sm:text-lg border-2 sm:border-4 border-white shadow-lg"
                     >
-                      <CheckCircle className="h-5 w-5 mr-2" />
+                      <CheckCircle className="h-4 w-4 sm:h-5 sm:w-5 mr-2" />
                       ✓ CORRIGIDO!
                     </Button>
                   </div>
@@ -397,12 +415,12 @@ export default function ModeradorPanel() {
 
               {/* Dots de Navegação */}
               {totalMissions > 1 && (
-                <div className="flex justify-center space-x-2 mt-6">
+                <div className="flex justify-center space-x-2 mt-4 sm:mt-6 flex-wrap gap-2">
                   {Array.from({ length: totalMissions }).map((_, index) => (
                     <button
                       key={index}
                       onClick={() => handleMissionSelect(index)}
-                      className={`w-3 h-3 rounded-full transition-all ${
+                      className={`w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full transition-all ${
                         index === currentMissionIndex
                           ? "bg-emerald-400 scale-125"
                           : "bg-gray-400 hover:bg-gray-500"
@@ -414,21 +432,21 @@ export default function ModeradorPanel() {
             </div>
           </div>
         ) : (
-          <div className="text-center mb-12">
-            <Card className="border-4 border-amber-400 bg-amber-50/95 backdrop-blur-sm max-w-4xl mx-auto">
-              <CardContent className="p-8">
-                <div className="text-2xl font-bold text-emerald-900 mb-4">
+          <div className="text-center mb-8 sm:mb-12 px-4">
+            <Card className="border-2 sm:border-4 border-amber-400 bg-amber-50/95 backdrop-blur-sm max-w-4xl mx-auto">
+              <CardContent className="p-4 sm:p-6 md:p-8">
+                <div className="text-lg sm:text-xl md:text-2xl font-bold text-emerald-900 mb-3 sm:mb-4">
                   {linhaFiltro === "Todas" ? "🎉 Nenhuma missão pendente!" : `🎉 Nenhuma missão pendente na linha "${linhaFiltro}"!`}
                 </div>
-                <div className="text-emerald-700 mt-2 mb-4">
+                <div className="text-sm sm:text-base text-emerald-700 mt-2 mb-4">
                   {linhaFiltro === "Todas" ? "Todas as divergências foram resolvidas." : "Todas as divergências desta linha foram resolvidas."}
                 </div>
                 
                 {/* Filtro por Linha - também aparece quando não há missões */}
-                <div className="flex items-center justify-center space-x-3">
-                  <Filter className="h-5 w-5 text-amber-600" />
+                <div className="flex items-center justify-center space-x-2 sm:space-x-3">
+                  <Filter className="h-4 w-4 sm:h-5 sm:w-5 text-amber-600" />
                   <Select value={linhaFiltro} onValueChange={setLinhaFiltro}>
-                    <SelectTrigger className="w-[200px] bg-white/90 backdrop-blur-sm border-2 border-amber-400 text-emerald-900 font-semibold">
+                    <SelectTrigger className="w-[160px] sm:w-[200px] bg-white/90 backdrop-blur-sm border-2 border-amber-400 text-emerald-900 font-semibold text-sm sm:text-base">
                       <SelectValue placeholder="Filtrar por linha" />
                     </SelectTrigger>
                     <SelectContent>
@@ -447,14 +465,14 @@ export default function ModeradorPanel() {
         )}
 
         {/* Seção de Conquistas */}
-        <div className="text-center mt-16">
-          <div className="flex items-center justify-center space-x-3 mb-6">
-            <Trophy className="h-6 w-6 text-amber-400" />
-            <h2 className="text-3xl font-bold text-amber-400 drop-shadow-lg">CONQUISTAS</h2>
-            <Trophy className="h-6 w-6 text-amber-400" />
+        <div className="text-center mt-8 sm:mt-12 md:mt-16">
+          <div className="flex items-center justify-center space-x-2 sm:space-x-3 mb-4 sm:mb-6">
+            <Trophy className="h-5 w-5 sm:h-6 sm:w-6 text-amber-400" />
+            <h2 className="text-xl sm:text-2xl md:text-3xl font-bold text-amber-400 drop-shadow-lg">CONQUISTAS</h2>
+            <Trophy className="h-5 w-5 sm:h-6 sm:w-6 text-amber-400" />
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 max-w-6xl mx-auto">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 max-w-6xl mx-auto">
             {conquistas.map((conquista) => {
               const Icon = conquista.icon;
               return (
@@ -489,6 +507,79 @@ export default function ModeradorPanel() {
           </div>
         </div>
       </div>
+
+      {/* Dialog com Detalhes das Divergências do Backup */}
+      <Dialog open={backupDialogOpen} onOpenChange={setBackupDialogOpen}>
+        <DialogContent className="max-w-4xl max-h-[80vh] bg-gray-900/95 border-4 border-black">
+          <DialogHeader>
+            <DialogTitle className="text-2xl font-bold text-white flex items-center space-x-2">
+              <AlertTriangle className="h-6 w-6 text-gray-400" />
+              <span>Divergências Não Resolvidas (Backup)</span>
+              <Badge className="ml-2 bg-gray-600 text-white border-2 border-black">
+                {divergenciasBackup.length} {divergenciasBackup.length === 1 ? 'registro' : 'registros'}
+              </Badge>
+            </DialogTitle>
+            <DialogDescription className="text-gray-300">
+              Lista completa de divergências pendentes do backup
+            </DialogDescription>
+          </DialogHeader>
+          
+          <ScrollArea className="max-h-[60vh] pr-4">
+            {divergenciasBackup.length === 0 ? (
+              <div className="text-center py-8 text-gray-400">
+                <CheckCircle className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                <p className="text-lg">Nenhuma divergência não resolvida encontrada</p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {divergenciasBackup.map((divergencia) => (
+                  <Card 
+                    key={divergencia.id} 
+                    className="border-2 border-gray-600 bg-gray-800/90 backdrop-blur-sm"
+                  >
+                    <CardContent className="p-4">
+                      <div className="flex items-start justify-between mb-3">
+                        <div className="flex-1">
+                          <div className="flex items-center space-x-2 mb-2">
+                            <Badge variant="outline" className="bg-gray-700 text-white border-gray-500">
+                              {divergencia.linha || "N/A"}
+                            </Badge>
+                            <Badge variant="outline" className="bg-red-900/50 text-red-300 border-red-700">
+                              {divergencia.status || "pendente"}
+                            </Badge>
+                          </div>
+                          <div className="text-white font-semibold text-lg mb-2">
+                            {divergencia.texto || "Sem descrição"}
+                          </div>
+                          {divergencia.responsavel && (
+                            <div className="text-gray-400 text-sm mb-1">
+                              <span className="font-semibold">Responsável:</span> {divergencia.responsavel}
+                            </div>
+                          )}
+                          <div className="flex items-center space-x-2 text-gray-400 text-sm">
+                            <Calendar className="h-4 w-4" />
+                            <span>
+                              Criado em: {formatDate(divergencia.created_at || divergencia.data) || "Data não disponível"}
+                            </span>
+                          </div>
+                          {divergencia.data_resolucao && (
+                            <div className="flex items-center space-x-2 text-gray-400 text-sm mt-1">
+                              <CheckCircle className="h-4 w-4" />
+                              <span>
+                                Resolvido em: {divergencia.data_resolucao}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </ScrollArea>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

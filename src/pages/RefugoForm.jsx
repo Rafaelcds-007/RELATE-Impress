@@ -1728,29 +1728,31 @@ export default function RefugoForm() {
   return (
     <div className="min-h-screen bg-emerald-50">
       {/* Header */}
-      <header className="container mx-auto px-4 py-6 border-b border-emerald-200 bg-white/90 backdrop-blur-sm sticky top-0 z-10">
-        <div className="flex items-center justify-between">
+      <header className="container mx-auto px-3 sm:px-4 py-4 sm:py-6 border-b border-emerald-200 bg-white/90 backdrop-blur-sm sticky top-0 z-10">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4">
           <Link
             to="/login"
-            className="flex items-center space-x-2 text-emerald-700 hover:text-emerald-900 transition-colors"
+            className="flex items-center space-x-1 sm:space-x-2 text-emerald-700 hover:text-emerald-900 transition-colors text-sm sm:text-base"
           >
-            <ArrowLeft className="h-5 w-5" />
+            <ArrowLeft className="h-4 w-4 sm:h-5 sm:w-5" />
             <span>Voltar</span>
           </Link>
-          <div className="flex items-center space-x-4">
-            <div className="flex items-center space-x-2">
-              <Factory className="h-8 w-8 text-emerald-600" />
-              <div>
-                <h1 className="text-xl font-bold text-emerald-900">Registro de Estragos</h1>
-                <p className="text-sm text-emerald-700">Linha: {linha}</p>
+          <div className="flex items-center space-x-2 sm:space-x-4 flex-1 sm:flex-none justify-center sm:justify-start">
+            <div className="flex items-center space-x-1 sm:space-x-2">
+              <Factory className="h-6 w-6 sm:h-8 sm:w-8 text-emerald-600 flex-shrink-0" />
+              <div className="min-w-0">
+                <h1 className="text-base sm:text-lg md:text-xl font-bold text-emerald-900 truncate">Registro de Estragos</h1>
+                <p className="text-xs sm:text-sm text-emerald-700 truncate">Linha: {linha}</p>
               </div>
             </div>
           </div>
-          <div className="flex items-center space-x-2">
+          <div className="flex items-center space-x-2 w-full sm:w-auto justify-end">
             {registros.length > 0 && (
-              <Button onClick={gerarPDF} variant="outline" className="border-emerald-200 text-emerald-700 hover:bg-emerald-50 hover:border-emerald-400">
-                <Download className="h-4 w-4 mr-2" />
-                Gerar PDF ({registros.length})
+              <Button onClick={gerarPDF} variant="outline" className="border-emerald-200 text-emerald-700 hover:bg-emerald-50 hover:border-emerald-400 text-xs sm:text-sm">
+                <Download className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2" />
+                <span className="hidden sm:inline">Gerar PDF</span>
+                <span className="sm:hidden">PDF</span>
+                <span className="ml-1">({registros.length})</span>
               </Button>
             )}
           </div>
@@ -1758,8 +1760,8 @@ export default function RefugoForm() {
       </header>
 
       {/* Main Content */}
-      <div className="container mx-auto px-4 py-8 max-w-7xl">
-        <div className="grid lg:grid-cols-3 gap-6">
+      <div className="container mx-auto px-3 sm:px-4 py-4 sm:py-6 md:py-8 max-w-7xl">
+        <div className="grid lg:grid-cols-3 gap-4 sm:gap-6">
           {/* Chat - Card Fixo à Esquerda */}
           <div className="lg:col-span-1">
             <Card className="border-emerald-200 h-[600px] flex flex-col">

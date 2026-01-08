@@ -148,38 +148,42 @@ export default function Login() {
           backgroundPosition: 'center',
         }}
       >
-        {/* Admin Button - Top Right */}
-        <Button
-          onClick={handleAdminAccess}
-          variant="outline"
-          className="absolute top-4 right-4 z-20 border-emerald-300 text-emerald-700 hover:bg-emerald-50 hover:border-emerald-400"
-        >
-          <Shield className="h-4 w-4 mr-2" />
-          Painel ADM
-        </Button>
+        <div className="w-full max-w-md relative z-10 bg-white/80 backdrop-blur-sm rounded-lg p-4 sm:p-8 shadow-lg">
+          {/* Moderador Button - Top Left */}
+          <Button
+            onClick={handleModeradorAccess}
+            variant="outline"
+            size="sm"
+            className="absolute top-2 left-2 sm:top-4 sm:left-4 border-amber-400 bg-amber-50/80 backdrop-blur-sm text-amber-800 hover:bg-amber-100 hover:border-amber-500 shadow-lg text-[10px] sm:text-xs h-6 sm:h-7 px-1.5 sm:px-2"
+          >
+            <Sword className="h-2.5 w-2.5 sm:h-3 sm:w-3 mr-0.5 sm:mr-1" />
+            <span className="hidden sm:inline">Moderador</span>
+            <span className="sm:hidden">Mod</span>
+          </Button>
 
-        {/* Moderador Button - Bottom Left */}
-        <Button
-          onClick={handleModeradorAccess}
-          variant="outline"
-          className="absolute bottom-4 left-4 z-20 border-amber-400 bg-amber-50/80 backdrop-blur-sm text-amber-800 hover:bg-amber-100 hover:border-amber-500 shadow-lg"
-        >
-          <Sword className="h-5 w-5 mr-2" />
-          Moderador
-        </Button>
+          {/* Admin Button - Top Right */}
+          <Button
+            onClick={handleAdminAccess}
+            variant="outline"
+            size="sm"
+            className="absolute top-2 right-2 sm:top-4 sm:right-4 border-emerald-300 text-emerald-700 hover:bg-emerald-50 hover:border-emerald-400 text-[10px] sm:text-xs h-6 sm:h-7 px-1.5 sm:px-2"
+          >
+            <Shield className="h-2.5 w-2.5 sm:h-3 sm:w-3 mr-0.5 sm:mr-1" />
+            <span className="hidden sm:inline">Painel ADM</span>
+            <span className="sm:hidden">ADM</span>
+          </Button>
 
-        <div className="w-full max-w-md relative z-10 bg-white/80 backdrop-blur-sm rounded-lg p-8 shadow-lg">
           {/* Logo Brazilata */}
-          <div className="flex justify-center mb-6">
+          <div className="flex justify-center mb-4 sm:mb-6 mt-6 sm:mt-8">
             <img 
               src={brazilataLogo} 
               alt="Brazilata Logo" 
-              className="h-40 object-contain"
+              className="h-24 sm:h-32 md:h-40 object-contain"
             />
           </div>
           
-          <form onSubmit={handleLogin} className="space-y-6">
-            <h2 className="text-4xl font-bold text-emerald-900 mb-8">Login</h2>
+          <form onSubmit={handleLogin} className="space-y-4 sm:space-y-6">
+            <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-emerald-900 mb-4 sm:mb-8">Login</h2>
 
             {/* Nome do Operador */}
             <div className="space-y-2">
@@ -199,21 +203,21 @@ export default function Login() {
 
             {/* Linha Selection */}
             <div className="space-y-2">
-              <Label className="text-emerald-900">Selecione a Linha de Produção</Label>
+              <Label className="text-emerald-900 text-sm sm:text-base">Selecione a Linha de Produção</Label>
               <div className="grid grid-cols-2 gap-2">
                 {linhas.map((linha) => (
                   <button
                     key={linha.id}
                     type="button"
                     onClick={() => handleSelectLinha(linha)}
-                    className={`p-3 rounded-lg border-2 transition-all text-sm shadow-sm hover:-translate-y-0.5 hover:shadow-md ${
+                    className={`p-2 sm:p-3 rounded-lg border-2 transition-all text-xs sm:text-sm shadow-sm hover:-translate-y-0.5 hover:shadow-md ${
                       selectedLinha?.id === linha.id
                         ? "bg-emerald-100 border-emerald-400 text-emerald-900"
                         : "bg-white border-emerald-100 text-emerald-700 hover:bg-emerald-50"
                     }`}
                   >
-                    <div className="text-lg mb-1">{linha.icon}</div>
-                    <div className="font-medium">{linha.name}</div>
+                    <div className="text-base sm:text-lg mb-1">{linha.icon}</div>
+                    <div className="font-medium break-words">{linha.name}</div>
                   </button>
                 ))}
               </div>
@@ -222,14 +226,14 @@ export default function Login() {
             {/* Login Button */}
             <Button
               type="submit"
-              className="w-full bg-gradient-to-r from-emerald-600 to-amber-500 hover:from-emerald-700 hover:to-amber-600 text-white font-semibold py-6 text-lg shadow-lg hover:shadow-xl transition-all duration-200 hover:-translate-y-0.5"
+              className="w-full bg-gradient-to-r from-emerald-600 to-amber-500 hover:from-emerald-700 hover:to-amber-600 text-white font-semibold py-4 sm:py-6 text-base sm:text-lg shadow-lg hover:shadow-xl transition-all duration-200 hover:-translate-y-0.5"
             >
               Entrar
-              <ArrowRight className="ml-2 h-5 w-5" />
+              <ArrowRight className="ml-2 h-4 w-4 sm:h-5 sm:w-5" />
             </Button>
 
             {/* Have Account Link */}
-            <p className="text-center text-emerald-700 text-sm">
+            <p className="text-center text-emerald-700 text-xs sm:text-sm px-2">
               Pronto para registrar estragos? Escolha a linha e clique em Entrar.
             </p>
           </form>
