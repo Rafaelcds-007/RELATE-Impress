@@ -352,7 +352,7 @@ export default function AdminPanel() {
 
   return (
     <div 
-      className="min-h-screen relative"
+      className="min-h-screen relative overflow-x-hidden"
       style={{
         backgroundImage: `url(${brazilataBackImage})`,
         backgroundSize: 'cover',
@@ -372,19 +372,19 @@ export default function AdminPanel() {
       ></div>
       
       {/* Conteúdo com transparência */}
-      <div className="relative z-10 container mx-auto px-4 py-8">
+      <div className="relative z-10 container mx-auto px-3 sm:px-4 py-4 sm:py-8 max-w-full">
         {/* Header */}
-        <div className="flex items-center justify-between mb-8">
-          <div className="flex items-center space-x-4">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4 mb-6 sm:mb-8">
+          <div className="flex items-center space-x-2 sm:space-x-4 flex-1 min-w-0">
             <Button
               variant="outline"
               onClick={() => navigate("/login")}
-              className="border-white/30 bg-white/80 backdrop-blur-sm text-emerald-700 hover:bg-white/90"
+              className="border-white/30 bg-white/80 backdrop-blur-sm text-emerald-700 hover:bg-white/90 text-sm sm:text-base flex-shrink-0"
             >
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              Voltar
+              <ArrowLeft className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2" />
+              <span className="hidden sm:inline">Voltar</span>
             </Button>
-            <h1 className="text-4xl font-bold text-white drop-shadow-lg">Painel Administrativo</h1>
+            <h1 className="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-bold text-white drop-shadow-lg truncate min-w-0">Painel Administrativo</h1>
           </div>
           <Button
             variant="outline"
@@ -392,15 +392,15 @@ export default function AdminPanel() {
               setRelatoriosDialogOpen(true);
               await loadRelatorios();
             }}
-            className="border-white/30 bg-white/80 backdrop-blur-sm text-emerald-700 hover:bg-white/90"
+            className="border-white/30 bg-white/80 backdrop-blur-sm text-emerald-700 hover:bg-white/90 text-sm sm:text-base w-full sm:w-auto flex-shrink-0"
           >
-            <FileText className="h-4 w-4 mr-2" />
+            <FileText className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2" />
             Relatórios
           </Button>
         </div>
 
         {/* Cards Grid */}
-        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
           {/* Card 1: Relatórios */}
           <Card
             className="border-2 border-blue-400/50 hover:border-blue-400 transition-colors bg-black/90 backdrop-blur-sm cursor-pointer hover:shadow-lg"
@@ -409,21 +409,21 @@ export default function AdminPanel() {
             }}
           >
             <CardHeader>
-              <div className="h-12 w-12 bg-blue-500/30 rounded-lg flex items-center justify-center mb-4">
-                <BarChart3 className="h-6 w-6 text-blue-400" />
+              <div className="h-10 w-10 sm:h-12 sm:w-12 bg-blue-500/30 rounded-lg flex items-center justify-center mb-3 sm:mb-4">
+                <BarChart3 className="h-5 w-5 sm:h-6 sm:w-6 text-blue-400" />
               </div>
-              <CardTitle className="text-blue-300">Relatórios de Estragos</CardTitle>
-              <CardDescription className="text-blue-200">
+              <CardTitle className="text-blue-300 text-base sm:text-lg">Relatórios de Estragos</CardTitle>
+              <CardDescription className="text-blue-200 text-xs sm:text-sm">
                 Soma total dos números de estragos
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="text-4xl font-bold text-blue-400 mb-4">{totalEstragos.toFixed(0)}</div>
-              <div className="space-y-2">
+              <div className="text-3xl sm:text-4xl font-bold text-blue-400 mb-3 sm:mb-4">{totalEstragos.toFixed(0)}</div>
+              <div className="space-y-1.5 sm:space-y-2">
                 {LINHAS.map((linha) => (
-                  <div key={linha} className="flex justify-between items-center text-sm">
-                    <span className="text-blue-200">{linha}:</span>
-                    <Badge variant="outline" className="border-blue-400/50 text-blue-300 bg-blue-500/20">
+                  <div key={linha} className="flex justify-between items-center text-xs sm:text-sm">
+                    <span className="text-blue-200 truncate mr-2">{linha}:</span>
+                    <Badge variant="outline" className="border-blue-400/50 text-blue-300 bg-blue-500/20 flex-shrink-0">
                       {(registrosPorLinha[linha] || 0).toFixed(0)}
                     </Badge>
                   </div>
@@ -438,19 +438,19 @@ export default function AdminPanel() {
             onClick={() => setDivergenciasDialogOpen(true)}
           >
             <CardHeader>
-              <div className="h-12 w-12 bg-red-500/30 rounded-lg flex items-center justify-center mb-4">
-                <AlertTriangle className="h-6 w-6 text-red-400" />
+              <div className="h-10 w-10 sm:h-12 sm:w-12 bg-red-500/30 rounded-lg flex items-center justify-center mb-3 sm:mb-4">
+                <AlertTriangle className="h-5 w-5 sm:h-6 sm:w-6 text-red-400" />
               </div>
-              <CardTitle className="text-red-300">Divergências Pendentes</CardTitle>
-              <CardDescription className="text-red-200">
+              <CardTitle className="text-red-300 text-base sm:text-lg">Divergências Pendentes</CardTitle>
+              <CardDescription className="text-red-200 text-xs sm:text-sm">
                 Total de divergências pendentes
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="text-4xl font-bold text-red-400 mb-4">
+              <div className="text-3xl sm:text-4xl font-bold text-red-400 mb-3 sm:mb-4">
                 {totalDivergencias}
               </div>
-              <p className="text-sm text-red-200">
+              <p className="text-xs sm:text-sm text-red-200">
                 Clique para ver todas as divergências pendentes
               </p>
             </CardContent>
@@ -462,19 +462,19 @@ export default function AdminPanel() {
             onClick={() => setDivergenciasResolvidasDialogOpen(true)}
           >
             <CardHeader>
-              <div className="h-12 w-12 bg-green-500/30 rounded-lg flex items-center justify-center mb-4">
-                <CheckCircle className="h-6 w-6 text-green-400" />
+              <div className="h-10 w-10 sm:h-12 sm:w-12 bg-green-500/30 rounded-lg flex items-center justify-center mb-3 sm:mb-4">
+                <CheckCircle className="h-5 w-5 sm:h-6 sm:w-6 text-green-400" />
               </div>
-              <CardTitle className="text-green-300">Divergências Resolvidas</CardTitle>
-              <CardDescription className="text-green-200">
+              <CardTitle className="text-green-300 text-base sm:text-lg">Divergências Resolvidas</CardTitle>
+              <CardDescription className="text-green-200 text-xs sm:text-sm">
                 Total de divergências resolvidas
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="text-4xl font-bold text-green-400 mb-4">
+              <div className="text-3xl sm:text-4xl font-bold text-green-400 mb-3 sm:mb-4">
                 {divergenciasResolvidas.length}
               </div>
-              <p className="text-sm text-green-200">
+              <p className="text-xs sm:text-sm text-green-200">
                 Clique para ver todas as divergências resolvidas
               </p>
             </CardContent>
@@ -483,11 +483,11 @@ export default function AdminPanel() {
           {/* Card 4: Chats */}
           <Card className="border-2 border-emerald-400/50 hover:border-emerald-400 transition-colors bg-black/90 backdrop-blur-sm">
             <CardHeader>
-              <div className="h-12 w-12 bg-emerald-500/30 rounded-lg flex items-center justify-center mb-4">
-                <MessageCircle className="h-6 w-6 text-emerald-400" />
+              <div className="h-10 w-10 sm:h-12 sm:w-12 bg-emerald-500/30 rounded-lg flex items-center justify-center mb-3 sm:mb-4">
+                <MessageCircle className="h-5 w-5 sm:h-6 sm:w-6 text-emerald-400" />
               </div>
-              <CardTitle className="text-emerald-300">Chats das Linhas</CardTitle>
-              <CardDescription className="text-emerald-200">
+              <CardTitle className="text-emerald-300 text-base sm:text-lg">Chats das Linhas</CardTitle>
+              <CardDescription className="text-emerald-200 text-xs sm:text-sm">
                 Acesse os chats de cada linha
               </CardDescription>
             </CardHeader>
@@ -525,19 +525,19 @@ export default function AdminPanel() {
             onClick={handleOpenBackups}
           >
             <CardHeader>
-              <div className="h-12 w-12 bg-purple-500/30 rounded-lg flex items-center justify-center mb-4">
-                <Database className="h-6 w-6 text-purple-400" />
+              <div className="h-10 w-10 sm:h-12 sm:w-12 bg-purple-500/30 rounded-lg flex items-center justify-center mb-3 sm:mb-4">
+                <Database className="h-5 w-5 sm:h-6 sm:w-6 text-purple-400" />
               </div>
-              <CardTitle className="text-purple-300">Backups</CardTitle>
-              <CardDescription className="text-purple-200">
+              <CardTitle className="text-purple-300 text-base sm:text-lg">Backups</CardTitle>
+              <CardDescription className="text-purple-200 text-xs sm:text-sm">
                 Visualizar dados em backup
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="text-4xl font-bold text-purple-400 mb-4">
+              <div className="text-3xl sm:text-4xl font-bold text-purple-400 mb-3 sm:mb-4">
                 {Object.values(backupCounts).reduce((sum, count) => sum + count, 0)}
               </div>
-              <p className="text-sm text-purple-200">
+              <p className="text-xs sm:text-sm text-purple-200">
                 Clique para ver os backups
               </p>
             </CardContent>
