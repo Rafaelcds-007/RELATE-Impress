@@ -616,7 +616,11 @@ export default function RefugoForm() {
     if (!linha) return;
 
     const channel = supabase
-      .channel(`messages-${linha}`)
+      .channel(`messages-${linha}`, {
+        config: {
+          broadcast: { self: false }
+        }
+      })
       .on(
         "postgres_changes",
         {
@@ -626,7 +630,7 @@ export default function RefugoForm() {
           filter: `linha=eq.${linha}`,
         },
         (payload) => {
-          console.log("Mensagem recebida:", payload.new);
+          console.log("💬 Mensagem recebida via Realtime:", payload.new);
           const newMessage = payload.new;
           const isOwnMessage = newMessage.sender === userName;
           
@@ -634,9 +638,11 @@ export default function RefugoForm() {
           setChatMessages((prev) => {
             const exists = prev.some((msg) => msg.id === payload.new.id);
             if (exists) {
-              console.log("Mensagem já existe, ignorando duplicata");
+              console.log("⚠️ Mensagem já existe, ignorando duplicata");
               return prev;
             }
+            
+            console.log("✅ Adicionando nova mensagem ao chat");
             
             // Se não for mensagem própria, adicionar notificação (chat sempre aberto agora)
             if (!isOwnMessage) {
@@ -658,11 +664,22 @@ export default function RefugoForm() {
             
             return [...prev, newMessage];
           });
+          
+          // Scroll automático quando nova mensagem chega
+          setTimeout(() => scrollToBottom(), 100);
         }
       )
-      .subscribe();
+      .subscribe((status) => {
+        console.log("📡 Status da subscription de mensagens:", status);
+        if (status === "SUBSCRIBED") {
+          console.log("✅ Canal de mensagens subscrito com sucesso");
+        } else if (status === "CHANNEL_ERROR") {
+          console.error("❌ Erro ao subscrever canal de mensagens");
+        }
+      });
 
     return () => {
+      console.log("🔌 Removendo canal de mensagens");
       supabase.removeChannel(channel);
     };
   }, [linha, userName, isAuthenticated]);
@@ -671,27 +688,33 @@ export default function RefugoForm() {
   // REALTIME - Sincronização de Registros entre dispositivos
   // ========================================
   useEffect(() => {
-    if (!supabase || !isAuthenticated) {
+    if (!supabase || !isAuthenticated || !linha) {
       return;
     }
 
     console.log("🔄 Configurando Realtime para registros");
 
     const channel = supabase
-      .channel("registros-realtime")
+      .channel(`registros-realtime-${linha}`, {
+        config: {
+          broadcast: { self: false }
+        }
+      })
       .on(
         "postgres_changes",
         {
           event: "INSERT",
           schema: "public",
           table: "registros",
+          filter: `linha=eq.${linha}`,
         },
         (payload) => {
           console.log("📝 Novo registro recebido via Realtime:", payload.new);
           const novoRegistro = payload.new;
           
-          // Filtra apenas registros da linha atual
+          // Filtra apenas registros da linha atual (dupla verificação)
           if (novoRegistro.linha !== linha) {
+            console.log(`⚠️ Ignorando registro de outra linha: ${novoRegistro.linha} (atual: ${linha})`);
             return;
           }
           
@@ -713,6 +736,9 @@ export default function RefugoForm() {
               console.log("⚠️ Registro já existe, ignorando duplicata");
               return prev;
             }
+            
+            console.log("✅ Adicionando novo registro via Realtime");
+            
             // Abrir automaticamente a pasta do rótulo quando um novo registro é recebido via Realtime
             const rotulo = registroFormatado.rotuloLata || "Sem Rótulo";
             setPastasAbertas((prevPastas) => {
@@ -730,23 +756,37 @@ export default function RefugoForm() {
           event: "DELETE",
           schema: "public",
           table: "registros",
+          filter: `linha=eq.${linha}`,
         },
         (payload) => {
           console.log("🗑️ Registro deletado via Realtime:", payload.old);
           const registroDeletado = payload.old;
           
-          // Filtra apenas registros da linha atual
+          // Filtra apenas registros da linha atual (dupla verificação)
           if (registroDeletado.linha !== linha) {
+            console.log(`⚠️ Ignorando deleção de registro de outra linha: ${registroDeletado.linha} (atual: ${linha})`);
             return;
           }
           
           // Remove o registro da lista local
-          setRegistros((prev) => prev.filter((reg) => reg.id !== registroDeletado.id));
+          setRegistros((prev) => {
+            const filtered = prev.filter((reg) => reg.id !== registroDeletado.id);
+            console.log(`✅ Registro removido via Realtime. Restam ${filtered.length} registro(s)`);
+            return filtered;
+          });
         }
       )
-      .subscribe();
+      .subscribe((status) => {
+        console.log("📡 Status da subscription de registros:", status);
+        if (status === "SUBSCRIBED") {
+          console.log("✅ Canal de registros subscrito com sucesso");
+        } else if (status === "CHANNEL_ERROR") {
+          console.error("❌ Erro ao subscrever canal de registros");
+        }
+      });
 
     return () => {
+      console.log("🔌 Removendo canal de registros");
       supabase.removeChannel(channel);
     };
   }, [supabase, isAuthenticated, linha]);
@@ -761,136 +801,166 @@ export default function RefugoForm() {
 
     console.log("🔄 Configurando Realtime para divergências");
 
+    // Verifica sessão antes de configurar o listener
     let channel = null;
+    let isMounted = true;
 
-    // 🔥 espera a sessão existir antes de configurar o listener
-    supabase.auth.getSession().then(({ data }) => {
-      if (!data.session) {
-        console.warn("⚠️ Sessão não encontrada, Realtime de divergências não será configurado");
-        return;
-      }
+    async function setupChannel() {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        
+        if (!session) {
+          console.warn("⚠️ Sessão não encontrada, Realtime de divergências não será configurado");
+          return;
+        }
 
-      channel = supabase
-        .channel("divergencias-realtime")
-        .on(
-          "postgres_changes",
-          {
-            event: "INSERT",
-            schema: "public",
-            table: "divergencias",
-          },
-          (payload) => {
-            console.log("⚠️ Nova divergência recebida via Realtime:", payload.new);
-            const novaDivergencia = payload.new;
-            
-            // Filtra apenas divergências da linha atual e pendentes
-            if (novaDivergencia.linha !== linha || novaDivergencia.status !== "pendente") {
-              return;
+        if (!isMounted) return;
+
+        channel = supabase
+          .channel(`divergencias-realtime-${linha}`, {
+            config: {
+              broadcast: { self: false }
             }
-            
-            // Converte do formato do banco para o formato local
-            const divergenciaFormatada = {
-              id: novaDivergencia.id,
-              texto: novaDivergencia.texto,
-              status: novaDivergencia.status,
-              data: novaDivergencia.data,
-              responsavel: novaDivergencia.responsavel,
-              dataResolucao: novaDivergencia.data_resolucao || null,
-            };
-
-            // Adiciona a nova divergência (evita duplicação e remove temporárias)
-            setDivergencias((prev) => {
-              const exists = prev.some((div) => div.id === divergenciaFormatada.id);
-              if (exists) {
-                console.log("⚠️ Divergência já existe, ignorando duplicata");
-                return prev;
+          })
+          .on(
+            "postgres_changes",
+            {
+              event: "INSERT",
+              schema: "public",
+              table: "divergencias",
+              filter: `linha=eq.${linha}`,
+            },
+            (payload) => {
+              console.log("⚠️ Nova divergência recebida via Realtime:", payload.new);
+              const novaDivergencia = payload.new;
+              
+              // Filtra apenas divergências da linha atual e pendentes (dupla verificação)
+              if (novaDivergencia.linha !== linha || novaDivergencia.status !== "pendente") {
+                console.log(`⚠️ Ignorando divergência: linha=${novaDivergencia.linha}, status=${novaDivergencia.status}`);
+                return;
               }
               
-              // Remove divergência local temporária se existir (mesmo texto, responsável, data e status pendente)
-              const filtered = prev.filter((div) => {
-                // Se for ID temporário (número grande) e tiver mesmo conteúdo, remove
-                if (typeof div.id === 'number' && div.id > 1000000000000) {
-                  if (div.texto === divergenciaFormatada.texto &&
-                      div.responsavel === divergenciaFormatada.responsavel &&
-                      div.data === divergenciaFormatada.data &&
-                      div.status === "pendente") {
-                    console.log("🔄 Removendo divergência local temporária, usando versão do banco");
-                    return false;
-                  }
+              // Converte do formato do banco para o formato local
+              const divergenciaFormatada = {
+                id: novaDivergencia.id,
+                texto: novaDivergencia.texto,
+                status: novaDivergencia.status,
+                data: novaDivergencia.data,
+                responsavel: novaDivergencia.responsavel,
+                dataResolucao: novaDivergencia.data_resolucao || null,
+              };
+
+              // Adiciona a nova divergência (evita duplicação e remove temporárias)
+              setDivergencias((prev) => {
+                const exists = prev.some((div) => div.id === divergenciaFormatada.id);
+                if (exists) {
+                  console.log("⚠️ Divergência já existe, ignorando duplicata");
+                  return prev;
                 }
-                return true;
+                
+                console.log("✅ Adicionando nova divergência via Realtime");
+                
+                // Remove divergência local temporária se existir (mesmo texto, responsável, data e status pendente)
+                const filtered = prev.filter((div) => {
+                  // Se for ID temporário (número grande) e tiver mesmo conteúdo, remove
+                  if (typeof div.id === 'number' && div.id > 1000000000000) {
+                    if (div.texto === divergenciaFormatada.texto &&
+                        div.responsavel === divergenciaFormatada.responsavel &&
+                        div.data === divergenciaFormatada.data &&
+                        div.status === "pendente") {
+                      console.log("🔄 Removendo divergência local temporária, usando versão do banco");
+                      return false;
+                    }
+                  }
+                  return true;
+                });
+                
+                return [...filtered, divergenciaFormatada];
               });
-              
-              return [...filtered, divergenciaFormatada];
-            });
-          }
-        )
-        .on(
-          "postgres_changes",
-          {
-            event: "UPDATE",
-            schema: "public",
-            table: "divergencias",
-          },
-          (payload) => {
-            console.log("✏️ Divergência atualizada via Realtime:", payload);
-            console.log("✏️ Payload.new:", payload.new);
-            console.log("✏️ Payload.old:", payload.old);
-            
-            const divergenciaAtualizada = payload.new;
-            
-            // Filtra apenas divergências da linha atual
-            if (divergenciaAtualizada.linha !== linha) {
-              console.log(`⚠️ Ignorando divergência de outra linha: ${divergenciaAtualizada.linha} (atual: ${linha})`);
-              return;
             }
-            
-            // Se o status não for pendente, remove da lista (foi resolvida)
-            if (divergenciaAtualizada.status !== "pendente") {
-              console.log(`✅ Divergência resolvida, removendo da lista: ${divergenciaAtualizada.id}`);
-              setDivergencias((prev) => prev.filter((div) => div.id !== divergenciaAtualizada.id));
-              return;
-            }
-            
-            // Converte do formato do banco para o formato local
-            const divergenciaAtualizadaFormatada = {
-              id: divergenciaAtualizada.id,
-              texto: divergenciaAtualizada.texto,
-              status: divergenciaAtualizada.status,
-              data: divergenciaAtualizada.data,
-              responsavel: divergenciaAtualizada.responsavel,
-              dataResolucao: divergenciaAtualizada.data_resolucao || null,
-            };
-
-            console.log("✏️ Divergência atualizada via Realtime:", divergenciaAtualizadaFormatada);
-
-            // Atualiza a divergência na lista local usando spread operator
-            setDivergencias((prev) => {
-              const existe = prev.some((div) => div.id === divergenciaAtualizadaFormatada.id);
+          )
+          .on(
+            "postgres_changes",
+            {
+              event: "UPDATE",
+              schema: "public",
+              table: "divergencias",
+              filter: `linha=eq.${linha}`,
+            },
+            (payload) => {
+              console.log("✏️ Divergência atualizada via Realtime:", payload.new);
+              const divergenciaAtualizada = payload.new;
               
-              if (!existe) {
-                console.warn(`⚠️ Divergência com ID ${divergenciaAtualizadaFormatada.id} não encontrada localmente. Adicionando...`);
-                // Se não encontrou, adiciona (pode ser que tenha sido criada em outro dispositivo)
-                return [...prev, divergenciaAtualizadaFormatada];
+              // Filtra apenas divergências da linha atual (dupla verificação)
+              if (divergenciaAtualizada.linha !== linha) {
+                console.log(`⚠️ Ignorando divergência de outra linha: ${divergenciaAtualizada.linha} (atual: ${linha})`);
+                return;
               }
               
-              // Se encontrou, atualiza usando spread para aplicar apenas os campos alterados
-              const atualizado = prev.map((div) =>
-                div.id === divergenciaAtualizadaFormatada.id 
-                  ? { ...div, ...divergenciaAtualizadaFormatada }
-                  : div
-              );
+              // Se o status não for pendente, remove da lista (foi resolvida)
+              if (divergenciaAtualizada.status !== "pendente") {
+                console.log(`✅ Divergência resolvida, removendo da lista: ${divergenciaAtualizada.id}`);
+                setDivergencias((prev) => {
+                  const filtered = prev.filter((div) => div.id !== divergenciaAtualizada.id);
+                  console.log(`✅ Divergência removida via Realtime. Restam ${filtered.length} divergência(s)`);
+                  return filtered;
+                });
+                return;
+              }
               
-              console.log("✅ Divergência atualizada localmente via Realtime");
-              return atualizado;
-            });
-          }
-        )
-        .subscribe();
-    });
+              // Converte do formato do banco para o formato local
+              const divergenciaAtualizadaFormatada = {
+                id: divergenciaAtualizada.id,
+                texto: divergenciaAtualizada.texto,
+                status: divergenciaAtualizada.status,
+                data: divergenciaAtualizada.data,
+                responsavel: divergenciaAtualizada.responsavel,
+                dataResolucao: divergenciaAtualizada.data_resolucao || null,
+              };
+
+              console.log("✏️ Atualizando divergência via Realtime:", divergenciaAtualizadaFormatada);
+
+              // Atualiza a divergência na lista local usando spread operator
+              setDivergencias((prev) => {
+                const existe = prev.some((div) => div.id === divergenciaAtualizadaFormatada.id);
+                
+                if (!existe) {
+                  console.warn(`⚠️ Divergência com ID ${divergenciaAtualizadaFormatada.id} não encontrada localmente. Adicionando...`);
+                  // Se não encontrou, adiciona (pode ser que tenha sido criada em outro dispositivo)
+                  return [...prev, divergenciaAtualizadaFormatada];
+                }
+                
+                // Se encontrou, atualiza usando spread para aplicar apenas os campos alterados
+                const atualizado = prev.map((div) =>
+                  div.id === divergenciaAtualizadaFormatada.id 
+                    ? { ...div, ...divergenciaAtualizadaFormatada }
+                    : div
+                );
+                
+                console.log("✅ Divergência atualizada localmente via Realtime");
+                return atualizado;
+              });
+            }
+          )
+          .subscribe((status) => {
+            console.log("📡 Status da subscription de divergências:", status);
+            if (status === "SUBSCRIBED") {
+              console.log("✅ Canal de divergências subscrito com sucesso");
+            } else if (status === "CHANNEL_ERROR") {
+              console.error("❌ Erro ao subscrever canal de divergências");
+            }
+          });
+      } catch (err) {
+        console.error("❌ Erro ao configurar canal de divergências:", err);
+      }
+    }
+
+    setupChannel();
 
     return () => {
+      isMounted = false;
       if (channel) {
+        console.log("🔌 Removendo canal de divergências");
         supabase.removeChannel(channel);
       }
     };
@@ -1063,7 +1133,7 @@ export default function RefugoForm() {
             linha: linha,
           },
           { 
-            onConflict: "nome,linha" // ⚠️ IMPORTANTE: Constraint única por (nome, linha)
+            onConflict: 'nome,linha' // ⚠️ IMPORTANTE: Constraint única por (nome, linha)
           }
         );
 
@@ -1762,8 +1832,9 @@ export default function RefugoForm() {
       {/* Main Content */}
       <div className="container mx-auto px-3 sm:px-4 py-4 sm:py-6 md:py-8 max-w-7xl">
         <div className="grid lg:grid-cols-3 gap-4 sm:gap-6">
-          {/* Chat - Card Fixo à Esquerda */}
-          <div className="lg:col-span-1">
+          {/* Chat e Divergências - Coluna Esquerda */}
+          <div className="lg:col-span-1 space-y-4 sm:space-y-6">
+            {/* Chat - Card Fixo à Esquerda */}
             <Card className="border-emerald-200 h-[600px] flex flex-col">
               <CardHeader>
                 <CardTitle className="text-emerald-900 flex items-center space-x-2">
@@ -1861,6 +1932,158 @@ export default function RefugoForm() {
                 </div>
               </CardContent>
             </Card>
+
+            {/* Card de Divergências - Fixo abaixo do Chat */}
+            <Card className="border-2 border-red-300 bg-gradient-to-br from-red-50 via-amber-50 to-emerald-50 shadow-lg">
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2 text-red-700">
+                  <AlertCircle className="h-5 w-5 text-red-600 animate-pulse" />
+                  Divergências
+                </CardTitle>
+                <CardDescription className="text-red-600 text-xs font-medium">
+                  Registre divergências urgentes que precisam de atenção
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-2">
+                  <Input
+                    placeholder="Descreva a divergência..."
+                    value={divergenciaInput}
+                    onChange={(e) => setDivergenciaInput(e.target.value)}
+                    onKeyPress={(e) => {
+                      if (e.key === "Enter") {
+                        registrarDivergencia();
+                      }
+                    }}
+                    className="border-red-200 focus:border-red-400 focus:ring-red-200 bg-white"
+                  />
+                  <Button
+                    onClick={registrarDivergencia}
+                    className="w-full bg-gradient-to-r from-red-500 to-amber-500 hover:from-red-600 hover:to-amber-600 text-white font-semibold shadow-md hover:shadow-lg transition-all"
+                    size="sm"
+                  >
+                    Registrar Divergência
+                  </Button>
+                </div>
+
+                {/* Lista de Divergências (apenas pendentes) */}
+                {divergencias.filter((div) => div.status === "pendente").length > 0 && (
+                  <div className="space-y-3 max-h-96 overflow-y-auto pr-2">
+                    {divergencias
+                      .filter((div) => div.status === "pendente")
+                      .map((div) => (
+                        <div
+                          key={div.id}
+                          className="rounded-lg p-3 border-2 bg-white border-red-300 shadow-md animate-pulse transition-all"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex-1">
+                              <div className="flex items-center gap-2 mb-1">
+                                <Badge className="bg-red-500 text-white border-red-600 text-xs">
+                                  Pendente
+                                </Badge>
+                                <span className="text-xs text-emerald-700">
+                                  {div.responsavel}
+                                </span>
+                              </div>
+                              <p className="text-sm mb-1 text-emerald-900 font-medium">
+                                {div.texto}
+                              </p>
+                              <p className="text-xs text-emerald-600">
+                                {div.data}
+                              </p>
+                            </div>
+                            <Button
+                              onClick={() => marcarDivergenciaComoFeita(div.id)}
+                              size="sm"
+                              className="bg-green-500 hover:bg-green-600 text-white flex-shrink-0"
+                              title="Marcar como resolvida"
+                            >
+                              <Check className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                  </div>
+                )}
+
+                {divergencias.filter((div) => div.status === "pendente").length === 0 && (
+                  <p className="text-xs text-center text-emerald-600 py-4">
+                    Nenhuma divergência pendente
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Botão de Informação */}
+            <div className="flex justify-center">
+              <Dialog open={infoOpen} onOpenChange={setInfoOpen}>
+                <DialogTrigger asChild>
+                  <Button 
+                    variant="outline" 
+                    size="icon" 
+                    className="w-12 h-12 rounded-full bg-blue-500 hover:bg-blue-600 text-white border-blue-600 shadow-lg hover:shadow-xl transition-all"
+                    title="Informações"
+                  >
+                    <Info className="h-6 w-6" />
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="max-w-md max-h-[80vh] overflow-y-auto">
+                  <DialogHeader>
+                    <DialogTitle className="flex items-center gap-2 text-emerald-900">
+                      <div className="flex items-center justify-center w-6 h-6 rounded-full bg-blue-500 text-white">
+                        <Info className="h-4 w-4" />
+                      </div>
+                      Informações
+                    </DialogTitle>
+                  </DialogHeader>
+                  <div className="space-y-4 mt-4">
+                    <div className="space-y-2">
+                      <h4 className="font-semibold text-sm text-emerald-900">Como Funciona</h4>
+                      <div className="space-y-2 pl-2">
+                        <div className="space-y-1">
+                          <h5 className="font-semibold text-xs text-emerald-900">1. Preencha o Formulário</h5>
+                          <p className="text-xs text-emerald-700">
+                            Selecione a etapa, informe o número e adicione observações sobre o estrago.
+                          </p>
+                        </div>
+                        <Separator className="bg-emerald-200" />
+                        <div className="space-y-1">
+                          <h5 className="font-semibold text-xs text-emerald-900">2. Registre o Estrago</h5>
+                          <p className="text-xs text-emerald-700">
+                            Clique em "Registrar Estrago" para adicionar ao relatório.
+                          </p>
+                        </div>
+                        <Separator className="bg-emerald-200" />
+                        <div className="space-y-1">
+                          <h5 className="font-semibold text-xs text-emerald-900">3. Use o Chat</h5>
+                          <p className="text-xs text-emerald-700">
+                            Comunique-se com a equipe através do chat integrado para melhor coordenação.
+                          </p>
+                        </div>
+                        <Separator className="bg-emerald-200" />
+                        <div className="space-y-1">
+                          <h5 className="font-semibold text-xs text-emerald-900">4. Gere o PDF</h5>
+                          <p className="text-xs text-emerald-700">
+                            Após adicionar registros, clique em "Gerar PDF" para criar o relatório completo.
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                    <Separator className="bg-emerald-200" />
+                    <div className="space-y-2">
+                      <h4 className="font-semibold text-sm text-emerald-900 flex items-center gap-2">
+                        <span>💡</span> Dica
+                      </h4>
+                      <p className="text-xs text-emerald-700 pl-6">
+                        O relatório em PDF será gerado automaticamente com todos os registros adicionados, 
+                        incluindo data, hora e detalhes de cada estrago registrado.
+                      </p>
+                    </div>
+                  </div>
+                </DialogContent>
+              </Dialog>
+            </div>
           </div>
           {/* Formulário */}
           <div className="lg:col-span-2">
@@ -2149,161 +2372,6 @@ export default function RefugoForm() {
                 </Card>
               );
             })()}
-          </div>
-
-          {/* Sidebar */}
-          <div className="lg:col-span-1 space-y-6">
-            {/* Card de Divergências */}
-            <Card className="sticky top-24 border-2 border-red-300 bg-gradient-to-br from-red-50 via-amber-50 to-emerald-50 shadow-lg">
-              <CardHeader className="pb-3">
-                <CardTitle className="flex items-center gap-2 text-red-700">
-                  <AlertCircle className="h-5 w-5 text-red-600 animate-pulse" />
-                  Divergências
-                </CardTitle>
-                <CardDescription className="text-red-600 text-xs font-medium">
-                  Registre divergências urgentes que precisam de atenção
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <Input
-                    placeholder="Descreva a divergência..."
-                    value={divergenciaInput}
-                    onChange={(e) => setDivergenciaInput(e.target.value)}
-                    onKeyPress={(e) => {
-                      if (e.key === "Enter") {
-                        registrarDivergencia();
-                      }
-                    }}
-                    className="border-red-200 focus:border-red-400 focus:ring-red-200 bg-white"
-                  />
-                  <Button
-                    onClick={registrarDivergencia}
-                    className="w-full bg-gradient-to-r from-red-500 to-amber-500 hover:from-red-600 hover:to-amber-600 text-white font-semibold shadow-md hover:shadow-lg transition-all"
-                    size="sm"
-                  >
-                    Registrar Divergência
-                  </Button>
-                </div>
-
-                {/* Lista de Divergências (apenas pendentes) */}
-                {divergencias.filter((div) => div.status === "pendente").length > 0 && (
-                  <div className="space-y-3 max-h-96 overflow-y-auto pr-2">
-                    {divergencias
-                      .filter((div) => div.status === "pendente")
-                      .map((div) => (
-                        <div
-                          key={div.id}
-                          className="rounded-lg p-3 border-2 bg-white border-red-300 shadow-md animate-pulse transition-all"
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="flex-1">
-                              <div className="flex items-center gap-2 mb-1">
-                                <Badge className="bg-red-500 text-white border-red-600 text-xs">
-                                  Pendente
-                                </Badge>
-                                <span className="text-xs text-emerald-700">
-                                  {div.responsavel}
-                                </span>
-                              </div>
-                              <p className="text-sm mb-1 text-emerald-900 font-medium">
-                                {div.texto}
-                              </p>
-                              <p className="text-xs text-emerald-600">
-                                {div.data}
-                              </p>
-                            </div>
-                            <Button
-                              onClick={() => marcarDivergenciaComoFeita(div.id)}
-                              size="sm"
-                              className="bg-green-500 hover:bg-green-600 text-white flex-shrink-0"
-                              title="Marcar como resolvida"
-                            >
-                              <Check className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </div>
-                      ))}
-                  </div>
-                )}
-
-                {divergencias.filter((div) => div.status === "pendente").length === 0 && (
-                  <p className="text-xs text-center text-emerald-600 py-4">
-                    Nenhuma divergência pendente
-                  </p>
-                )}
-              </CardContent>
-            </Card>
-
-            {/* Botão de Informação */}
-            <div className="flex justify-center">
-              <Dialog open={infoOpen} onOpenChange={setInfoOpen}>
-                <DialogTrigger asChild>
-                  <Button 
-                    variant="outline" 
-                    size="icon" 
-                    className="w-12 h-12 rounded-full bg-blue-500 hover:bg-blue-600 text-white border-blue-600 shadow-lg hover:shadow-xl transition-all"
-                    title="Informações"
-                  >
-                    <Info className="h-6 w-6" />
-                  </Button>
-                </DialogTrigger>
-                <DialogContent className="max-w-md max-h-[80vh] overflow-y-auto">
-                  <DialogHeader>
-                    <DialogTitle className="flex items-center gap-2 text-emerald-900">
-                      <div className="flex items-center justify-center w-6 h-6 rounded-full bg-blue-500 text-white">
-                        <Info className="h-4 w-4" />
-                      </div>
-                      Informações
-                    </DialogTitle>
-                  </DialogHeader>
-                  <div className="space-y-4 mt-4">
-                    <div className="space-y-2">
-                      <h4 className="font-semibold text-sm text-emerald-900">Como Funciona</h4>
-                      <div className="space-y-2 pl-2">
-                        <div className="space-y-1">
-                          <h5 className="font-semibold text-xs text-emerald-900">1. Preencha o Formulário</h5>
-                          <p className="text-xs text-emerald-700">
-                            Selecione a etapa, informe o número e adicione observações sobre o estrago.
-                          </p>
-                        </div>
-                        <Separator className="bg-emerald-200" />
-                        <div className="space-y-1">
-                          <h5 className="font-semibold text-xs text-emerald-900">2. Registre o Estrago</h5>
-                          <p className="text-xs text-emerald-700">
-                            Clique em "Registrar Estrago" para adicionar ao relatório.
-                          </p>
-                        </div>
-                        <Separator className="bg-emerald-200" />
-                        <div className="space-y-1">
-                          <h5 className="font-semibold text-xs text-emerald-900">3. Use o Chat</h5>
-                          <p className="text-xs text-emerald-700">
-                            Comunique-se com a equipe através do chat integrado para melhor coordenação.
-                          </p>
-                        </div>
-                        <Separator className="bg-emerald-200" />
-                        <div className="space-y-1">
-                          <h5 className="font-semibold text-xs text-emerald-900">4. Gere o PDF</h5>
-                          <p className="text-xs text-emerald-700">
-                            Após adicionar registros, clique em "Gerar PDF" para criar o relatório completo.
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                    <Separator className="bg-emerald-200" />
-                    <div className="space-y-2">
-                      <h4 className="font-semibold text-sm text-emerald-900 flex items-center gap-2">
-                        <span>💡</span> Dica
-                      </h4>
-                      <p className="text-xs text-emerald-700 pl-6">
-                        O relatório em PDF será gerado automaticamente com todos os registros adicionados, 
-                        incluindo data, hora e detalhes de cada estrago registrado.
-                      </p>
-                    </div>
-                  </div>
-                </DialogContent>
-              </Dialog>
-            </div>
           </div>
         </div>
       </div>
