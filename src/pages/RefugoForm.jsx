@@ -1122,18 +1122,18 @@ export default function RefugoForm() {
       // ⚠️ 2️⃣ Usa UPSERT em vez de INSERT (blindagem total)
       console.log(`📤 Inserindo novo rótulo com UPSERT:`, { 
         linha: `"${linha}"`, 
-        nome: `"${novoRotulo}"`
+        nome: `"${novoRotulo.trim()}"`
       });
       
       const { data, error } = await supabase
         .from("rotulos")
         .upsert(
           {
-            nome: novoRotulo,
-            linha: linha,
+            nome: novoRotulo.trim(),
+            linha
           },
-          { 
-            onConflict: 'nome,linha' // ⚠️ IMPORTANTE: Constraint única por (nome, linha)
+          {
+            onConflict: 'nome,linha'
           }
         );
 
