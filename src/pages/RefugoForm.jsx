@@ -1792,7 +1792,15 @@ export default function RefugoForm() {
       );
     }
 
-    doc.save(`relatorio-estragos-${linha}.pdf`);
+    // Formata a data no formato DD_MM_YYYY
+    const hoje = new Date();
+    const dia = String(hoje.getDate()).padStart(2, '0');
+    const mes = String(hoje.getMonth() + 1).padStart(2, '0');
+    const ano = hoje.getFullYear();
+    const dataFormatada = `${dia}_${mes}_${ano}`;
+
+    // Nome do arquivo: DD_MM_YYYY-relatorio-estragos-LINHA.pdf
+    doc.save(`${dataFormatada}-relatorio-estragos-${linha}.pdf`);
   }
 
   return (
