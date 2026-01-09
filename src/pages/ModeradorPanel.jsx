@@ -50,70 +50,198 @@ export default function ModeradorPanel() {
     { id: 4, nome: "Lenda da Fábrica", descricao: "Resolveu 25 divergências!", icon: Crown, objetivo: 25, desbloqueada: resolvidasCount >= 25 },
   ];
 
-  // Carregar dados do Supabase
-  useEffect(() => {
-    async function loadAllData() {
-      if (!supabase) {
-        console.warn("Supabase não configurado");
-        setLoading(false);
-        return;
+  // Função para carregar todos os dados
+  const loadAllData = async () => {
+    if (!supabase) {
+      console.warn("Supabase não configurado");
+      setLoading(false);
+      return;
+    }
+
+    try {
+      // Verifica se já está autenticado
+      const { data: { session } } = await supabase.auth.getSession();
+      
+      if (!session) {
+        const { error: authError } = await supabase.auth.signInAnonymously();
+        if (authError) {
+          console.error("Erro ao autenticar:", authError);
+          setLoading(false);
+          return;
+        }
       }
 
+      // Carregar todas as divergências pendentes (de todas as linhas)
+      const { data: pendentesData, error: pendentesError } = await supabase
+        .from("divergencias")
+        .select("*")
+        .eq("status", "pendente")
+        .order("created_at", { ascending: false });
+
+      if (!pendentesError && pendentesData) {
+        setDivergenciasPendentes(pendentesData);
+      }
+
+      // Carregar todas as divergências resolvidas (de todas as linhas)
+      const { data: resolvidasData, error: resolvidasError } = await supabase
+        .from("divergencias")
+        .select("*")
+        .eq("status", "resolvido")
+        .order("data_resolucao", { ascending: false })
+        .order("created_at", { ascending: false });
+
+      if (!resolvidasError && resolvidasData) {
+        setDivergenciasResolvidas(resolvidasData);
+      }
+
+      // Carregar divergências do backup (apenas pendentes)
+      const { data: backupData, error: backupError } = await supabase
+        .from("divergencias_backup")
+        .select("*")
+        .eq("status", "pendente")
+        .order("created_at", { ascending: false });
+
+      if (!backupError && backupData) {
+        setDivergenciasBackup(backupData);
+      }
+    } catch (err) {
+      console.error("Erro ao carregar dados:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Carregar dados do Supabase ao montar
+  useEffect(() => {
+    loadAllData();
+  }, []);
+
+  // ========================================
+  // REALTIME - Sincronização de Divergências entre dispositivos
+  // ========================================
+  useEffect(() => {
+    if (!supabase) {
+      return;
+    }
+
+    console.log("🔄 Configurando Realtime para divergências no ModeradorPanel");
+
+    let channel = null;
+
+    // Verifica sessão antes de configurar o listener
+    async function setupChannel() {
       try {
-        // Verifica se já está autenticado
         const { data: { session } } = await supabase.auth.getSession();
         
         if (!session) {
-          const { error: authError } = await supabase.auth.signInAnonymously();
-          if (authError) {
-            console.error("Erro ao autenticar:", authError);
-            setLoading(false);
-            return;
-          }
+          console.warn("⚠️ Sessão não encontrada, Realtime não será configurado");
+          return;
         }
 
-        // Carregar todas as divergências pendentes (de todas as linhas)
-        const { data: pendentesData, error: pendentesError } = await supabase
-          .from("divergencias")
-          .select("*")
-          .eq("status", "pendente")
-          .order("created_at", { ascending: false });
-
-        if (!pendentesError && pendentesData) {
-          setDivergenciasPendentes(pendentesData);
-        }
-
-        // Carregar todas as divergências resolvidas (de todas as linhas)
-        const { data: resolvidasData, error: resolvidasError } = await supabase
-          .from("divergencias")
-          .select("*")
-          .eq("status", "resolvido")
-          .order("data_resolucao", { ascending: false })
-          .order("created_at", { ascending: false });
-
-        if (!resolvidasError && resolvidasData) {
-          setDivergenciasResolvidas(resolvidasData);
-        }
-
-        // Carregar divergências do backup (apenas pendentes)
-        const { data: backupData, error: backupError } = await supabase
-          .from("divergencias_backup")
-          .select("*")
-          .eq("status", "pendente")
-          .order("created_at", { ascending: false });
-
-        if (!backupError && backupData) {
-          setDivergenciasBackup(backupData);
-        }
+        channel = supabase
+          .channel("moderador-divergencias-realtime", {
+            config: {
+              broadcast: { self: false }
+            }
+          })
+          .on(
+            "postgres_changes",
+            {
+              event: "INSERT",
+              schema: "public",
+              table: "divergencias",
+            },
+            (payload) => {
+              console.log("⚠️ Nova divergência recebida via Realtime no Moderador:", payload.new);
+              const novaDivergencia = payload.new;
+              
+              // Se for pendente, adiciona à lista de pendentes
+              if (novaDivergencia.status === "pendente") {
+                setDivergenciasPendentes((prev) => {
+                  const exists = prev.some((div) => div.id === novaDivergencia.id);
+                  if (exists) {
+                    console.log("⚠️ Divergência já existe, ignorando duplicata");
+                    return prev;
+                  }
+                  console.log("✅ Adicionando nova divergência pendente via Realtime");
+                  // Insere no início da lista (mais recente primeiro)
+                  return [novaDivergencia, ...prev];
+                });
+              }
+            }
+          )
+          .on(
+            "postgres_changes",
+            {
+              event: "UPDATE",
+              schema: "public",
+              table: "divergencias",
+            },
+            (payload) => {
+              console.log("✏️ Divergência atualizada via Realtime no Moderador:", payload.new);
+              const divergenciaAtualizada = payload.new;
+              
+              // Se foi resolvida, remove de pendentes e adiciona em resolvidas
+              if (divergenciaAtualizada.status === "resolvido") {
+                console.log(`✅ Divergência resolvida, movendo para resolvidas: ${divergenciaAtualizada.id}`);
+                
+                // Remove de pendentes
+                setDivergenciasPendentes((prev) => {
+                  const filtered = prev.filter((div) => div.id !== divergenciaAtualizada.id);
+                  console.log(`✅ Divergência removida de pendentes. Restam ${filtered.length} divergência(s) pendente(s)`);
+                  return filtered;
+                });
+                
+                // Adiciona em resolvidas
+                setDivergenciasResolvidas((prev) => {
+                  const exists = prev.some((div) => div.id === divergenciaAtualizada.id);
+                  if (exists) {
+                    // Se já existe, atualiza
+                    return prev.map((div) =>
+                      div.id === divergenciaAtualizada.id ? divergenciaAtualizada : div
+                    );
+                  }
+                  // Insere no início (mais recente primeiro)
+                  return [divergenciaAtualizada, ...prev];
+                });
+              } else if (divergenciaAtualizada.status === "pendente") {
+                // Se ainda é pendente, apenas atualiza na lista de pendentes
+                setDivergenciasPendentes((prev) => {
+                  const existe = prev.some((div) => div.id === divergenciaAtualizada.id);
+                  if (!existe) {
+                    // Se não existe, adiciona
+                    return [divergenciaAtualizada, ...prev];
+                  }
+                  // Se existe, atualiza
+                  return prev.map((div) =>
+                    div.id === divergenciaAtualizada.id ? divergenciaAtualizada : div
+                  );
+                });
+              }
+            }
+          )
+          .subscribe((status) => {
+            console.log("📡 Status da subscription de divergências no Moderador:", status);
+            if (status === "SUBSCRIBED") {
+              console.log("✅ Canal de divergências subscrito com sucesso no Moderador");
+            } else if (status === "CHANNEL_ERROR") {
+              console.error("❌ Erro ao subscrever canal de divergências no Moderador");
+            }
+          });
       } catch (err) {
-        console.error("Erro ao carregar dados:", err);
-      } finally {
-        setLoading(false);
+        console.error("❌ Erro ao configurar canal de divergências:", err);
       }
     }
 
-    loadAllData();
-  }, []);
+    setupChannel();
+
+    return () => {
+      if (channel) {
+        console.log("🔌 Removendo canal de divergências do Moderador");
+        supabase.removeChannel(channel);
+      }
+    };
+  }, [supabase]);
 
   // Função para formatar data
   const formatDate = (dateString) => {
@@ -135,6 +263,19 @@ export default function ModeradorPanel() {
   useEffect(() => {
     setCurrentMissionIndex(0);
   }, [linhaFiltro]);
+
+  // Ajustar índice quando as divergências pendentes mudarem (evita índice inválido)
+  useEffect(() => {
+    const divergenciasFiltradas = linhaFiltro === "Todas" 
+      ? divergenciasPendentes 
+      : divergenciasPendentes.filter(d => d.linha === linhaFiltro);
+    
+    if (currentMissionIndex >= divergenciasFiltradas.length && divergenciasFiltradas.length > 0) {
+      setCurrentMissionIndex(divergenciasFiltradas.length - 1);
+    } else if (divergenciasFiltradas.length === 0) {
+      setCurrentMissionIndex(0);
+    }
+  }, [divergenciasPendentes, linhaFiltro, currentMissionIndex]);
 
   // Navegação entre missões
   const currentMission = divergenciasFiltradas[currentMissionIndex];
@@ -188,32 +329,32 @@ export default function ModeradorPanel() {
         return;
       }
 
-      // Recarrega os dados
-      const { data: pendentesData } = await supabase
-        .from("divergencias")
-        .select("*")
-        .eq("status", "pendente")
-        .order("created_at", { ascending: false });
+      // Atualiza o estado localmente (otimista) - o Realtime vai confirmar
+      const divergenciaResolvida = {
+        ...currentMission,
+        status: "resolvido",
+        data_resolucao: dataResolucao,
+      };
 
-      const { data: resolvidasData } = await supabase
-        .from("divergencias")
-        .select("*")
-        .eq("status", "resolvido")
-        .order("data_resolucao", { ascending: false });
+      // Remove de pendentes
+      setDivergenciasPendentes((prev) => {
+        const filtered = prev.filter((div) => div.id !== currentMission.id);
+        return filtered;
+      });
 
-      if (pendentesData) setDivergenciasPendentes(pendentesData);
-      if (resolvidasData) setDivergenciasResolvidas(resolvidasData);
+      // Adiciona em resolvidas
+      setDivergenciasResolvidas((prev) => {
+        const exists = prev.some((div) => div.id === divergenciaResolvida.id);
+        if (exists) {
+          return prev.map((div) =>
+            div.id === divergenciaResolvida.id ? divergenciaResolvida : div
+          );
+        }
+        // Insere no início (mais recente primeiro)
+        return [divergenciaResolvida, ...prev];
+      });
 
-      // Ajusta o índice se necessário
-      const novasFiltradas = linhaFiltro === "Todas" 
-        ? pendentesData 
-        : pendentesData.filter(d => d.linha === linhaFiltro);
-      
-      if (currentMissionIndex >= novasFiltradas.length && novasFiltradas.length > 0) {
-        setCurrentMissionIndex(novasFiltradas.length - 1);
-      } else if (novasFiltradas.length === 0) {
-        setCurrentMissionIndex(0);
-      }
+      console.log("✅ Divergência marcada como resolvida localmente (Realtime vai confirmar)");
     } catch (err) {
       console.error("Erro ao resolver divergência:", err);
       alert(`Erro: ${err.message}`);
