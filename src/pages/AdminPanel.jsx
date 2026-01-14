@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, FileText, AlertTriangle, MessageCircle, BarChart3, Database, CheckCircle, FileUp, Download, Calendar } from "lucide-react";
+import { ArrowLeft, FileText, AlertTriangle, MessageCircle, BarChart3, Database, CheckCircle, FileUp, Download, Calendar, TrendingUp } from "lucide-react";
 import brazilataBackImage from "../imagem/Brazilata.back.png";
 
 const LINHAS = [
@@ -386,17 +386,33 @@ export default function AdminPanel() {
             </Button>
             <h1 className="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-bold text-white drop-shadow-lg truncate min-w-0">Painel Administrativo</h1>
           </div>
-          <Button
-            variant="outline"
-            onClick={async () => {
-              setRelatoriosDialogOpen(true);
-              await loadRelatorios();
-            }}
-            className="border-white/30 bg-white/80 backdrop-blur-sm text-emerald-700 hover:bg-white/90 text-sm sm:text-base w-full sm:w-auto flex-shrink-0"
-          >
-            <FileText className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2" />
-            Relatórios
-          </Button>
+          
+          {/* Botão central - Visualizar Gráficos */}
+          <div className="flex items-center justify-center w-full sm:w-auto">
+            <Button
+              variant="outline"
+              onClick={() => navigate("/admin/graphs")}
+              className="border-white/30 bg-white/80 backdrop-blur-sm text-emerald-700 hover:bg-white/90 text-sm sm:text-base flex-shrink-0 shadow-lg"
+            >
+              <TrendingUp className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2" />
+              Visualizar Gráficos
+            </Button>
+          </div>
+
+          {/* Botão direito - Relatórios */}
+          <div className="flex items-center justify-end flex-1 min-w-0">
+            <Button
+              variant="outline"
+              onClick={async () => {
+                setRelatoriosDialogOpen(true);
+                await loadRelatorios();
+              }}
+              className="border-white/30 bg-white/80 backdrop-blur-sm text-emerald-700 hover:bg-white/90 text-sm sm:text-base w-full sm:w-auto flex-shrink-0"
+            >
+              <FileText className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2" />
+              Relatórios
+            </Button>
+          </div>
         </div>
 
         {/* Cards Grid */}

@@ -24,9 +24,14 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
-import { Factory, ArrowLeft, Download, MessageCircle, Send, X, Trash2, Info, CheckCircle2, AlertCircle, Plus, Folder, ChevronDown, ChevronRight, Check } from "lucide-react";
+import { Factory, ArrowLeft, Download, MessageCircle, Send, X, Trash2, Info, CheckCircle2, AlertCircle, Plus, Folder, ChevronDown, ChevronRight, Check, BookOpen } from "lucide-react";
 import jsPDF from "jspdf";
 import brasilataImage from "@/imagem/brazilata.png.png";
+import imagem177 from "@/imagem/177.jpg";
+import imagem178 from "@/imagem/178.jpg";
+import imagem180 from "@/imagem/180.jpg";
+import imagem208 from "@/imagem/208.jpg";
+import imagem210 from "@/imagem/210.jpg";
 
 export default function RefugoForm() {
   const [params] = useSearchParams();
@@ -68,6 +73,7 @@ export default function RefugoForm() {
 
   const [chatInput, setChatInput] = useState("");
   const [infoOpen, setInfoOpen] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
   const [divergenciaInput, setDivergenciaInput] = useState("");
   const [divergencias, setDivergencias] = useState([]);
   const [registros, setRegistros] = useState([]);
@@ -105,6 +111,33 @@ export default function RefugoForm() {
       hash = senderName.charCodeAt(i) + ((hash << 5) - hash);
     }
     return colors[Math.abs(hash) % colors.length];
+  }
+
+  // Função para obter cor de texto baseada no nome (cores específicas)
+  function getOperadorColor(operadorNome) {
+    if (!operadorNome) return { text: "text-gray-700", bg: "bg-gray-100" };
+    
+    // Cores específicas para nomes conhecidos
+    if (operadorNome.toLowerCase().includes("azul") || operadorNome === "Azul") {
+      return { text: "text-blue-700", bg: "bg-blue-100" };
+    }
+    
+    // Para outros nomes, usa a função getUserColor mas converte para cores de texto/fundo
+    const bgColor = getUserColor(operadorNome);
+    const colorMap = {
+      "bg-blue-500": { text: "text-blue-700", bg: "bg-blue-100" },
+      "bg-green-500": { text: "text-green-700", bg: "bg-green-100" },
+      "bg-purple-500": { text: "text-purple-700", bg: "bg-purple-100" },
+      "bg-pink-500": { text: "text-pink-700", bg: "bg-pink-100" },
+      "bg-indigo-500": { text: "text-indigo-700", bg: "bg-indigo-100" },
+      "bg-yellow-500": { text: "text-yellow-700", bg: "bg-yellow-100" },
+      "bg-red-500": { text: "text-red-700", bg: "bg-red-100" },
+      "bg-teal-500": { text: "text-teal-700", bg: "bg-teal-100" },
+      "bg-orange-500": { text: "text-orange-700", bg: "bg-orange-100" },
+      "bg-cyan-500": { text: "text-cyan-700", bg: "bg-cyan-100" },
+    };
+    
+    return colorMap[bgColor] || { text: "text-gray-700", bg: "bg-gray-100" };
   }
 
   // Função para gerar inicial do nome
@@ -264,6 +297,7 @@ export default function RefugoForm() {
             rotuloLata: reg.rotulo_lata || "",
             observacao: reg.observacao,
             data: reg.data,
+            operador: reg.operador || "Operador",
           }));
           console.log(`📋 Carregados ${registrosFormatados.length} registro(s) do Supabase`);
           setRegistros(registrosFormatados);
@@ -727,6 +761,7 @@ export default function RefugoForm() {
             rotuloLata: novoRegistro.rotulo_lata || "",
             observacao: novoRegistro.observacao,
             data: novoRegistro.data,
+            operador: novoRegistro.operador || "Operador",
           };
 
           // Adiciona o novo registro (evita duplicação)
@@ -1305,6 +1340,7 @@ export default function RefugoForm() {
       rotuloLata: form.rotuloLata || "",
       observacao: form.observacao,
       data: dataString,
+      operador: userName,
     };
 
     // Se o Supabase estiver configurado, salva no banco
@@ -1317,6 +1353,7 @@ export default function RefugoForm() {
           rotulo_lata: form.rotuloLata || "",
           observacao: form.observacao,
           data: dataString,
+          operador: userName,
         };
 
         // Salva na tabela "registros"
@@ -1825,6 +1862,15 @@ export default function RefugoForm() {
             </div>
           </div>
           <div className="flex items-center space-x-2 w-full sm:w-auto justify-end">
+            <Button 
+              onClick={() => setManualOpen(true)} 
+              variant="outline" 
+              className="border-emerald-200 text-emerald-700 hover:bg-emerald-50 hover:border-emerald-400 text-xs sm:text-sm"
+            >
+              <BookOpen className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2" />
+              <span className="hidden sm:inline">Manual</span>
+              <span className="sm:hidden">Manual</span>
+            </Button>
             {registros.length > 0 && (
               <Button onClick={gerarPDF} variant="outline" className="border-emerald-200 text-emerald-700 hover:bg-emerald-50 hover:border-emerald-400 text-xs sm:text-sm">
                 <Download className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2" />
@@ -2022,6 +2068,181 @@ export default function RefugoForm() {
                 )}
               </CardContent>
             </Card>
+
+            {/* Dialog do Manual */}
+            <Dialog open={manualOpen} onOpenChange={setManualOpen}>
+              <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+                <DialogHeader>
+                  <DialogTitle className="text-emerald-900 flex items-center gap-2 text-xl">
+                    <BookOpen className="h-6 w-6 text-emerald-600" />
+                    Manual de Montagem de Paletes - {linha}
+                  </DialogTitle>
+                  <DialogDescription className="text-emerald-700">
+                    Especificações técnicas para diferentes tipos de paletes
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-6 mt-4">
+                  {linha === "16 Litros" ? (
+                    <>
+                      {/* Palete 177 latas - 16 Litros */}
+                      <Card className="border-emerald-200">
+                        <CardHeader>
+                          <CardTitle className="text-emerald-900">Palete com 177 latas</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                          <div className="grid md:grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                              <div className="flex items-center gap-2">
+                                <span className="font-semibold text-emerald-900">Configuração:</span>
+                              </div>
+                              <ul className="space-y-1 text-sm text-emerald-700 list-disc list-inside">
+                                <li>Primeira camada com os anéis para cima</li>
+                                <li>O resto com o anel para baixo</li>
+                                <li>6 camadas</li>
+                                <li>Pac com 3 latas na última camada</li>
+                              </ul>
+                            </div>
+                            <div className="flex items-center justify-center bg-emerald-50 rounded-lg p-4">
+                              <img 
+                                src={imagem177} 
+                                alt="Palete 177 latas" 
+                                className="max-w-full h-auto max-h-64 rounded-lg shadow-md"
+                              />
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+
+                      {/* Palete 178 latas - 16 Litros */}
+                      <Card className="border-emerald-200">
+                        <CardHeader>
+                          <CardTitle className="text-emerald-900">Palete com 178 latas</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                          <div className="grid md:grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                              <div className="flex items-center gap-2">
+                                <span className="font-semibold text-emerald-900">Configuração:</span>
+                              </div>
+                              <ul className="space-y-1 text-sm text-emerald-700 list-disc list-inside">
+                                <li>Primeira camada com os anéis para cima</li>
+                                <li>O resto com o anel para baixo</li>
+                                <li>6 camadas</li>
+                                <li>Pac com 4 latas na última camada no meio</li>
+                              </ul>
+                            </div>
+                            <div className="flex items-center justify-center bg-emerald-50 rounded-lg p-4">
+                              <img 
+                                src={imagem178} 
+                                alt="Palete 178 latas" 
+                                className="max-w-full h-auto max-h-64 rounded-lg shadow-md"
+                              />
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+
+                      {/* Palete 180 latas - 16 Litros */}
+                      <Card className="border-emerald-200">
+                        <CardHeader>
+                          <CardTitle className="text-emerald-900">Palete com 180 latas</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                          <div className="grid md:grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                              <div className="flex items-center gap-2">
+                                <span className="font-semibold text-emerald-900">Configuração:</span>
+                              </div>
+                              <ul className="space-y-1 text-sm text-emerald-700 list-disc list-inside">
+                                <li>Primeira camada com os anéis para cima</li>
+                                <li>O resto com o anel para baixo</li>
+                                <li>6 camadas</li>
+                                <li>Sem tampa</li>
+                              </ul>
+                            </div>
+                            <div className="flex items-center justify-center bg-emerald-50 rounded-lg p-4">
+                              <img 
+                                src={imagem180} 
+                                alt="Palete 180 latas" 
+                                className="max-w-full h-auto max-h-64 rounded-lg shadow-md"
+                              />
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+
+                      {/* Palete 208 latas - 16 Litros */}
+                      <Card className="border-emerald-200">
+                        <CardHeader>
+                          <CardTitle className="text-emerald-900">Palete com 208 latas</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                          <div className="grid md:grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                              <div className="flex items-center gap-2">
+                                <span className="font-semibold text-emerald-900">Configuração:</span>
+                              </div>
+                              <ul className="space-y-1 text-sm text-emerald-700 list-disc list-inside">
+                                <li>Anéis para cima</li>
+                                <li>Na última camada anel para baixo</li>
+                                <li>Papelão na quinta camada</li>
+                                <li>7 camadas</li>
+                                <li>Pac com 4 latas na quinta camada</li>
+                              </ul>
+                            </div>
+                            <div className="flex items-center justify-center bg-emerald-50 rounded-lg p-4">
+                              <img 
+                                src={imagem208} 
+                                alt="Palete 208 latas" 
+                                className="max-w-full h-auto max-h-64 rounded-lg shadow-md"
+                              />
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+
+                      {/* Palete 210 latas - 16 Litros */}
+                      <Card className="border-emerald-200">
+                        <CardHeader>
+                          <CardTitle className="text-emerald-900">Palete com 210 latas</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                          <div className="grid md:grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                              <div className="flex items-center gap-2">
+                                <span className="font-semibold text-emerald-900">Configuração:</span>
+                              </div>
+                              <ul className="space-y-1 text-sm text-emerald-700 list-disc list-inside">
+                                <li>Primeira camada com os anéis para cima</li>
+                                <li>O resto com o anel para baixo</li>
+                                <li>7 camadas</li>
+                                <li>Sem tampa</li>
+                              </ul>
+                            </div>
+                            <div className="flex items-center justify-center bg-emerald-50 rounded-lg p-4">
+                              <img 
+                                src={imagem210} 
+                                alt="Palete 210 latas" 
+                                className="max-w-full h-auto max-h-64 rounded-lg shadow-md"
+                              />
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </>
+                  ) : (
+                    <Card className="border-emerald-200">
+                      <CardContent className="py-8">
+                        <div className="text-center text-emerald-700">
+                          <p className="text-lg font-semibold mb-2">Manual em desenvolvimento</p>
+                          <p className="text-sm">O manual para a linha "{linha}" será adicionado em breve.</p>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
+                </div>
+              </DialogContent>
+            </Dialog>
 
             {/* Botão de Informação */}
             <div className="flex justify-center">
@@ -2354,6 +2575,16 @@ export default function RefugoForm() {
                                           <span className="text-sm text-emerald-700">
                                             Nº {registro.numero}
                                           </span>
+                                          {registro.operador && (() => {
+                                            const operadorColors = getOperadorColor(registro.operador);
+                                            return (
+                                              <span
+                                                className={`text-xs font-semibold px-2 py-1 rounded border ${operadorColors.text} ${operadorColors.bg}`}
+                                              >
+                                                {registro.operador}
+                                              </span>
+                                            );
+                                          })()}
                                         </div>
                                         <p className="text-sm mb-2 text-emerald-900">{registro.observacao}</p>
                                         <p className="text-xs text-emerald-600">{registro.data}</p>
