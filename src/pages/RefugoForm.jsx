@@ -1346,6 +1346,19 @@ export default function RefugoForm() {
     // Se o Supabase estiver configurado, salva no banco
     if (supabase && isAuthenticated) {
       try {
+        // Verifica sessão antes de salvar
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) {
+          console.warn("⚠️ Sessão não encontrada, tentando reautenticar...");
+          const { error: authError } = await supabase.auth.signInAnonymously();
+          if (authError) {
+            console.error("❌ Erro ao reautenticar:", authError);
+            setRegistros([...registros, novoRegistroLocal]);
+            alert("Erro de autenticação. Registro salvo apenas localmente.");
+            return;
+          }
+        }
+
         const registroParaBanco = {
           linha,
           etapa: form.etapa,
@@ -1356,18 +1369,41 @@ export default function RefugoForm() {
           operador: userName,
         };
 
+        console.log("📤 Tentando salvar registro no Supabase:", registroParaBanco);
+
         // Salva na tabela "registros"
-        const { error: registrosError } = await supabase
+        const { data: insertedData, error: registrosError } = await supabase
           .from("registros")
-          .insert(registroParaBanco);
+          .insert(registroParaBanco)
+          .select();
 
         if (registrosError) {
           console.error("❌ Erro ao salvar registro no Supabase:", registrosError);
+          console.error("Detalhes do erro:", {
+            message: registrosError.message,
+            details: registrosError.details,
+            hint: registrosError.hint,
+            code: registrosError.code,
+          });
+          
+          // Mensagem de erro mais específica
+          let errorMsg = "Erro ao salvar registro no Supabase.";
+          if (registrosError.code === "42501" || registrosError.message?.includes("permission") || registrosError.message?.includes("RLS")) {
+            errorMsg = "Erro de permissão: Verifique se as políticas RLS (Row Level Security) estão configuradas corretamente na tabela 'registros' no Supabase.";
+          } else if (registrosError.code === "42703" || registrosError.message?.includes("column")) {
+            errorMsg = `Erro: A coluna '${registrosError.message.match(/column "([^"]+)"/)?.[1] || "operador"}' não existe na tabela 'registros'. Execute no SQL Editor do Supabase:\n\nALTER TABLE registros ADD COLUMN IF NOT EXISTS operador TEXT;`;
+          } else if (registrosError.message?.includes("relation") || registrosError.message?.includes("does not exist")) {
+            errorMsg = "Erro: A tabela 'registros' não existe no Supabase. Crie a tabela primeiro.";
+          } else {
+            errorMsg = `Erro: ${registrosError.message}`;
+          }
+          
           // Ainda adiciona localmente mesmo se der erro
           setRegistros([...registros, novoRegistroLocal]);
-          alert("Registro adicionado localmente, mas não foi sincronizado. Verifique a conexão.");
+          alert(errorMsg + "\n\nRegistro adicionado localmente, mas não foi sincronizado.");
         } else {
-          console.log("✅ Registro salvo na tabela 'registros' com sucesso");
+          console.log("✅ Registro salvo na tabela 'registros' com sucesso:", insertedData);
+          // O Realtime vai adicionar o registro à lista automaticamente
         }
 
         // Também salva na tabela "estragos"
