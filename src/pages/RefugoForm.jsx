@@ -24,7 +24,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
-import { Factory, ArrowLeft, Download, MessageCircle, Send, X, Trash2, Info, CheckCircle2, AlertCircle, Plus, Folder, ChevronDown, ChevronRight, Check, BookOpen } from "lucide-react";
+import { Factory, ArrowLeft, Download, MessageCircle, Send, X, Trash2, Info, CheckCircle2, AlertCircle, Plus, Folder, ChevronDown, ChevronRight, Check, BookOpen, Edit2, Save, Ban } from "lucide-react";
 import jsPDF from "jspdf";
 import brasilataImage from "@/imagem/brazilata.png.png";
 import imagem177 from "@/imagem/177.jpg";
@@ -60,6 +60,7 @@ export default function RefugoForm() {
     "Transportadora",
     "Teste",
     "Expansora",
+    "Qualidade",
   ];
 
   const [form, setForm] = useState({
@@ -75,6 +76,8 @@ export default function RefugoForm() {
   const [infoOpen, setInfoOpen] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
   const [divergenciaInput, setDivergenciaInput] = useState("");
+  const [editingMessageId, setEditingMessageId] = useState(null);
+  const [editingMessageText, setEditingMessageText] = useState("");
   const [divergencias, setDivergencias] = useState([]);
   const [registros, setRegistros] = useState([]);
   const [newMessageCount, setNewMessageCount] = useState(0);
@@ -298,6 +301,7 @@ export default function RefugoForm() {
             observacao: reg.observacao,
             data: reg.data,
             operador: reg.operador || "Operador",
+            refugado: reg.refugado || false,
           }));
           console.log(`📋 Carregados ${registrosFormatados.length} registro(s) do Supabase`);
           setRegistros(registrosFormatados);
@@ -703,6 +707,26 @@ export default function RefugoForm() {
           setTimeout(() => scrollToBottom(), 100);
         }
       )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "messages",
+          filter: `linha=eq.${linha}`,
+        },
+        (payload) => {
+          console.log("✏️ Mensagem editada via Realtime:", payload.new);
+          const updatedMessage = payload.new;
+          
+          // Atualiza a mensagem na lista
+          setChatMessages((prev) =>
+            prev.map((msg) =>
+              msg.id === updatedMessage.id ? updatedMessage : msg
+            )
+          );
+        }
+      )
       .subscribe((status) => {
         console.log("📡 Status da subscription de mensagens:", status);
         if (status === "SUBSCRIBED") {
@@ -762,6 +786,7 @@ export default function RefugoForm() {
             observacao: novoRegistro.observacao,
             data: novoRegistro.data,
             operador: novoRegistro.operador || "Operador",
+            refugado: novoRegistro.refugado || false,
           };
 
           // Adiciona o novo registro (evita duplicação)
@@ -808,6 +833,44 @@ export default function RefugoForm() {
             const filtered = prev.filter((reg) => reg.id !== registroDeletado.id);
             console.log(`✅ Registro removido via Realtime. Restam ${filtered.length} registro(s)`);
             return filtered;
+          });
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "registros",
+          filter: `linha=eq.${linha}`,
+        },
+        (payload) => {
+          console.log("🔄 Registro atualizado via Realtime:", payload.new);
+          const registroAtualizado = payload.new;
+          
+          // Filtra apenas registros da linha atual (dupla verificação)
+          if (registroAtualizado.linha !== linha) {
+            console.log(`⚠️ Ignorando atualização de registro de outra linha: ${registroAtualizado.linha} (atual: ${linha})`);
+            return;
+          }
+          
+          // Atualiza o registro na lista local
+          setRegistros((prev) => {
+            return prev.map((reg) => {
+              if (reg.id === registroAtualizado.id) {
+                return {
+                  ...reg,
+                  etapa: registroAtualizado.etapa,
+                  numero: registroAtualizado.numero,
+                  rotuloLata: registroAtualizado.rotulo_lata || "",
+                  observacao: registroAtualizado.observacao,
+                  data: registroAtualizado.data,
+                  operador: registroAtualizado.operador || "Operador",
+                  refugado: registroAtualizado.refugado || false,
+                };
+              }
+              return reg;
+            });
           });
         }
       )
@@ -1495,6 +1558,44 @@ export default function RefugoForm() {
     console.log("🗑️ Refugo estornado:", registroId);
   }
 
+  // Função para marcar/desmarcar um registro como refugado
+  async function marcarComoRefugado(registroId) {
+    // Encontra o registro atual
+    const registroAtual = registros.find((reg) => reg.id === registroId);
+    if (!registroAtual) return;
+
+    const novoStatusRefugado = !registroAtual.refugado;
+
+    // Atualiza localmente primeiro para feedback imediato
+    setRegistros((prev) =>
+      prev.map((reg) =>
+        reg.id === registroId ? { ...reg, refugado: novoStatusRefugado } : reg
+      )
+    );
+
+    // Se o Supabase estiver configurado, atualiza no banco
+    if (supabase && isAuthenticated) {
+      try {
+        const { error } = await supabase
+          .from("registros")
+          .update({ refugado: novoStatusRefugado })
+          .eq("id", registroId);
+
+        if (error) {
+          console.error("❌ Erro ao atualizar status de refugado no Supabase:", error);
+          // Se for erro de coluna não existente, avisa o usuário
+          if (error.code === "42703" || error.message?.includes("column")) {
+            console.warn("⚠️ Coluna 'refugado' não existe. Execute no SQL Editor do Supabase:\n\nALTER TABLE registros ADD COLUMN IF NOT EXISTS refugado BOOLEAN DEFAULT FALSE;");
+          }
+        } else {
+          console.log(`✅ Registro ${registroId} marcado como refugado: ${novoStatusRefugado}`);
+        }
+      } catch (err) {
+        console.error("❌ Erro inesperado ao marcar como refugado:", err);
+      }
+    }
+  }
+
   async function registrarDivergencia() {
     if (!divergenciaInput.trim()) {
       alert("Por favor, digite a divergência antes de registrar.");
@@ -1703,6 +1804,109 @@ export default function RefugoForm() {
     } catch (err) {
       console.error("❌ Erro inesperado:", err);
       alert(`Erro inesperado: ${err.message}`);
+    }
+  }
+
+  async function salvarEdicaoMensagem(messageId) {
+    if (!editingMessageText.trim()) {
+      alert("A mensagem não pode estar vazia.");
+      return;
+    }
+
+    if (!supabase || !isAuthenticated) {
+      alert("Erro: Supabase não configurado ou usuário não autenticado.");
+      return;
+    }
+
+    try {
+      // Verifica sessão
+      let { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        console.warn("⚠️ Sessão não encontrada, tentando reautenticar...");
+        const { error: authError } = await supabase.auth.signInAnonymously();
+        if (authError) {
+          console.error("❌ Erro ao reautenticar:", authError);
+          alert("Erro de autenticação. Tente novamente.");
+          return;
+        }
+        // Busca a sessão novamente após autenticação
+        const { data: { session: newSession } } = await supabase.auth.getSession();
+        if (!newSession) {
+          alert("Erro ao obter sessão após autenticação.");
+          return;
+        }
+        session = newSession;
+      }
+
+      const editedAt = new Date().toISOString();
+      const newMessageText = editingMessageText.trim();
+
+      console.log("📤 Tentando editar mensagem:", {
+        messageId,
+        newMessage: newMessageText,
+        editedAt,
+        sender: userName,
+      });
+
+      // Atualiza a mensagem no Supabase
+      const { data: updatedData, error } = await supabase
+        .from("messages")
+        .update({
+          message: newMessageText,
+          edited_at: editedAt,
+        })
+        .eq("id", messageId)
+        .eq("sender", userName) // Garante que só o autor pode editar
+        .select();
+
+      if (error) {
+        console.error("❌ Erro ao editar mensagem:", error);
+        console.error("Detalhes do erro:", {
+          message: error.message,
+          details: error.details,
+          hint: error.hint,
+          code: error.code,
+        });
+        
+        // Mensagem de erro mais específica
+        let errorMsg = "Erro ao editar mensagem.";
+        if (error.code === "42501" || error.message?.includes("permission") || error.message?.includes("RLS")) {
+          errorMsg = "Erro de permissão: Verifique se as políticas RLS (Row Level Security) estão configuradas para permitir UPDATE na tabela 'messages' no Supabase.";
+        } else if (error.code === "42703" || error.message?.includes("column")) {
+          errorMsg = `Erro: A coluna 'edited_at' pode não existir na tabela 'messages'. Execute no SQL Editor do Supabase:\n\nALTER TABLE messages ADD COLUMN IF NOT EXISTS edited_at TIMESTAMP WITH TIME ZONE;`;
+        } else if (error.message?.includes("0 rows")) {
+          errorMsg = "Erro: Mensagem não encontrada ou você não tem permissão para editá-la. Verifique se você é o autor da mensagem.";
+        } else {
+          errorMsg = `Erro: ${error.message}`;
+        }
+        
+        alert(errorMsg);
+        return;
+      }
+
+      if (!updatedData || updatedData.length === 0) {
+        console.warn("⚠️ Nenhuma mensagem foi atualizada. Verifique se você é o autor da mensagem.");
+        alert("Erro: Não foi possível editar a mensagem. Verifique se você é o autor.");
+        return;
+      }
+
+      console.log("✅ Mensagem editada com sucesso:", updatedData);
+      
+      // Atualiza localmente (o Realtime também vai atualizar)
+      setChatMessages((prev) =>
+        prev.map((msg) =>
+          msg.id === messageId
+            ? { ...msg, message: newMessageText, edited_at: editedAt }
+            : msg
+        )
+      );
+
+      // Limpa o estado de edição
+      setEditingMessageId(null);
+      setEditingMessageText("");
+    } catch (err) {
+      console.error("❌ Erro inesperado ao editar mensagem:", err);
+      alert(`Erro ao editar mensagem: ${err.message}`);
     }
   }
 
@@ -1970,7 +2174,7 @@ export default function RefugoForm() {
                               </div>
                             )}
                             <div
-                              className={`rounded-lg p-3 ${
+                              className={`rounded-lg p-3 relative group ${
                                 isOwnMessage
                                   ? "bg-gradient-to-r from-emerald-600 to-amber-500 text-white"
                                   : `bg-emerald-50 border-l-4 ${userColor.replace("bg-", "border-")}`
@@ -1981,12 +2185,79 @@ export default function RefugoForm() {
                                   {msg.sender}
                                 </p>
                               )}
-                              <p className={`text-sm ${isOwnMessage ? "text-white" : "text-emerald-900"}`}>
-                                {msg.message}
-                              </p>
-                              <p className={`text-xs mt-1 ${isOwnMessage ? "text-white/80" : "text-emerald-700"}`}>
-                                {formatMessageDateTime(msg.created_at, msg.time)}
-                              </p>
+                              {isOwnMessage && editingMessageId === msg.id ? (
+                                <div className="space-y-2">
+                                  <Input
+                                    value={editingMessageText}
+                                    onChange={(e) => setEditingMessageText(e.target.value)}
+                                    onKeyPress={(e) => {
+                                      if (e.key === "Enter") {
+                                        salvarEdicaoMensagem(msg.id);
+                                      }
+                                      if (e.key === "Escape") {
+                                        setEditingMessageId(null);
+                                        setEditingMessageText("");
+                                      }
+                                    }}
+                                    className="bg-white/20 border-white/30 text-white placeholder:text-white/60 focus:bg-white/30"
+                                    autoFocus
+                                  />
+                                  <div className="flex gap-2">
+                                    <Button
+                                      onClick={() => salvarEdicaoMensagem(msg.id)}
+                                      size="sm"
+                                      className="bg-white/20 hover:bg-white/30 text-white h-6 px-2 text-xs"
+                                    >
+                                      <Save className="h-3 w-3 mr-1" />
+                                      Salvar
+                                    </Button>
+                                    <Button
+                                      onClick={() => {
+                                        setEditingMessageId(null);
+                                        setEditingMessageText("");
+                                      }}
+                                      size="sm"
+                                      variant="ghost"
+                                      className="bg-white/10 hover:bg-white/20 text-white h-6 px-2 text-xs"
+                                    >
+                                      <X className="h-3 w-3 mr-1" />
+                                      Cancelar
+                                    </Button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <>
+                                  <p className={`text-sm ${isOwnMessage ? "text-white" : "text-emerald-900"}`}>
+                                    {msg.message}
+                                  </p>
+                                  <div className="flex items-center justify-between mt-1">
+                                    <p className={`text-xs ${isOwnMessage ? "text-white/80" : "text-emerald-700"}`}>
+                                      {formatMessageDateTime(msg.created_at, msg.time)}
+                                      {msg.edited_at && (
+                                        <span className="ml-1 italic">(edit)</span>
+                                      )}
+                                    </p>
+                                    {isOwnMessage && (
+                                      <Button
+                                        onClick={() => {
+                                          setEditingMessageId(msg.id);
+                                          setEditingMessageText(msg.message);
+                                        }}
+                                        size="sm"
+                                        variant="ghost"
+                                        className={`opacity-0 group-hover:opacity-100 transition-opacity h-6 w-6 p-0 ${
+                                          isOwnMessage 
+                                            ? "hover:bg-white/20 text-white" 
+                                            : "hover:bg-emerald-100 text-emerald-700"
+                                        }`}
+                                        title="Editar mensagem"
+                                      >
+                                        <Edit2 className="h-3 w-3" />
+                                      </Button>
+                                    )}
+                                  </div>
+                                </>
+                              )}
                             </div>
                             {isOwnMessage && (
                               <div
@@ -2602,13 +2873,25 @@ export default function RefugoForm() {
                                 {registrosDoRotulo.map((registro) => (
                                   <div
                                     key={registro.id}
-                                    className="border border-emerald-200 rounded-lg p-4 hover:bg-emerald-50 transition-colors"
+                                    className={`border rounded-lg p-4 transition-colors relative ${
+                                      registro.refugado
+                                        ? "border-red-300 bg-red-50 opacity-50"
+                                        : "border-emerald-200 hover:bg-emerald-50"
+                                    }`}
                                   >
+                                    {/* Overlay de REFUGADO */}
+                                    {registro.refugado && (
+                                      <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                                        <span className="text-4xl font-extrabold text-red-500 rotate-[-15deg] opacity-80 select-none">
+                                          REFUGADO
+                                        </span>
+                                      </div>
+                                    )}
                                     <div className="flex items-start justify-between gap-4">
                                       <div className="flex-1">
-                                        <div className="flex items-center space-x-2 mb-2">
-                                          <Badge className="bg-emerald-100 text-emerald-900 border-emerald-300">{registro.etapa}</Badge>
-                                          <span className="text-sm text-emerald-700">
+                                        <div className="flex items-center space-x-2 mb-2 flex-wrap gap-1">
+                                          <Badge className={registro.refugado ? "bg-red-100 text-red-900 border-red-300" : "bg-emerald-100 text-emerald-900 border-emerald-300"}>{registro.etapa}</Badge>
+                                          <span className={`text-sm ${registro.refugado ? "text-red-700" : "text-emerald-700"}`}>
                                             Nº {registro.numero}
                                           </span>
                                           {registro.operador && (() => {
@@ -2621,9 +2904,24 @@ export default function RefugoForm() {
                                               </span>
                                             );
                                           })()}
+                                          {/* Botão de Marcar como Refugado */}
+                                          <Button
+                                            onClick={() => marcarComoRefugado(registro.id)}
+                                            variant="ghost"
+                                            size="sm"
+                                            className={`h-7 px-2 text-xs font-medium ${
+                                              registro.refugado
+                                                ? "text-green-600 hover:text-green-700 hover:bg-green-50"
+                                                : "text-orange-600 hover:text-orange-700 hover:bg-orange-50"
+                                            }`}
+                                            title={registro.refugado ? "Desmarcar como refugado" : "Marcar como refugado"}
+                                          >
+                                            <Ban className="h-3 w-3 mr-1" />
+                                            {registro.refugado ? "Desmarcar" : "Refugar"}
+                                          </Button>
                                         </div>
-                                        <p className="text-sm mb-2 text-emerald-900">{registro.observacao}</p>
-                                        <p className="text-xs text-emerald-600">{registro.data}</p>
+                                        <p className={`text-sm mb-2 ${registro.refugado ? "text-red-900" : "text-emerald-900"}`}>{registro.observacao}</p>
+                                        <p className={`text-xs ${registro.refugado ? "text-red-600" : "text-emerald-600"}`}>{registro.data}</p>
                                       </div>
                                       <Button
                                         onClick={() => estornarRefugo(registro.id)}

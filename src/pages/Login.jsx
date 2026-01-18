@@ -126,9 +126,9 @@ export default function Login() {
 
           {/* Promotional Text */}
           <div className="mb-8">
-            <h2 className="text-4xl font-bold mb-4">Muito alem de produção de Embalagens </h2>
+            <h2 className="text-4xl font-bold mb-4">Muito além de produção de Embalagens </h2>
             <p className="text-lg leading-relaxed">
-            entregamos experiencia e inovação a cada contato com o nosso produto  
+            Entregamos experiência e inovação a cada contato com o nosso produto 
             </p>
           </div>
 

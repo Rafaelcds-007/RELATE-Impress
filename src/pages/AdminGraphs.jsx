@@ -4,6 +4,13 @@ import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   LineChart,
   Line,
   BarChart,
@@ -15,19 +22,38 @@ import {
   Legend,
   ResponsiveContainer,
 } from "recharts";
-import { ArrowLeft, TrendingUp, Calendar, Filter } from "lucide-react";
+import { ArrowLeft, TrendingUp, Calendar, Filter, Factory } from "lucide-react";
 import brazilataBackImage from "../imagem/Brazilata.back.png";
+
+// Lista de linhas de montagem
+const LINHAS_MONTAGEM = [
+  { id: "todas", name: "Todas as Linhas" },
+  { id: "16 Litros", name: "16 Litros" },
+  { id: "18 Litros", name: "18 Litros" },
+  { id: "1/4", name: "1/4" },
+  { id: "Aerossol", name: "Aerossol" },
+  { id: "Híbrido", name: "Híbrido" },
+  { id: "Galão", name: "Galão" },
+];
 
 export default function AdminGraphs() {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [filterMode, setFilterMode] = useState("all"); // "all", "refugos", "divergencias"
+  const [linhaFiltro, setLinhaFiltro] = useState("todas"); // Filtro por linha de montagem
+  
+  // Dados brutos (sem filtro de linha)
+  const [rawDivergencias, setRawDivergencias] = useState([]);
+  const [rawRegistros, setRawRegistros] = useState([]);
+  const [rawDivergenciasResolvidas, setRawDivergenciasResolvidas] = useState([]);
+  
+  // Dados processados para os gráficos
   const [divergenciasData, setDivergenciasData] = useState([]);
   const [refugosData, setRefugosData] = useState([]);
   const [divergenciasCorrigidasData, setDivergenciasCorrigidasData] = useState([]);
-  const [error, setError] = useState("");
-  const [filterMode, setFilterMode] = useState("all"); // "all", "refugos", "divergencias"
 
-  // Carregar dados dos backups
+  // Carregar dados dos backups (dados brutos)
   useEffect(() => {
     async function loadBackupData() {
       if (!supabase) {
@@ -66,8 +92,7 @@ export default function AdminGraphs() {
         if (divError) {
           console.error("Erro ao carregar divergências:", divError);
         } else if (divergenciasBackup) {
-          const grouped = groupByDate(divergenciasBackup, "created_at");
-          setDivergenciasData(formatChartData(grouped));
+          setRawDivergencias(divergenciasBackup);
         }
 
         // Buscar refugos dos backups (tabela registros_backup)
@@ -79,9 +104,7 @@ export default function AdminGraphs() {
         if (registrosError) {
           console.error("Erro ao carregar registros (refugos):", registrosError);
         } else if (registrosBackup) {
-          // Somar a coluna "numero" por data
-          const grouped = sumByDate(registrosBackup, "created_at", "numero");
-          setRefugosData(formatChartData(grouped));
+          setRawRegistros(registrosBackup);
         }
 
         // Buscar divergências corrigidas (resolvidas) dos backups
@@ -94,10 +117,7 @@ export default function AdminGraphs() {
         if (resolvidasError) {
           console.error("Erro ao carregar divergências resolvidas:", resolvidasError);
         } else if (divergenciasResolvidas) {
-          // Usar created_at para manter consistência com os outros dados
-          // Todas as divergências foram criadas em algum momento
-          const grouped = groupByDate(divergenciasResolvidas, "created_at");
-          setDivergenciasCorrigidasData(formatChartData(grouped));
+          setRawDivergenciasResolvidas(divergenciasResolvidas);
         }
       } catch (err) {
         console.error("Erro ao carregar dados:", err);
@@ -109,6 +129,30 @@ export default function AdminGraphs() {
 
     loadBackupData();
   }, []);
+
+  // Processar dados quando o filtro de linha mudar
+  useEffect(() => {
+    // Função para filtrar dados por linha
+    const filtrarPorLinha = (dados) => {
+      if (linhaFiltro === "todas") return dados;
+      return dados.filter((item) => item.linha === linhaFiltro);
+    };
+
+    // Processar divergências pendentes
+    const divergenciasFiltradas = filtrarPorLinha(rawDivergencias);
+    const groupedDivergencias = groupByDate(divergenciasFiltradas, "created_at");
+    setDivergenciasData(formatChartData(groupedDivergencias));
+
+    // Processar refugos (soma da coluna numero)
+    const registrosFiltrados = filtrarPorLinha(rawRegistros);
+    const groupedRefugos = sumByDate(registrosFiltrados, "created_at", "numero");
+    setRefugosData(formatChartData(groupedRefugos));
+
+    // Processar divergências corrigidas
+    const resolvidasFiltradas = filtrarPorLinha(rawDivergenciasResolvidas);
+    const groupedResolvidas = groupByDate(resolvidasFiltradas, "created_at");
+    setDivergenciasCorrigidasData(formatChartData(groupedResolvidas));
+  }, [linhaFiltro, rawDivergencias, rawRegistros, rawDivergenciasResolvidas]);
 
   // Função para agrupar dados por data (conta registros)
   function groupByDate(data, dateField) {
@@ -283,43 +327,67 @@ export default function AdminGraphs() {
             </div>
           </div>
           
-          {/* Filtro no meio superior */}
-          <div className="flex items-center justify-center w-full sm:w-auto gap-2">
-            <Filter className="h-4 w-4 text-emerald-400 flex-shrink-0" />
-            <div className="flex items-center gap-2 bg-black/60 backdrop-blur-sm border border-emerald-400/50 rounded-lg p-1">
-              <Button
-                variant={filterMode === "all" ? "default" : "ghost"}
-                onClick={() => setFilterMode("all")}
-                className={`text-xs sm:text-sm h-8 px-3 ${
-                  filterMode === "all"
-                    ? "bg-emerald-600 text-white hover:bg-emerald-700"
-                    : "text-emerald-200 hover:bg-emerald-500/20"
-                }`}
-              >
-                Todos
-              </Button>
-              <Button
-                variant={filterMode === "refugos" ? "default" : "ghost"}
-                onClick={() => setFilterMode("refugos")}
-                className={`text-xs sm:text-sm h-8 px-3 ${
-                  filterMode === "refugos"
-                    ? "bg-blue-600 text-white hover:bg-blue-700"
-                    : "text-blue-200 hover:bg-blue-500/20"
-                }`}
-              >
-                Só Refugos
-              </Button>
-              <Button
-                variant={filterMode === "divergencias" ? "default" : "ghost"}
-                onClick={() => setFilterMode("divergencias")}
-                className={`text-xs sm:text-sm h-8 px-3 ${
-                  filterMode === "divergencias"
-                    ? "bg-red-600 text-white hover:bg-red-700"
-                    : "text-red-200 hover:bg-red-500/20"
-                }`}
-              >
-                Só Divergências
-              </Button>
+          {/* Filtros */}
+          <div className="flex flex-col sm:flex-row items-center justify-center w-full sm:w-auto gap-3">
+            {/* Filtro por Linha de Montagem */}
+            <div className="flex items-center gap-2">
+              <Factory className="h-4 w-4 text-amber-400 flex-shrink-0" />
+              <Select value={linhaFiltro} onValueChange={setLinhaFiltro}>
+                <SelectTrigger className="w-[180px] bg-black/60 backdrop-blur-sm border-amber-400/50 text-amber-100 h-9">
+                  <SelectValue placeholder="Selecione a linha" />
+                </SelectTrigger>
+                <SelectContent className="bg-gray-900 border-amber-400/50">
+                  {LINHAS_MONTAGEM.map((linha) => (
+                    <SelectItem
+                      key={linha.id}
+                      value={linha.id}
+                      className="text-amber-100 focus:bg-amber-500/20 focus:text-amber-50"
+                    >
+                      {linha.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Filtro por Tipo de Dado */}
+            <div className="flex items-center gap-2">
+              <Filter className="h-4 w-4 text-emerald-400 flex-shrink-0" />
+              <div className="flex items-center gap-1 bg-black/60 backdrop-blur-sm border border-emerald-400/50 rounded-lg p-1">
+                <Button
+                  variant={filterMode === "all" ? "default" : "ghost"}
+                  onClick={() => setFilterMode("all")}
+                  className={`text-xs sm:text-sm h-7 px-2 ${
+                    filterMode === "all"
+                      ? "bg-emerald-600 text-white hover:bg-emerald-700"
+                      : "text-emerald-200 hover:bg-emerald-500/20"
+                  }`}
+                >
+                  Todos
+                </Button>
+                <Button
+                  variant={filterMode === "refugos" ? "default" : "ghost"}
+                  onClick={() => setFilterMode("refugos")}
+                  className={`text-xs sm:text-sm h-7 px-2 ${
+                    filterMode === "refugos"
+                      ? "bg-blue-600 text-white hover:bg-blue-700"
+                      : "text-blue-200 hover:bg-blue-500/20"
+                  }`}
+                >
+                  Refugos
+                </Button>
+                <Button
+                  variant={filterMode === "divergencias" ? "default" : "ghost"}
+                  onClick={() => setFilterMode("divergencias")}
+                  className={`text-xs sm:text-sm h-7 px-2 ${
+                    filterMode === "divergencias"
+                      ? "bg-red-600 text-white hover:bg-red-700"
+                      : "text-red-200 hover:bg-red-500/20"
+                  }`}
+                >
+                  Divergências
+                </Button>
+              </div>
             </div>
           </div>
         </div>
@@ -338,10 +406,16 @@ export default function AdminGraphs() {
             <CardTitle className="text-emerald-300 text-lg sm:text-xl flex items-center">
               <Calendar className="h-5 w-5 mr-2" />
               Visão Geral Comparativa
+              {linhaFiltro !== "todas" && (
+                <span className="ml-2 text-amber-400 text-sm font-normal">
+                  - {LINHAS_MONTAGEM.find(l => l.id === linhaFiltro)?.name}
+                </span>
+              )}
             </CardTitle>
             <CardDescription className="text-emerald-200">
               Comparação entre divergências, refugos e divergências corrigidas
               ao longo do tempo
+              {linhaFiltro === "todas" ? " (todas as linhas)" : ""}
             </CardDescription>
           </CardHeader>
           <CardContent>
