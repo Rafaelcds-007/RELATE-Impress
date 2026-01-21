@@ -32,7 +32,7 @@ import {
   Legend,
   ResponsiveContainer,
 } from "recharts";
-import { ArrowLeft, TrendingUp, Calendar, Filter, Factory, AlertCircle, Repeat, Download } from "lucide-react";
+import { ArrowLeft, TrendingUp, Calendar, Filter, Factory, AlertCircle, Repeat, Download, Info } from "lucide-react";
 import ExcelJS from "exceljs";
 import brazilataBackImage from "../imagem/Brazilata.back.png";
 
@@ -67,6 +67,10 @@ export default function AdminGraphs() {
   // Estado para dialog de divergências repetidas
   const [divergenciasRepetidasDialogOpen, setDivergenciasRepetidasDialogOpen] = useState(false);
   const [divergenciasRepetidas, setDivergenciasRepetidas] = useState([]);
+  
+  // Estado para dialog de detalhes de etapas
+  const [detalhesEtapasDialogOpen, setDetalhesEtapasDialogOpen] = useState(false);
+  const [etapasComPerdas, setEtapasComPerdas] = useState([]);
   
   // Refs para os gráficos (para captura de imagem)
   const mainChartRef = useRef(null);
@@ -339,6 +343,46 @@ export default function AdminGraphs() {
     const grupos = analisarDivergenciasRepetidas();
     setDivergenciasRepetidas(grupos);
     setDivergenciasRepetidasDialogOpen(true);
+  }
+
+  // Função para analisar perdas por etapa
+  function analisarPerdasPorEtapa() {
+    // Filtrar registros por linha se necessário
+    const registrosFiltrados = linhaFiltro === "todas" 
+      ? rawRegistros 
+      : rawRegistros.filter((reg) => reg.linha === linhaFiltro);
+
+    // Agrupar por etapa e somar as perdas (campo numero)
+    const perdasPorEtapa = {};
+
+    registrosFiltrados.forEach((registro) => {
+      const etapa = registro.etapa || "Não especificada";
+      const perdas = parseFloat(registro.numero) || 0;
+
+      if (!perdasPorEtapa[etapa]) {
+        perdasPorEtapa[etapa] = {
+          etapa: etapa,
+          totalPerdas: 0,
+          quantidadeRegistros: 0,
+        };
+      }
+
+      perdasPorEtapa[etapa].totalPerdas += perdas;
+      perdasPorEtapa[etapa].quantidadeRegistros += 1;
+    });
+
+    // Converter para array e ordenar por total de perdas (maior primeiro)
+    const etapasOrdenadas = Object.values(perdasPorEtapa)
+      .sort((a, b) => b.totalPerdas - a.totalPerdas);
+
+    return etapasOrdenadas;
+  }
+
+  // Função para abrir dialog de detalhes de etapas
+  function handleAbrirDetalhesEtapas() {
+    const etapas = analisarPerdasPorEtapa();
+    setEtapasComPerdas(etapas);
+    setDetalhesEtapasDialogOpen(true);
   }
 
   // Função para exportar dados para Excel com gráficos
@@ -810,8 +854,8 @@ export default function AdminGraphs() {
                   className="border-red-400/50 bg-red-500/20 text-red-200 hover:bg-red-500/30 hover:text-red-100 text-xs flex items-center gap-1.5"
                   title="Ver divergências que se repetem"
                 >
-                  <Repeat className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Repetidas</span>
+                  <Info className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Detalhes</span>
                 </Button>
               </div>
             </CardHeader>
@@ -858,12 +902,26 @@ export default function AdminGraphs() {
           {/* Gráfico de Refugos */}
           <Card className="bg-black/90 backdrop-blur-sm border-blue-400/50">
             <CardHeader>
-              <CardTitle className="text-blue-300 text-base sm:text-lg">
-                Refugos
-              </CardTitle>
-              <CardDescription className="text-blue-200 text-xs sm:text-sm">
-                Evolução ao longo do tempo
-              </CardDescription>
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex-1">
+                  <CardTitle className="text-blue-300 text-base sm:text-lg">
+                    Refugos
+                  </CardTitle>
+                  <CardDescription className="text-blue-200 text-xs sm:text-sm">
+                    Evolução ao longo do tempo
+                  </CardDescription>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleAbrirDetalhesEtapas}
+                  className="border-blue-400/50 bg-blue-500/20 text-blue-200 hover:bg-blue-500/30 hover:text-blue-100 text-xs flex items-center gap-1.5"
+                  title="Ver detalhes de perdas por etapa"
+                >
+                  <Info className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Detalhes</span>
+                </Button>
+              </div>
             </CardHeader>
             <CardContent>
               {refugosData.length === 0 ? (
@@ -953,6 +1011,91 @@ export default function AdminGraphs() {
             </CardContent>
           </Card>
         </div>
+
+        {/* Dialog de Detalhes de Etapas com Perdas */}
+        <Dialog open={detalhesEtapasDialogOpen} onOpenChange={setDetalhesEtapasDialogOpen}>
+          <DialogContent className="bg-gray-900 border-amber-400/50 max-w-3xl max-h-[80vh]">
+            <DialogHeader>
+              <DialogTitle className="text-amber-300 text-xl flex items-center gap-2">
+                <AlertCircle className="h-5 w-5" />
+                Detalhes de Perdas por Etapa
+              </DialogTitle>
+              <DialogDescription className="text-amber-200">
+                Etapas do processo ordenadas por quantidade de perdas
+                {linhaFiltro !== "todas" && (
+                  <span className="ml-2 text-amber-400">
+                    - {LINHAS_MONTAGEM.find(l => l.id === linhaFiltro)?.name}
+                  </span>
+                )}
+              </DialogDescription>
+            </DialogHeader>
+            <ScrollArea className="max-h-[60vh] pr-4">
+              {etapasComPerdas.length === 0 ? (
+                <div className="text-center py-12 text-amber-200">
+                  <p className="text-lg font-medium mb-2">Nenhuma perda encontrada</p>
+                  <p className="text-sm text-gray-400">
+                    Não há registros de perdas para as etapas do processo
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {etapasComPerdas.map((item, index) => (
+                    <Card
+                      key={index}
+                      className={`bg-gray-800/90 border-amber-400/30 ${
+                        index === 0 ? "ring-2 ring-amber-500 ring-opacity-50" : ""
+                      }`}
+                    >
+                      <CardHeader className="pb-3">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-3">
+                            {index === 0 && (
+                              <Badge className="bg-amber-600 text-white text-xs px-2 py-0.5">
+                                ⚠️ Mais Perdas
+                              </Badge>
+                            )}
+                            <Badge className="bg-gray-600 text-white text-xs px-2 py-0.5">
+                              #{index + 1}
+                            </Badge>
+                            <CardTitle className="text-amber-300 text-base">
+                              {item.etapa}
+                            </CardTitle>
+                          </div>
+                        </div>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="bg-gray-700/50 rounded-lg p-3">
+                            <p className="text-gray-400 text-xs mb-1">Total de Perdas</p>
+                            <p className="text-amber-300 text-2xl font-bold">
+                              {item.totalPerdas.toLocaleString("pt-BR")}
+                            </p>
+                          </div>
+                          <div className="bg-gray-700/50 rounded-lg p-3">
+                            <p className="text-gray-400 text-xs mb-1">Registros</p>
+                            <p className="text-blue-300 text-2xl font-bold">
+                              {item.quantidadeRegistros}
+                            </p>
+                          </div>
+                        </div>
+                        {item.quantidadeRegistros > 0 && (
+                          <div className="mt-3 pt-3 border-t border-gray-700">
+                            <p className="text-gray-400 text-xs">
+                              Média de perdas por registro:{" "}
+                              <span className="text-amber-300 font-semibold">
+                                {(item.totalPerdas / item.quantidadeRegistros).toFixed(2)}
+                              </span>
+                            </p>
+                          </div>
+                        )}
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              )}
+            </ScrollArea>
+          </DialogContent>
+        </Dialog>
 
         {/* Dialog de Divergências Repetidas */}
         <Dialog open={divergenciasRepetidasDialogOpen} onOpenChange={setDivergenciasRepetidasDialogOpen}>

@@ -12,7 +12,14 @@ import {
 } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, FileText, AlertTriangle, MessageCircle, BarChart3, Database, CheckCircle, FileUp, Download, Calendar, TrendingUp } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { ArrowLeft, FileText, AlertTriangle, MessageCircle, BarChart3, Database, CheckCircle, FileUp, Download, Calendar, TrendingUp, History } from "lucide-react";
 import brazilataBackImage from "../imagem/Brazilata.back.png";
 
 const LINHAS = [
@@ -45,6 +52,9 @@ export default function AdminPanel() {
   const [relatoriosDialogOpen, setRelatoriosDialogOpen] = useState(false);
   const [relatorios, setRelatorios] = useState([]);
   const [uploading, setUploading] = useState(false);
+  const [historicoChatDialogOpen, setHistoricoChatDialogOpen] = useState(false);
+  const [historicoMensagens, setHistoricoMensagens] = useState([]);
+  const [historicoLinha, setHistoricoLinha] = useState("todas");
 
   // Carregar dados do Supabase
   useEffect(() => {
@@ -178,6 +188,49 @@ export default function AdminPanel() {
     } catch (err) {
       console.error("Erro ao carregar mensagens:", err);
     }
+  };
+
+  // Função para abrir histórico de chat
+  const handleOpenHistoricoChat = async () => {
+    setHistoricoLinha("todas");
+    setHistoricoChatDialogOpen(true);
+    await carregarHistoricoMensagens("todas");
+  };
+
+  // Função para carregar histórico de mensagens
+  const carregarHistoricoMensagens = async (linhaFiltro) => {
+    if (!supabase) return;
+
+    try {
+      let query = supabase
+        .from("messages_backup")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(200);
+
+      // Se não for "todas", filtra por linha
+      if (linhaFiltro !== "todas") {
+        query = query.eq("linha", linhaFiltro);
+      }
+
+      const { data, error } = await query;
+
+      if (error) {
+        console.error("Erro ao carregar histórico de mensagens:", error);
+        setHistoricoMensagens([]);
+      } else {
+        setHistoricoMensagens(data || []);
+      }
+    } catch (err) {
+      console.error("Erro ao carregar histórico:", err);
+      setHistoricoMensagens([]);
+    }
+  };
+
+  // Função para mudar o filtro de linha no histórico
+  const handleMudarFiltroLinhaHistorico = async (novaLinha) => {
+    setHistoricoLinha(novaLinha);
+    await carregarHistoricoMensagens(novaLinha);
   };
 
   // Função para formatar data
@@ -499,13 +552,27 @@ export default function AdminPanel() {
           {/* Card 4: Chats */}
           <Card className="border-2 border-emerald-400/50 hover:border-emerald-400 transition-colors bg-black/90 backdrop-blur-sm">
             <CardHeader>
-              <div className="h-10 w-10 sm:h-12 sm:w-12 bg-emerald-500/30 rounded-lg flex items-center justify-center mb-3 sm:mb-4">
-                <MessageCircle className="h-5 w-5 sm:h-6 sm:w-6 text-emerald-400" />
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex-1">
+                  <div className="h-10 w-10 sm:h-12 sm:w-12 bg-emerald-500/30 rounded-lg flex items-center justify-center mb-3 sm:mb-4">
+                    <MessageCircle className="h-5 w-5 sm:h-6 sm:w-6 text-emerald-400" />
+                  </div>
+                  <CardTitle className="text-emerald-300 text-base sm:text-lg">Chats das Linhas</CardTitle>
+                  <CardDescription className="text-emerald-200 text-xs sm:text-sm">
+                    Acesse os chats de cada linha
+                  </CardDescription>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleOpenHistoricoChat}
+                  className="border-emerald-400/50 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30 hover:text-emerald-100 text-xs flex items-center gap-1.5"
+                  title="Ver histórico de mensagens"
+                >
+                  <History className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Histórico</span>
+                </Button>
               </div>
-              <CardTitle className="text-emerald-300 text-base sm:text-lg">Chats das Linhas</CardTitle>
-              <CardDescription className="text-emerald-200 text-xs sm:text-sm">
-                Acesse os chats de cada linha
-              </CardDescription>
             </CardHeader>
             <CardContent>
               <div className="space-y-2">
@@ -695,6 +762,70 @@ export default function AdminPanel() {
             </div>
           </ScrollArea>
         </DialogContent>
+        </Dialog>
+
+        {/* Dialog de Histórico de Chat */}
+        <Dialog open={historicoChatDialogOpen} onOpenChange={setHistoricoChatDialogOpen}>
+          <DialogContent className="sm:max-w-4xl max-h-[85vh]">
+            <DialogHeader>
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex-1">
+                  <DialogTitle className="text-emerald-900">
+                    Histórico de Mensagens
+                  </DialogTitle>
+                  <DialogDescription>
+                    Histórico completo de mensagens do chat
+                  </DialogDescription>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Select value={historicoLinha} onValueChange={handleMudarFiltroLinhaHistorico}>
+                    <SelectTrigger className="w-[180px] bg-white border-emerald-300 text-emerald-900">
+                      <SelectValue placeholder="Selecione a linha" />
+                    </SelectTrigger>
+                    <SelectContent className="bg-white">
+                      <SelectItem value="todas" className="text-emerald-900">
+                        Todas as Linhas
+                      </SelectItem>
+                      {LINHAS.map((linha) => (
+                        <SelectItem
+                          key={linha}
+                          value={linha}
+                          className="text-emerald-900"
+                        >
+                          {linha}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            </DialogHeader>
+            <ScrollArea className="h-[70vh] pr-4">
+              <div className="space-y-3">
+                {historicoMensagens.length === 0 ? (
+                  <p className="text-center text-emerald-700 py-8">
+                    Nenhuma mensagem no histórico
+                  </p>
+                ) : (
+                  historicoMensagens.map((msg) => (
+                    <div
+                      key={msg.id}
+                      className="bg-emerald-50 rounded-lg p-4 border border-emerald-200"
+                    >
+                      <div className="flex justify-between items-start mb-2">
+                        <div className="font-semibold text-emerald-900">{msg.sender}</div>
+                        <div className="text-xs text-emerald-600">{formatDate(msg.created_at)}</div>
+                      </div>
+                      <div className="text-sm text-emerald-700 mb-1">
+                        <span className="font-medium">Linha:</span> {msg.linha}
+                      </div>
+                      <p className="text-emerald-700">{msg.message}</p>
+                    </div>
+                  ))
+                )}
+              </div>
+            </ScrollArea>
+          </DialogContent>
         </Dialog>
 
         {/* Dialog de Relatórios PDF */}

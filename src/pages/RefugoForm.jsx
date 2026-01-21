@@ -24,7 +24,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
-import { Factory, ArrowLeft, Download, MessageCircle, Send, X, Trash2, Info, CheckCircle2, AlertCircle, Plus, Folder, ChevronDown, ChevronRight, Check, BookOpen, Edit2, Save, Ban } from "lucide-react";
+import { Factory, ArrowLeft, Download, MessageCircle, Send, X, Trash2, Info, CheckCircle2, AlertCircle, Plus, Folder, ChevronDown, ChevronRight, Check, BookOpen, Edit2, Save, Ban, History } from "lucide-react";
 import jsPDF from "jspdf";
 import brasilataImage from "@/imagem/brazilata.png.png";
 import imagem177 from "@/imagem/177.jpg";
@@ -71,6 +71,8 @@ export default function RefugoForm() {
   });
 
   const [chatMessages, setChatMessages] = useState([]);
+  const [historicoChatDialogOpen, setHistoricoChatDialogOpen] = useState(false);
+  const [historicoMensagens, setHistoricoMensagens] = useState([]);
 
   const [chatInput, setChatInput] = useState("");
   const [infoOpen, setInfoOpen] = useState(false);
@@ -1942,7 +1944,10 @@ export default function RefugoForm() {
     return Object.values(resumoMap);
   }
 
-  function gerarPDF() {
+  // Nome do bucket no Supabase Storage (mesmo do AdminPanel)
+  const PDF_BUCKET = 'relatorios-pdf';
+
+  async function gerarPDF() {
     if (registros.length === 0) {
       alert("Não há registros para gerar o PDF.");
       return;
@@ -2077,7 +2082,57 @@ export default function RefugoForm() {
     const dataFormatada = `${dia}_${mes}_${ano}`;
 
     // Nome do arquivo: DD_MM_YYYY-relatorio-estragos-LINHA.pdf
-    doc.save(`${dataFormatada}-relatorio-estragos-${linha}.pdf`);
+    const fileName = `${dataFormatada}-relatorio-estragos-${linha}.pdf`;
+    
+    // Fazer download local
+    doc.save(fileName);
+
+    // Upload automático para o Supabase
+    if (supabase && isAuthenticated) {
+      try {
+        // Converter PDF para blob
+        const pdfBlob = doc.output('blob');
+        
+        // Gerar nome único para o arquivo no storage
+        const timestamp = Date.now();
+        const storageFileName = `${timestamp}_${fileName}`;
+        const caminho = `pdfs/${storageFileName}`;
+
+        // PASSO 1: Upload do PDF para Storage
+        const { error: uploadError } = await supabase.storage
+          .from(PDF_BUCKET)
+          .upload(caminho, pdfBlob, {
+            upsert: true,
+            contentType: 'application/pdf',
+          });
+
+        if (uploadError) {
+          console.error("Erro ao fazer upload do PDF:", uploadError);
+          // Não mostra erro para o usuário, apenas loga (o download local já foi feito)
+          return;
+        }
+
+        // PASSO 2: Salvar metadados na tabela relatorios
+        const { error: insertError } = await supabase
+          .from("relatorios")
+          .insert({
+            nome: fileName,
+            caminho: caminho,
+            linha: linha,
+          });
+
+        if (insertError) {
+          console.error("Erro ao salvar metadados do PDF:", insertError);
+          // Não mostra erro para o usuário, apenas loga
+          return;
+        }
+
+        console.log("✅ PDF enviado automaticamente para o sistema de relatórios!");
+      } catch (err) {
+        console.error("Erro ao fazer upload automático do PDF:", err);
+        // Não mostra erro para o usuário, apenas loga (o download local já foi feito)
+      }
+    }
   }
 
   return (
@@ -2131,23 +2186,59 @@ export default function RefugoForm() {
             {/* Chat - Card Fixo à Esquerda */}
             <Card className="border-emerald-200 h-[600px] flex flex-col">
               <CardHeader>
-                <CardTitle className="text-emerald-900 flex items-center space-x-2">
-                  <MessageCircle className="h-5 w-5" />
-                  <span>Chat de Comunicação</span>
-                  {newMessageCount > 0 && (
-                    <Badge className="bg-red-500 text-white">
-                      {newMessageCount > 9 ? "9+" : newMessageCount}
-                    </Badge>
-                  )}
-                </CardTitle>
-                <CardDescription className="text-emerald-700">
-                  Comunique-se com a equipe enquanto preenche o relatório
-                  {userName && (
-                    <span className="block mt-1 text-xs font-medium text-emerald-700">
-                      Você está logado como: <span className="text-emerald-900 font-semibold">{userName}</span>
-                    </span>
-                  )}
-                </CardDescription>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex-1">
+                    <CardTitle className="text-emerald-900 flex items-center space-x-2">
+                      <MessageCircle className="h-5 w-5" />
+                      <span>Chat de Comunicação</span>
+                      {newMessageCount > 0 && (
+                        <Badge className="bg-red-500 text-white">
+                          {newMessageCount > 9 ? "9+" : newMessageCount}
+                        </Badge>
+                      )}
+                    </CardTitle>
+                    <CardDescription className="text-emerald-700">
+                      Comunique-se com a equipe enquanto preenche o relatório
+                      {userName && (
+                        <span className="block mt-1 text-xs font-medium text-emerald-700">
+                          Você está logado como: <span className="text-emerald-900 font-semibold">{userName}</span>
+                        </span>
+                      )}
+                    </CardDescription>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={async () => {
+                      setHistoricoChatDialogOpen(true);
+                      if (supabase && linha) {
+                        try {
+                          const { data, error } = await supabase
+                            .from("messages_backup")
+                            .select("*")
+                            .eq("linha", linha)
+                            .order("created_at", { ascending: false })
+                            .limit(100);
+                          
+                          if (error) {
+                            console.error("Erro ao carregar histórico:", error);
+                            setHistoricoMensagens([]);
+                          } else {
+                            setHistoricoMensagens(data || []);
+                          }
+                        } catch (err) {
+                          console.error("Erro ao carregar histórico:", err);
+                          setHistoricoMensagens([]);
+                        }
+                      }
+                    }}
+                    className="border-emerald-400/50 bg-emerald-500/20 text-emerald-700 hover:bg-emerald-500/30 hover:text-emerald-900 text-xs flex items-center gap-1.5"
+                    title="Ver histórico de mensagens"
+                  >
+                    <History className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Histórico</span>
+                  </Button>
+                </div>
               </CardHeader>
               <CardContent className="flex-1 flex flex-col min-h-0">
                 <ScrollArea ref={scrollAreaRef} className="flex-1 pr-4 mb-4">
@@ -2948,6 +3039,75 @@ export default function RefugoForm() {
           </div>
         </div>
       </div>
+
+      {/* Dialog de Histórico de Chat */}
+      <Dialog open={historicoChatDialogOpen} onOpenChange={setHistoricoChatDialogOpen}>
+        <DialogContent className="sm:max-w-4xl max-h-[85vh]">
+          <DialogHeader>
+            <DialogTitle className="text-emerald-900">
+              Histórico de Mensagens
+            </DialogTitle>
+            <DialogDescription>
+              Histórico completo de mensagens do chat - Linha: {linha}
+            </DialogDescription>
+          </DialogHeader>
+          <ScrollArea className="h-[70vh] pr-4">
+            <div className="space-y-3">
+              {historicoMensagens.length === 0 ? (
+                <p className="text-center text-emerald-700 py-8">
+                  Nenhuma mensagem no histórico
+                </p>
+              ) : (
+                historicoMensagens.map((msg) => {
+                  const isOwnMessage = msg.sender === userName;
+                  const userColor = getUserColor(msg.sender);
+                  const initials = getInitials(msg.sender);
+                  
+                  return (
+                    <div
+                      key={msg.id}
+                      className={`flex flex-col ${
+                        isOwnMessage ? "items-end" : "items-start"
+                      }`}
+                    >
+                      <div className={`flex items-start space-x-2 max-w-[90%] ${
+                        isOwnMessage ? "flex-row-reverse space-x-reverse" : ""
+                      }`}>
+                        {!isOwnMessage && (
+                          <div
+                            className={`w-8 h-8 rounded-full ${userColor} flex items-center justify-center text-white font-semibold text-sm flex-shrink-0`}
+                          >
+                            {initials}
+                          </div>
+                        )}
+                        <div
+                          className={`rounded-lg p-3 ${
+                            isOwnMessage
+                              ? "bg-emerald-500 text-white"
+                              : "bg-emerald-50 text-emerald-900 border border-emerald-200"
+                          }`}
+                        >
+                          <div className="flex justify-between items-start mb-1">
+                            <span className="font-semibold text-sm">
+                              {msg.sender}
+                            </span>
+                            <span className={`text-xs ml-2 ${
+                              isOwnMessage ? "text-emerald-100" : "text-emerald-600"
+                            }`}>
+                              {formatMessageDateTime(msg.created_at)}
+                            </span>
+                          </div>
+                          <p className="text-sm whitespace-pre-wrap">{msg.message}</p>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </ScrollArea>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
