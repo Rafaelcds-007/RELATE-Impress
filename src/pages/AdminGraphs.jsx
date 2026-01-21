@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import * as htmlToImage from "html-to-image";
 import {
   Select,
   SelectContent,
@@ -10,6 +11,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Badge } from "@/components/ui/badge";
 import {
   LineChart,
   Line,
@@ -22,7 +32,8 @@ import {
   Legend,
   ResponsiveContainer,
 } from "recharts";
-import { ArrowLeft, TrendingUp, Calendar, Filter, Factory } from "lucide-react";
+import { ArrowLeft, TrendingUp, Calendar, Filter, Factory, AlertCircle, Repeat, Download } from "lucide-react";
+import ExcelJS from "exceljs";
 import brazilataBackImage from "../imagem/Brazilata.back.png";
 
 // Lista de linhas de montagem
@@ -52,6 +63,15 @@ export default function AdminGraphs() {
   const [divergenciasData, setDivergenciasData] = useState([]);
   const [refugosData, setRefugosData] = useState([]);
   const [divergenciasCorrigidasData, setDivergenciasCorrigidasData] = useState([]);
+  
+  // Estado para dialog de divergências repetidas
+  const [divergenciasRepetidasDialogOpen, setDivergenciasRepetidasDialogOpen] = useState(false);
+  const [divergenciasRepetidas, setDivergenciasRepetidas] = useState([]);
+  
+  // Refs para os gráficos (para captura de imagem)
+  const mainChartRef = useRef(null);
+  const divergenciasChartRef = useRef(null);
+  const refugosChartRef = useRef(null);
 
   // Carregar dados dos backups (dados brutos)
   useEffect(() => {
@@ -237,6 +257,269 @@ export default function AdminGraphs() {
       });
   }
 
+  // Palavras-chave para identificar divergências repetidas
+  const palavrasChave = [
+    "falta de saldo",
+    "sem saldo",
+    "fundo",
+    "anel",
+    "tampa",
+    "refugar",
+    "refugo",
+    "solda",
+    "vazamento",
+    "deformado",
+    "amassado",
+    "rasgado",
+    "mancha",
+    "defeito",
+    "incorreto",
+    "errado",
+    "quebrado",
+    "riscado",
+    "oxidado",
+    "sujo",
+    "contaminado",
+  ];
+
+  // Função para analisar divergências repetidas
+  function analisarDivergenciasRepetidas() {
+    // Filtrar divergências por linha se necessário
+    const divergenciasFiltradas = linhaFiltro === "todas" 
+      ? rawDivergencias 
+      : rawDivergencias.filter((div) => div.linha === linhaFiltro);
+
+    // Agrupar divergências por palavra-chave
+    const grupos = {};
+
+    divergenciasFiltradas.forEach((div) => {
+      const texto = (div.texto || "").toLowerCase().trim();
+      
+      if (!texto) return;
+
+      // Verificar qual palavra-chave aparece no texto
+      palavrasChave.forEach((palavra) => {
+        if (texto.includes(palavra.toLowerCase())) {
+          if (!grupos[palavra]) {
+            grupos[palavra] = {
+              palavraChave: palavra,
+              divergencias: [],
+              quantidade: 0,
+            };
+          }
+          grupos[palavra].divergencias.push(div);
+          grupos[palavra].quantidade++;
+        }
+      });
+    });
+
+    // Converter para array e filtrar apenas grupos com mais de 1 divergência
+    const gruposRepetidos = Object.values(grupos)
+      .filter((grupo) => grupo.quantidade > 1)
+      .sort((a, b) => b.quantidade - a.quantidade); // Ordenar por quantidade (maior primeiro)
+
+    return gruposRepetidos;
+  }
+
+  // Função para formatar data
+  function formatDate(dateString) {
+    if (!dateString) return "";
+    const date = new Date(dateString);
+    return date.toLocaleString("pt-BR", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  }
+
+  // Função para abrir dialog de divergências repetidas
+  function handleAbrirDivergenciasRepetidas() {
+    const grupos = analisarDivergenciasRepetidas();
+    setDivergenciasRepetidas(grupos);
+    setDivergenciasRepetidasDialogOpen(true);
+  }
+
+  // Função para exportar dados para Excel com gráficos
+  async function exportarParaExcel() {
+    let dadosParaExportar = [];
+    let nomeArquivo = "";
+    let nomePlanilha = "";
+    let tipoGrafico = ""; // 'column' ou 'line'
+
+    // Determinar quais dados exportar baseado no filtro atual
+    switch (filterMode) {
+      case "divergencias":
+        // Exportar divergências pendentes
+        dadosParaExportar = divergenciasData.map((item) => ({
+          Data: item.data,
+          "Divergências Pendentes": item.quantidade,
+        }));
+        nomeArquivo = `Divergencias_Pendentes_${linhaFiltro === "todas" ? "Todas_Linhas" : linhaFiltro.replace(/\s+/g, "_")}_${new Date().toISOString().split("T")[0]}.xlsx`;
+        nomePlanilha = "Divergências Pendentes";
+        tipoGrafico = "column";
+        break;
+
+      case "refugos":
+        // Exportar refugos
+        dadosParaExportar = refugosData.map((item) => ({
+          Data: item.data,
+          Refugos: item.quantidade,
+        }));
+        nomeArquivo = `Refugos_${linhaFiltro === "todas" ? "Todas_Linhas" : linhaFiltro.replace(/\s+/g, "_")}_${new Date().toISOString().split("T")[0]}.xlsx`;
+        nomePlanilha = "Refugos";
+        tipoGrafico = "column";
+        break;
+
+      case "all":
+      default:
+        // Exportar todos os dados combinados
+        dadosParaExportar = combinedData.map((item) => ({
+          Data: item.data,
+          "Divergências Pendentes": item.divergencias,
+          Refugos: item.refugos,
+          "Divergências Corrigidas": item.divergenciasCorrigidas,
+        }));
+        nomeArquivo = `Todos_Graficos_${linhaFiltro === "todas" ? "Todas_Linhas" : linhaFiltro.replace(/\s+/g, "_")}_${new Date().toISOString().split("T")[0]}.xlsx`;
+        nomePlanilha = "Todos os Gráficos";
+        tipoGrafico = "line";
+        break;
+    }
+
+    // Verificar se há dados para exportar
+    if (dadosParaExportar.length === 0) {
+      alert("Não há dados para exportar no filtro selecionado.");
+      return;
+    }
+
+    try {
+      // Criar novo workbook
+      const workbook = new ExcelJS.Workbook();
+      const worksheet = workbook.addWorksheet(nomePlanilha);
+
+      // Adicionar título
+      const titulo = `${nomePlanilha} - ${linhaFiltro === "todas" ? "Todas as Linhas" : LINHAS_MONTAGEM.find(l => l.id === linhaFiltro)?.name || linhaFiltro}`;
+      worksheet.mergeCells(1, 1, 1, Object.keys(dadosParaExportar[0]).length);
+      worksheet.getCell(1, 1).value = titulo;
+      worksheet.getCell(1, 1).font = { size: 14, bold: true };
+      worksheet.getCell(1, 1).alignment = { horizontal: "center", vertical: "middle" };
+
+      // Adicionar cabeçalhos
+      const headers = Object.keys(dadosParaExportar[0]);
+      headers.forEach((header, index) => {
+        const cell = worksheet.getCell(2, index + 1);
+        cell.value = header;
+        cell.font = { bold: true };
+        cell.fill = {
+          type: "pattern",
+          pattern: "solid",
+          fgColor: { argb: "FFE0E0E0" },
+        };
+        cell.alignment = { horizontal: "center", vertical: "middle" };
+      });
+
+      // Adicionar dados
+      dadosParaExportar.forEach((row, rowIndex) => {
+        Object.values(row).forEach((value, colIndex) => {
+          const cell = worksheet.getCell(rowIndex + 3, colIndex + 1);
+          cell.value = value;
+          if (colIndex === 0) {
+            // Coluna de data - alinhar à esquerda
+            cell.alignment = { horizontal: "left" };
+          } else {
+            // Colunas numéricas - alinhar à direita
+            cell.alignment = { horizontal: "right" };
+          }
+        });
+      });
+
+      // Ajustar largura das colunas
+      worksheet.columns.forEach((column, index) => {
+        if (index === 0) {
+          column.width = 20; // Coluna de data
+        } else {
+          column.width = 25; // Colunas numéricas
+        }
+      });
+
+      // Capturar gráfico como imagem e inserir no Excel
+      const lastRow = dadosParaExportar.length + 2;
+      const chartStartRow = lastRow + 3;
+      
+      try {
+        let chartElement = null;
+        
+        // Determinar qual gráfico capturar baseado no filtro
+        if (filterMode === "all") {
+          chartElement = mainChartRef.current;
+        } else if (filterMode === "divergencias") {
+          chartElement = divergenciasChartRef.current;
+        } else if (filterMode === "refugos") {
+          chartElement = refugosChartRef.current;
+        }
+        
+        if (chartElement) {
+          // Capturar gráfico como imagem PNG
+          const chartImageBase64 = await htmlToImage.toPng(chartElement, {
+            quality: 1.0,
+            pixelRatio: 2,
+            backgroundColor: '#1f2937', // Cor de fundo escura para combinar com o tema
+          });
+          
+          // Remover prefixo data:image/png;base64,
+          const base64Data = chartImageBase64.split(',')[1];
+          
+          // Adicionar imagem ao workbook
+          const imageId = workbook.addImage({
+            base64: base64Data,
+            extension: 'png',
+          });
+          
+          // Inserir imagem na planilha
+          worksheet.addImage(imageId, {
+            tl: { col: 0, row: chartStartRow },
+            ext: { width: 800, height: 400 },
+          });
+        }
+      } catch (chartError) {
+        console.warn("Erro ao capturar gráfico como imagem, continuando apenas com dados:", chartError);
+        console.warn("Detalhes do erro:", {
+          name: chartError?.name,
+          message: chartError?.message,
+          stack: chartError?.stack
+        });
+        // Continua a exportação mesmo se a captura de imagem falhar
+      }
+
+      // Gerar buffer e fazer download
+      const buffer = await workbook.xlsx.writeBuffer();
+      const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = nomeArquivo;
+      link.click();
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error("Erro ao exportar para Excel:", error);
+      console.error("Stack trace:", error.stack);
+      console.error("Error name:", error.name);
+      console.error("Error message:", error.message);
+      
+      // Mensagem de erro mais descritiva
+      let mensagemErro = `Erro ao exportar para Excel:\n\n`;
+      mensagemErro += `Tipo: ${error.name || 'Desconhecido'}\n`;
+      mensagemErro += `Mensagem: ${error.message || 'Sem mensagem'}\n\n`;
+      
+      if (error.stack) {
+        mensagemErro += `Detalhes técnicos:\n${error.stack}`;
+      }
+      
+      alert(mensagemErro);
+    }
+  }
+
   // Combinar todos os dados em um único dataset para comparação
   const combinedData = (() => {
     const allDates = new Set([
@@ -327,10 +610,23 @@ export default function AdminGraphs() {
             </div>
           </div>
           
-          {/* Filtros */}
-          <div className="flex flex-col sm:flex-row items-center justify-center w-full sm:w-auto gap-3">
-            {/* Filtro por Linha de Montagem */}
-            <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
+            {/* Botão de Exportar para Excel */}
+            <Button
+              variant="outline"
+              onClick={exportarParaExcel}
+              className="border-emerald-400/50 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30 hover:text-emerald-100 text-sm flex items-center gap-2"
+              title="Exportar gráfico atual para Excel"
+            >
+              <Download className="h-4 w-4" />
+              <span className="hidden sm:inline">Exportar Excel</span>
+              <span className="sm:hidden">Excel</span>
+            </Button>
+          
+            {/* Filtros */}
+            <div className="flex flex-col sm:flex-row items-center justify-center w-full sm:w-auto gap-3">
+              {/* Filtro por Linha de Montagem */}
+              <div className="flex items-center gap-2">
               <Factory className="h-4 w-4 text-amber-400 flex-shrink-0" />
               <Select value={linhaFiltro} onValueChange={setLinhaFiltro}>
                 <SelectTrigger className="w-[180px] bg-black/60 backdrop-blur-sm border-amber-400/50 text-amber-100 h-9">
@@ -348,10 +644,10 @@ export default function AdminGraphs() {
                   ))}
                 </SelectContent>
               </Select>
-            </div>
+              </div>
 
-            {/* Filtro por Tipo de Dado */}
-            <div className="flex items-center gap-2">
+              {/* Filtro por Tipo de Dado */}
+              <div className="flex items-center gap-2">
               <Filter className="h-4 w-4 text-emerald-400 flex-shrink-0" />
               <div className="flex items-center gap-1 bg-black/60 backdrop-blur-sm border border-emerald-400/50 rounded-lg p-1">
                 <Button
@@ -387,6 +683,7 @@ export default function AdminGraphs() {
                 >
                   Divergências
                 </Button>
+              </div>
               </div>
             </div>
           </div>
@@ -427,8 +724,9 @@ export default function AdminGraphs() {
                 </p>
               </div>
             ) : (
-              <ResponsiveContainer width="100%" height={400}>
-                <LineChart data={combinedData}>
+              <div ref={mainChartRef}>
+                <ResponsiveContainer width="100%" height={400}>
+                  <LineChart data={combinedData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
                   <XAxis
                     dataKey="data"
@@ -485,7 +783,8 @@ export default function AdminGraphs() {
                     />
                   )}
                 </LineChart>
-              </ResponsiveContainer>
+                  </ResponsiveContainer>
+                </div>
             )}
           </CardContent>
         </Card>
@@ -495,12 +794,26 @@ export default function AdminGraphs() {
           {/* Gráfico de Divergências Pendentes */}
           <Card className="bg-black/90 backdrop-blur-sm border-red-400/50">
             <CardHeader>
-              <CardTitle className="text-red-300 text-base sm:text-lg">
-                Divergências Pendentes
-              </CardTitle>
-              <CardDescription className="text-red-200 text-xs sm:text-sm">
-                Evolução ao longo do tempo
-              </CardDescription>
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex-1">
+                  <CardTitle className="text-red-300 text-base sm:text-lg">
+                    Divergências Pendentes
+                  </CardTitle>
+                  <CardDescription className="text-red-200 text-xs sm:text-sm">
+                    Evolução ao longo do tempo
+                  </CardDescription>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleAbrirDivergenciasRepetidas}
+                  className="border-red-400/50 bg-red-500/20 text-red-200 hover:bg-red-500/30 hover:text-red-100 text-xs flex items-center gap-1.5"
+                  title="Ver divergências que se repetem"
+                >
+                  <Repeat className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Repetidas</span>
+                </Button>
+              </div>
             </CardHeader>
             <CardContent>
               {divergenciasData.length === 0 ? (
@@ -508,8 +821,9 @@ export default function AdminGraphs() {
                   Nenhum dado disponível
                 </div>
               ) : (
-                <ResponsiveContainer width="100%" height={300}>
-                  <BarChart data={divergenciasData}>
+                <div ref={divergenciasChartRef}>
+                  <ResponsiveContainer width="100%" height={300}>
+                    <BarChart data={divergenciasData}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
                     <XAxis
                       dataKey="data"
@@ -535,7 +849,8 @@ export default function AdminGraphs() {
                       radius={[8, 8, 0, 0]}
                     />
                   </BarChart>
-                </ResponsiveContainer>
+                    </ResponsiveContainer>
+                  </div>
               )}
             </CardContent>
           </Card>
@@ -556,8 +871,9 @@ export default function AdminGraphs() {
                   Nenhum dado disponível
                 </div>
               ) : (
-                <ResponsiveContainer width="100%" height={300}>
-                  <BarChart data={refugosData}>
+                <div ref={refugosChartRef}>
+                  <ResponsiveContainer width="100%" height={300}>
+                    <BarChart data={refugosData}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
                     <XAxis
                       dataKey="data"
@@ -583,7 +899,8 @@ export default function AdminGraphs() {
                       radius={[8, 8, 0, 0]}
                     />
                   </BarChart>
-                </ResponsiveContainer>
+                    </ResponsiveContainer>
+                  </div>
               )}
             </CardContent>
           </Card>
@@ -636,7 +953,87 @@ export default function AdminGraphs() {
             </CardContent>
           </Card>
         </div>
+
+        {/* Dialog de Divergências Repetidas */}
+        <Dialog open={divergenciasRepetidasDialogOpen} onOpenChange={setDivergenciasRepetidasDialogOpen}>
+          <DialogContent className="bg-gray-900 border-red-400/50 max-w-3xl max-h-[80vh]">
+            <DialogHeader>
+              <DialogTitle className="text-red-300 text-xl flex items-center gap-2">
+                <AlertCircle className="h-5 w-5" />
+                Divergências que se Repetem
+              </DialogTitle>
+              <DialogDescription className="text-red-200">
+                Divergências pendentes agrupadas por palavras-chave similares
+                {linhaFiltro !== "todas" && (
+                  <span className="ml-2 text-amber-400">
+                    - {LINHAS_MONTAGEM.find(l => l.id === linhaFiltro)?.name}
+                  </span>
+                )}
+              </DialogDescription>
+            </DialogHeader>
+            <ScrollArea className="max-h-[60vh] pr-4">
+              {divergenciasRepetidas.length === 0 ? (
+                <div className="text-center py-12 text-red-200">
+                  <p className="text-lg font-medium mb-2">Nenhuma divergência repetida encontrada</p>
+                  <p className="text-sm text-gray-400">
+                    Não há divergências pendentes que contenham as palavras-chave procuradas
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-6">
+                  {divergenciasRepetidas.map((grupo, index) => (
+                    <Card
+                      key={index}
+                      className="bg-gray-800/90 border-red-400/30"
+                    >
+                      <CardHeader className="pb-3">
+                        <div className="flex items-center justify-between">
+                          <CardTitle className="text-red-300 text-base flex items-center gap-2">
+                            <Badge className="bg-red-600 text-white text-xs px-2 py-0.5">
+                              {grupo.quantidade}x
+                            </Badge>
+                            {grupo.palavraChave}
+                          </CardTitle>
+                        </div>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="space-y-3">
+                          {grupo.divergencias.map((div, divIndex) => (
+                            <div
+                              key={div.id || divIndex}
+                              className="bg-gray-700/50 rounded-lg p-3 border border-gray-600/50"
+                            >
+                              <div className="flex items-start justify-between gap-2 mb-2">
+                                <p className="text-white text-sm font-medium flex-1">
+                                  {div.texto || "Sem descrição"}
+                                </p>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-2 text-xs text-gray-400">
+                                {div.linha && (
+                                  <Badge variant="outline" className="bg-gray-600/50 text-gray-300 border-gray-500">
+                                    {div.linha}
+                                  </Badge>
+                                )}
+                                {div.created_at && (
+                                  <span className="flex items-center gap-1">
+                                    <Calendar className="h-3 w-3" />
+                                    {formatDate(div.created_at)}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              )}
+            </ScrollArea>
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   );
 }
+
