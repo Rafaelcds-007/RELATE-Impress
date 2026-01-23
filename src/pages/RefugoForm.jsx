@@ -96,6 +96,7 @@ export default function RefugoForm() {
   const rotuloInputRef = useRef(null);
   const rotuloDropdownRef = useRef(null);
   const [pastasAbertas, setPastasAbertas] = useState(new Set());
+  const [totalProduzido, setTotalProduzido] = useState("");
 
   // Função para gerar cor única baseada no nome do usuário
   function getUserColor(senderName) {
@@ -1993,7 +1994,15 @@ export default function RefugoForm() {
     doc.setFontSize(13);
     doc.setFont(undefined, "bold");
     doc.text(`Total de Latas Estragadas: ${totalGeral}`, 20, y);
-    y += 10;
+    y += 8;
+    
+    // ===== TOTAL PRODUZIDO =====
+    if (totalProduzido) {
+      doc.setFontSize(13);
+      doc.setFont(undefined, "bold");
+      doc.text(`Total de Latas Produzidas no Turno: ${totalProduzido}`, 20, y);
+      y += 8;
+    }
     
     doc.line(20, y, pageWidth - 20, y);
     y += 10;
@@ -2119,6 +2128,7 @@ export default function RefugoForm() {
             nome: fileName,
             caminho: caminho,
             linha: linha,
+            total_produzido: totalProduzido ? Number(totalProduzido) : null,
           });
 
         if (insertError) {
@@ -2140,13 +2150,29 @@ export default function RefugoForm() {
       {/* Header */}
       <header className="container mx-auto px-3 sm:px-4 py-4 sm:py-6 border-b border-emerald-200 bg-white/90 backdrop-blur-sm sticky top-0 z-10">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4">
-          <Link
-            to="/login"
-            className="flex items-center space-x-1 sm:space-x-2 text-emerald-700 hover:text-emerald-900 transition-colors text-sm sm:text-base"
-          >
-            <ArrowLeft className="h-4 w-4 sm:h-5 sm:w-5" />
-            <span>Voltar</span>
-          </Link>
+          <div className="flex items-center gap-4 sm:gap-6">
+            <Link
+              to="/login"
+              className="flex items-center space-x-1 sm:space-x-2 text-emerald-700 hover:text-emerald-900 transition-colors text-sm sm:text-base"
+            >
+              <ArrowLeft className="h-4 w-4 sm:h-5 sm:w-5" />
+              <span>Voltar</span>
+            </Link>
+            <div className="flex items-center gap-2 border-l border-emerald-300 pl-4 sm:pl-6">
+              <Label htmlFor="totalProduzidoHeader" className="text-xs text-emerald-700 whitespace-nowrap">
+                Total Produzido:
+              </Label>
+              <Input
+                id="totalProduzidoHeader"
+                type="number"
+                placeholder="0"
+                value={totalProduzido}
+                onChange={(e) => setTotalProduzido(e.target.value)}
+                className="w-20 sm:w-24 h-7 sm:h-8 text-xs border-2 border-emerald-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 bg-white"
+                min="0"
+              />
+            </div>
+          </div>
           <div className="flex items-center space-x-2 sm:space-x-4 flex-1 sm:flex-none justify-center sm:justify-start">
             <div className="flex items-center space-x-1 sm:space-x-2">
               <Factory className="h-6 w-6 sm:h-8 sm:w-8 text-emerald-600 flex-shrink-0" />

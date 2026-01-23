@@ -436,7 +436,7 @@ export default function Cadastro() {
                                 <li>Senha numérica (PIN de 4 dígitos)</li>
                               </ul>
                               <p className="mt-2 font-semibold">
-                                ⚠️ Importante:
+                                Importante:
                               </p>
                               <p className="mt-1">
                                 A senha (PIN) não é armazenada em texto puro, sendo protegida por mecanismos de segurança (hash), não podendo ser visualizada ou recuperada por administradores.
@@ -453,7 +453,7 @@ export default function Cadastro() {
                                 <li>Análise de indicadores e relatórios operacionais</li>
                               </ul>
                               <p className="mt-2 font-semibold">
-                                ❌ Os dados NÃO serão utilizados para:
+                                Os dados NÃO serão utilizados para:
                               </p>
                               <ul className="list-disc list-inside ml-2 mt-2 space-y-1">
                                 <li>Fins comerciais externos</li>
@@ -541,7 +541,7 @@ export default function Cadastro() {
 
                             <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-4 mt-4">
                               <p className="font-semibold text-emerald-900 mb-2">
-                                ✅ Declaração de Consentimento
+                                Declaração de Consentimento
                               </p>
                               <p className="text-sm">
                                 Declaro que li e concordo com os Termos de Uso e Política de Privacidade, autorizando o uso dos meus dados pessoais para fins operacionais internos, conforme descrito acima.

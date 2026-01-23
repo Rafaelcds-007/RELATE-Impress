@@ -154,6 +154,16 @@ export default function AdminGraphs() {
     loadBackupData();
   }, []);
 
+  // Extrair YYYY-MM-DD sem timezone (nunca use new Date() para agrupar)
+  function extractDateKey(isoString) {
+    if (!isoString || typeof isoString !== "string") return null;
+    const s = String(isoString).trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+    const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+    if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+    return null;
+  }
+
   // Processar dados quando o filtro de linha mudar
   useEffect(() => {
     // Função para filtrar dados por linha
@@ -167,9 +177,9 @@ export default function AdminGraphs() {
     const groupedDivergencias = groupByDate(divergenciasFiltradas, "created_at");
     setDivergenciasData(formatChartData(groupedDivergencias));
 
-    // Processar refugos (soma da coluna numero)
+    // Processar refugos (soma da coluna numero) — usa "data" (dia do registro); fallback created_at
     const registrosFiltrados = filtrarPorLinha(rawRegistros);
-    const groupedRefugos = sumByDate(registrosFiltrados, "created_at", "numero");
+    const groupedRefugos = sumByDate(registrosFiltrados, "data", "numero");
     setRefugosData(formatChartData(groupedRefugos));
 
     // Processar divergências corrigidas
@@ -178,87 +188,40 @@ export default function AdminGraphs() {
     setDivergenciasCorrigidasData(formatChartData(groupedResolvidas));
   }, [linhaFiltro, rawDivergencias, rawRegistros, rawDivergenciasResolvidas]);
 
-  // Função para agrupar dados por data (conta registros)
+  // Função para agrupar dados por data (conta registros) — usa YYYY-MM-DD, sem new Date()
   function groupByDate(data, dateField) {
     const grouped = {};
-    
     data.forEach((item) => {
-      const dateValue = item[dateField] || item.created_at || item.data;
-      if (!dateValue) return;
-
-      // Garantir que a data seja parseada corretamente
-      // Se for string ISO (formato do Supabase), new Date() já funciona corretamente
-      const date = new Date(dateValue);
-      
-      // Verificar se a data é válida
-      if (isNaN(date.getTime())) {
-        console.warn("Data inválida encontrada:", dateValue);
-        return;
-      }
-
-      // Formatar como dd/mm/yyyy
-      const dia = String(date.getDate()).padStart(2, "0");
-      const mes = String(date.getMonth() + 1).padStart(2, "0");
-      const ano = date.getFullYear();
-      const dateKey = `${dia}/${mes}/${ano}`;
-
-      if (!grouped[dateKey]) {
-        grouped[dateKey] = 0;
-      }
-      grouped[dateKey]++;
+      const iso = item[dateField] || item.created_at || item.data;
+      const dateKey = extractDateKey(iso);
+      if (!dateKey) return;
+      grouped[dateKey] = (grouped[dateKey] || 0) + 1;
     });
-
     return grouped;
   }
 
-  // Função para somar valores de uma coluna por data
+  // Função para somar valores de uma coluna por data — usa YYYY-MM-DD, sem new Date()
   function sumByDate(data, dateField, sumField) {
     const grouped = {};
-    
     data.forEach((item) => {
-      const dateValue = item[dateField] || item.created_at || item.data;
-      if (!dateValue) return;
-
-      // Garantir que a data seja parseada corretamente
-      const date = new Date(dateValue);
-      
-      // Verificar se a data é válida
-      if (isNaN(date.getTime())) {
-        console.warn("Data inválida encontrada:", dateValue);
-        return;
-      }
-
-      // Formatar como dd/mm/yyyy
-      const dia = String(date.getDate()).padStart(2, "0");
-      const mes = String(date.getMonth() + 1).padStart(2, "0");
-      const ano = date.getFullYear();
-      const dateKey = `${dia}/${mes}/${ano}`;
-
-      // Obter o valor da coluna a ser somada (convertido para número)
-      const value = parseFloat(item[sumField]) || 0;
-
-      if (!grouped[dateKey]) {
-        grouped[dateKey] = 0;
-      }
-      grouped[dateKey] += value;
+      const iso = item[dateField] || item.created_at || item.data;
+      const dateKey = extractDateKey(iso);
+      if (!dateKey) return;
+      const value = Number(item[sumField]) || 0;
+      grouped[dateKey] = (grouped[dateKey] || 0) + value;
     });
-
     return grouped;
   }
 
-  // Função para formatar dados para o gráfico
+  // Função para formatar dados para o gráfico — data em YYYY-MM-DD, label DD/MM/YYYY só para exibição
   function formatChartData(groupedData) {
     return Object.entries(groupedData)
-      .map(([date, count]) => ({
-        data: date,
+      .map(([dateISO, count]) => ({
+        data: dateISO,
+        label: dateISO.includes("-") ? dateISO.split("-").reverse().join("/") : dateISO,
         quantidade: count,
       }))
-      .sort((a, b) => {
-        // Ordenar por data
-        const dateA = new Date(a.data.split("/").reverse().join("-"));
-        const dateB = new Date(b.data.split("/").reverse().join("-"));
-        return dateA - dateB;
-      });
+      .sort((a, b) => a.data.localeCompare(b.data));
   }
 
   // Palavras-chave para identificar divergências repetidas
@@ -397,7 +360,7 @@ export default function AdminGraphs() {
       case "divergencias":
         // Exportar divergências pendentes
         dadosParaExportar = divergenciasData.map((item) => ({
-          Data: item.data,
+          Data: item.label || item.data,
           "Divergências Pendentes": item.quantidade,
         }));
         nomeArquivo = `Divergencias_Pendentes_${linhaFiltro === "todas" ? "Todas_Linhas" : linhaFiltro.replace(/\s+/g, "_")}_${new Date().toISOString().split("T")[0]}.xlsx`;
@@ -408,7 +371,7 @@ export default function AdminGraphs() {
       case "refugos":
         // Exportar refugos
         dadosParaExportar = refugosData.map((item) => ({
-          Data: item.data,
+          Data: item.label || item.data,
           Refugos: item.quantidade,
         }));
         nomeArquivo = `Refugos_${linhaFiltro === "todas" ? "Todas_Linhas" : linhaFiltro.replace(/\s+/g, "_")}_${new Date().toISOString().split("T")[0]}.xlsx`;
@@ -420,7 +383,7 @@ export default function AdminGraphs() {
       default:
         // Exportar todos os dados combinados
         dadosParaExportar = combinedData.map((item) => ({
-          Data: item.data,
+          Data: item.label || item.data,
           "Divergências Pendentes": item.divergencias,
           Refugos: item.refugos,
           "Divergências Corrigidas": item.divergenciasCorrigidas,
@@ -564,7 +527,7 @@ export default function AdminGraphs() {
     }
   }
 
-  // Combinar todos os dados em um único dataset para comparação
+  // Combinar todos os dados em um único dataset para comparação — data YYYY-MM-DD, label DD/MM/YYYY
   const combinedData = (() => {
     const allDates = new Set([
       ...divergenciasData.map((d) => d.data),
@@ -573,19 +536,13 @@ export default function AdminGraphs() {
     ]);
 
     return Array.from(allDates)
-      .sort((a, b) => {
-        const dateA = new Date(a.split("/").reverse().join("-"));
-        const dateB = new Date(b.split("/").reverse().join("-"));
-        return dateA - dateB;
-      })
-      .map((date) => ({
-        data: date,
-        divergencias:
-          divergenciasData.find((d) => d.data === date)?.quantidade || 0,
-        refugos: refugosData.find((d) => d.data === date)?.quantidade || 0,
-        divergenciasCorrigidas:
-          divergenciasCorrigidasData.find((d) => d.data === date)?.quantidade ||
-          0,
+      .sort((a, b) => a.localeCompare(b))
+      .map((dateISO) => ({
+        data: dateISO,
+        label: dateISO.includes("-") ? dateISO.split("-").reverse().join("/") : dateISO,
+        divergencias: divergenciasData.find((d) => d.data === dateISO)?.quantidade || 0,
+        refugos: refugosData.find((d) => d.data === dateISO)?.quantidade || 0,
+        divergenciasCorrigidas: divergenciasCorrigidasData.find((d) => d.data === dateISO)?.quantidade || 0,
       }));
   })();
 
@@ -773,7 +730,7 @@ export default function AdminGraphs() {
                   <LineChart data={combinedData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
                   <XAxis
-                    dataKey="data"
+                    dataKey="label"
                     stroke="#9ca3af"
                     style={{ fontSize: "12px" }}
                     angle={-45}
@@ -870,7 +827,7 @@ export default function AdminGraphs() {
                     <BarChart data={divergenciasData}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
                     <XAxis
-                      dataKey="data"
+                      dataKey="label"
                       stroke="#9ca3af"
                       style={{ fontSize: "10px" }}
                       angle={-45}
@@ -934,7 +891,7 @@ export default function AdminGraphs() {
                     <BarChart data={refugosData}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
                     <XAxis
-                      dataKey="data"
+                      dataKey="label"
                       stroke="#9ca3af"
                       style={{ fontSize: "10px" }}
                       angle={-45}
@@ -983,7 +940,7 @@ export default function AdminGraphs() {
                   <BarChart data={divergenciasCorrigidasData}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
                     <XAxis
-                      dataKey="data"
+                      dataKey="label"
                       stroke="#9ca3af"
                       style={{ fontSize: "10px" }}
                       angle={-45}
