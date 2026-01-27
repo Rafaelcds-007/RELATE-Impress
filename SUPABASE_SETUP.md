@@ -301,20 +301,19 @@ WITH CHECK (true);
 
 ### Tabela `relatorios` (Relatórios PDF)
 
-Crie a tabela `relatorios` para armazenar metadados dos PDFs:
+O Admin e o Registro de Estragos usam colunas **nome**, **caminho**, **linha**. Crie a tabela assim:
 
 ```sql
 CREATE TABLE IF NOT EXISTS relatorios (
   id BIGSERIAL PRIMARY KEY,
   nome TEXT NOT NULL,
-  caminho_arquivo TEXT NOT NULL,
-  url TEXT NOT NULL,
-  tamanho BIGINT NOT NULL,
-  data_criacao TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+  caminho TEXT NOT NULL,
+  linha TEXT NOT NULL,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
--- Criar índices para melhor performance
-CREATE INDEX IF NOT EXISTS idx_relatorios_data_criacao ON relatorios(data_criacao);
+CREATE INDEX IF NOT EXISTS idx_relatorios_linha ON relatorios(linha);
+CREATE INDEX IF NOT EXISTS idx_relatorios_created_at ON relatorios(created_at);
 ```
 
 **Configurar Row Level Security (RLS) para a tabela `relatorios`:**
@@ -334,19 +333,31 @@ CREATE POLICY "Permitir inserção de relatórios"
 ON relatorios FOR INSERT
 TO authenticated
 WITH CHECK (true);
+
+-- Se o Registro de Estragos usa signInAnonymously(), permitir também usuários anônimos
+-- para que o PDF gerado no formulário apareça na área de Relatórios PDF do Admin:
+CREATE POLICY "Permitir inserção de relatórios por anon"
+ON relatorios FOR INSERT
+TO anon
+WITH CHECK (true);
+
+CREATE POLICY "Permitir leitura de relatórios por anon"
+ON relatorios FOR SELECT
+TO anon
+USING (true);
 ```
 
 **⚠️ IMPORTANTE: Configurar Storage Bucket no Supabase**
 
 1. No Supabase Dashboard, vá em **Storage**
 2. Clique em **Create Bucket**
-3. Nome do bucket: `relatorios`
+3. Nome do bucket: **`relatorios-pdf`** (o código do Admin e do Registro de Estragos usam este nome)
 4. Marque como **Public bucket** (para permitir acesso público aos PDFs)
 5. Clique em **Create bucket**
 
 **Configurar Políticas de Storage:**
 
-No Supabase Dashboard, vá em **Storage** → **Policies** → **relatorios** e crie:
+No Supabase Dashboard, vá em **Storage** → **Policies** → **relatorios-pdf** e crie:
 
 **Política de SELECT (Ler arquivos):**
 - Policy name: `Permitir leitura de relatórios`
@@ -364,17 +375,28 @@ No Supabase Dashboard, vá em **Storage** → **Policies** → **relatorios** e 
 -- Criar bucket se não existir (via SQL não é possível, faça pelo Dashboard)
 -- Mas você pode criar as políticas via SQL:
 
--- Política SELECT para storage
+-- Política SELECT para storage (bucket relatorios-pdf)
 CREATE POLICY "Permitir leitura de relatórios storage"
 ON storage.objects FOR SELECT
 TO authenticated
-USING (bucket_id = 'relatorios');
+USING (bucket_id = 'relatorios-pdf');
 
 -- Política INSERT para storage
 CREATE POLICY "Permitir upload de relatórios storage"
 ON storage.objects FOR INSERT
 TO authenticated
-WITH CHECK (bucket_id = 'relatorios');
+WITH CHECK (bucket_id = 'relatorios-pdf');
+
+-- Para PDFs gerados no Registro de Estragos (usuário anônimo):
+CREATE POLICY "Permitir upload de relatórios storage anon"
+ON storage.objects FOR INSERT
+TO anon
+WITH CHECK (bucket_id = 'relatorios-pdf');
+
+CREATE POLICY "Permitir leitura de relatórios storage anon"
+ON storage.objects FOR SELECT
+TO anon
+USING (bucket_id = 'relatorios-pdf');
 ```
 
 ## Como Funciona

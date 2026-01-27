@@ -19,7 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ArrowLeft, FileText, AlertTriangle, MessageCircle, BarChart3, Database, CheckCircle, FileUp, Download, Calendar, TrendingUp, History } from "lucide-react";
+import { ArrowLeft, FileText, AlertTriangle, MessageCircle, BarChart3, Database, CheckCircle, FileUp, Download, Calendar, TrendingUp, History, Folder } from "lucide-react";
 import brazilataBackImage from "../imagem/Brazilata.back.png";
 
 const LINHAS = [
@@ -52,6 +52,8 @@ export default function AdminPanel() {
   const [relatoriosDialogOpen, setRelatoriosDialogOpen] = useState(false);
   const [relatorios, setRelatorios] = useState([]);
   const [uploading, setUploading] = useState(false);
+  const [uploadLinha, setUploadLinha] = useState(LINHAS[0]);
+  const [filtroLinhaRelatorios, setFiltroLinhaRelatorios] = useState("Todas");
   const [historicoChatDialogOpen, setHistoricoChatDialogOpen] = useState(false);
   const [historicoMensagens, setHistoricoMensagens] = useState([]);
   const [historicoLinha, setHistoricoLinha] = useState("todas");
@@ -328,7 +330,7 @@ export default function AdminPanel() {
         .insert({
           nome: file.name,
           caminho: caminho,
-          linha: 'Geral', // Ajuste conforme necessário (ex: '16 Litros', '18 Litros', etc)
+          linha: filtroLinhaRelatorios === "Todas" ? "Geral" : filtroLinhaRelatorios,
         });
 
       if (insertError) {
@@ -381,6 +383,17 @@ export default function AdminPanel() {
     return agrupados;
   };
 
+  // Agrupa relatórios por pasta (linha); relatórios sem linha conhecida vão para "Geral"
+  const agruparPorLinha = (relatorios) => {
+    const porLinha = {};
+    if (!relatorios || relatorios.length === 0) return porLinha;
+    relatorios.forEach((r) => {
+      const linha = r.linha && LINHAS.includes(r.linha) ? r.linha : "Geral";
+      if (!porLinha[linha]) porLinha[linha] = [];
+      porLinha[linha].push(r);
+    });
+    return porLinha;
+  };
 
   const totalEstragos = Object.values(registrosPorLinha).reduce((sum, valor) => sum + valor, 0);
 
@@ -843,12 +856,30 @@ export default function AdminPanel() {
             <DialogHeader>
               <DialogTitle className="text-emerald-900">Relatórios PDF</DialogTitle>
               <DialogDescription>
-                Gerencie e visualize os relatórios PDF organizados por data (mais recente primeiro)
+                Gerencie e visualize os relatórios PDF organizados por pasta (linha) e por data
               </DialogDescription>
             </DialogHeader>
             
-            {/* Botão de Upload */}
-            <div className="mb-4">
+            {/* Filtro por linha + upload */}
+            <div className="mb-4 space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-medium text-emerald-800">Filtrar por linha:</span>
+                <Select value={filtroLinhaRelatorios} onValueChange={setFiltroLinhaRelatorios}>
+                  <SelectTrigger className="w-[180px] border-emerald-300 text-emerald-800">
+                    <SelectValue placeholder="Todas" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Todas">Todas</SelectItem>
+                    {LINHAS.map((l) => (
+                      <SelectItem key={l} value={l}>{l}</SelectItem>
+                    ))}
+                    <SelectItem value="Geral">Geral</SelectItem>
+                  </SelectContent>
+                </Select>
+                {filtroLinhaRelatorios !== "Todas" && (
+                  <span className="text-xs text-emerald-600">(novos PDFs serão salvos em &quot;{filtroLinhaRelatorios}&quot;)</span>
+                )}
+              </div>
               <label className="flex items-center justify-center w-full p-3 border-2 border-dashed border-emerald-300 rounded-lg cursor-pointer hover:bg-emerald-50 transition-colors">
                 <FileUp className="h-5 w-5 mr-2 text-emerald-600" />
                 <span className="text-emerald-700 font-medium">
@@ -864,98 +895,125 @@ export default function AdminPanel() {
               </label>
             </div>
 
-            {/* Lista de PDFs */}
+            {/* Lista de PDFs (respeitando o filtro por linha) */}
+            {(() => {
+              const filteredRelatorios = filtroLinhaRelatorios === "Todas"
+                ? relatorios
+                : relatorios.filter((r) => (r.linha && LINHAS.includes(r.linha) ? r.linha : "Geral") === filtroLinhaRelatorios);
+              return (
             <ScrollArea className="h-[55vh] pr-4">
-              {relatorios.length === 0 ? (
+              {filteredRelatorios.length === 0 ? (
                 <div className="text-center py-8 text-gray-500">
                   <FileText className="h-12 w-12 mx-auto mb-4 text-gray-400" />
-                  <p className="font-medium">Nenhum relatório PDF encontrado</p>
-                  <p className="text-sm mt-2">Clique em "Adicionar PDF" acima para enviar um relatório</p>
+                  <p className="font-medium">
+                    {relatorios.length === 0
+                      ? "Nenhum relatório PDF encontrado"
+                      : `Nenhum relatório na linha "${filtroLinhaRelatorios}"`}
+                  </p>
+                  <p className="text-sm mt-2">
+                    {relatorios.length === 0
+                      ? 'Clique em "Adicionar PDF" acima para enviar um relatório'
+                      : 'Altere o filtro para "Todas" ou escolha outra linha'}
+                  </p>
                 </div>
               ) : (
                 <div className="space-y-6">
-                  {Object.entries(agruparPorData(relatorios))
-                    .sort((a, b) => {
-                      // Ordenar por data (mais recente primeiro)
-                      const dateA = a[1][0]?.created_at ? new Date(a[1][0].created_at) : new Date(0);
-                      const dateB = b[1][0]?.created_at ? new Date(b[1][0].created_at) : new Date(0);
-                      return dateB - dateA; // Mais recente primeiro
+                  {/* Ordem: linhas em LINHAS, depois "Geral"; com filtro, só a linha selecionada tem itens */}
+                  {[...LINHAS, "Geral"]
+                    .filter((linha) => {
+                      const lista = agruparPorLinha(filteredRelatorios)[linha];
+                      return lista && lista.length > 0;
                     })
-                    .map(([dataFormatada, relatoriosData]) => (
-                      <div key={dataFormatada} className="space-y-3">
-                        {/* Cabeçalho da data */}
-                        <div className="flex items-center space-x-2 pb-2 border-b-2 border-emerald-300">
-                          <Calendar className="h-5 w-5 text-emerald-600" />
-                          <h3 className="font-bold text-lg text-emerald-900">{dataFormatada}</h3>
-                          <Badge variant="outline" className="border-emerald-400 text-emerald-700 bg-emerald-50">
-                            {relatoriosData.length} {relatoriosData.length === 1 ? "relatório" : "relatórios"}
-                          </Badge>
-                        </div>
-                        
-                        {/* Lista de PDFs do dia */}
-                        <div className="space-y-2 pl-2">
-                          {relatoriosData
-                            .sort((a, b) => {
-                              // Ordenar por hora dentro do mesmo dia (mais recente primeiro)
-                              const dateA = new Date(a.created_at);
-                              const dateB = new Date(b.created_at);
-                              return dateB - dateA;
-                            })
-                            .map((relatorio) => (
-                              <Card 
-                                key={relatorio.id} 
-                                className="border-emerald-200 hover:border-emerald-400 hover:shadow-md transition-all"
-                              >
-                                <CardContent className="pt-4 pb-4">
-                                  <div className="flex items-center justify-between">
-                                    <div className="flex-1 min-w-0">
-                                      <div className="flex items-center space-x-2 mb-2">
-                                        <FileText className="h-5 w-5 text-emerald-600 flex-shrink-0" />
-                                        <span className="font-semibold text-emerald-900 truncate">
-                                          {relatorio.nome}
-                                        </span>
-                                      </div>
-                                      <div className="text-xs text-emerald-600 ml-7 space-x-2">
-                                        <span className="font-medium">{relatorio.linha}</span>
-                                        <span>•</span>
-                                        <span>{formatDate(relatorio.created_at)}</span>
-                                      </div>
-                                    </div>
-                                    <Button
-                                      variant="outline"
-                                      size="sm"
-                                      onClick={() => {
-                                        try {
-                                          // Gerar URL pública a partir do caminho
-                                          const { data } = supabase.storage
-                                            .from(PDF_BUCKET)
-                                            .getPublicUrl(relatorio.caminho);
-                                          
-                                          if (data?.publicUrl) {
-                                            window.open(data.publicUrl, "_blank");
-                                          } else {
-                                            alert("Erro ao gerar URL do arquivo");
-                                          }
-                                        } catch (err) {
-                                          console.error("Erro ao abrir PDF:", err);
-                                          alert(`Erro ao abrir PDF: ${err.message}`);
-                                        }
-                                      }}
-                                      className="border-emerald-400 text-emerald-700 hover:bg-emerald-50 ml-4 flex-shrink-0"
-                                    >
-                                      <Download className="h-4 w-4 mr-2" />
-                                      Abrir
-                                    </Button>
+                    .map((linha) => {
+                      const listaDaLinha = agruparPorLinha(filteredRelatorios)[linha];
+                      const porData = agruparPorData(listaDaLinha);
+                      return (
+                        <div key={linha} className="space-y-3">
+                          {/* Pasta (cabeçalho da linha) */}
+                          <div className="flex items-center space-x-2 pb-2 border-b-2 border-emerald-400 bg-emerald-50/50 rounded-t-lg px-3 py-2">
+                            <Folder className="h-5 w-5 text-emerald-600" />
+                            <h3 className="font-bold text-lg text-emerald-900">{linha}</h3>
+                            <Badge variant="outline" className="border-emerald-400 text-emerald-700 bg-white">
+                              {listaDaLinha.length} {listaDaLinha.length === 1 ? "relatório" : "relatórios"}
+                            </Badge>
+                          </div>
+                          {/* Dentro da pasta: agrupado por data */}
+                          <div className="pl-2 space-y-4">
+                            {Object.entries(porData)
+                              .sort((a, b) => {
+                                const dateA = a[1][0]?.created_at ? new Date(a[1][0].created_at) : new Date(0);
+                                const dateB = b[1][0]?.created_at ? new Date(b[1][0].created_at) : new Date(0);
+                                return dateB - dateA;
+                              })
+                              .map(([dataFormatada, relatoriosData]) => (
+                                <div key={`${linha}-${dataFormatada}`} className="space-y-2">
+                                  <div className="flex items-center space-x-2 text-sm text-emerald-700">
+                                    <Calendar className="h-4 w-4" />
+                                    <span className="font-medium">{dataFormatada}</span>
+                                    <Badge variant="outline" className="border-emerald-300 text-emerald-600 text-xs">
+                                      {relatoriosData.length} {relatoriosData.length === 1 ? "relatório" : "relatórios"}
+                                    </Badge>
                                   </div>
-                                </CardContent>
-                              </Card>
-                            ))}
+                                  <div className="space-y-2 pl-5">
+                                    {relatoriosData
+                                      .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+                                      .map((relatorio) => (
+                                        <Card
+                                          key={relatorio.id}
+                                          className="border-emerald-200 hover:border-emerald-400 hover:shadow-md transition-all"
+                                        >
+                                          <CardContent className="pt-4 pb-4">
+                                            <div className="flex items-center justify-between">
+                                              <div className="flex-1 min-w-0">
+                                                <div className="flex items-center space-x-2 mb-2">
+                                                  <FileText className="h-5 w-5 text-emerald-600 flex-shrink-0" />
+                                                  <span className="font-semibold text-emerald-900 truncate">
+                                                    {relatorio.nome}
+                                                  </span>
+                                                </div>
+                                                <div className="text-xs text-emerald-600 ml-7">
+                                                  <span>{formatDate(relatorio.created_at)}</span>
+                                                </div>
+                                              </div>
+                                              <Button
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() => {
+                                                  try {
+                                                    const { data } = supabase.storage
+                                                      .from(PDF_BUCKET)
+                                                      .getPublicUrl(relatorio.caminho);
+                                                    if (data?.publicUrl) {
+                                                      window.open(data.publicUrl, "_blank");
+                                                    } else {
+                                                      alert("Erro ao gerar URL do arquivo");
+                                                    }
+                                                  } catch (err) {
+                                                    console.error("Erro ao abrir PDF:", err);
+                                                    alert(`Erro ao abrir PDF: ${err.message}`);
+                                                  }
+                                                }}
+                                                className="border-emerald-400 text-emerald-700 hover:bg-emerald-50 ml-4 flex-shrink-0"
+                                              >
+                                                <Download className="h-4 w-4 mr-2" />
+                                                Abrir
+                                              </Button>
+                                            </div>
+                                          </CardContent>
+                                        </Card>
+                                      ))}
+                                  </div>
+                                </div>
+                              ))}
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                 </div>
               )}
             </ScrollArea>
+          );
+          })()}
           </DialogContent>
         </Dialog>
       </div>

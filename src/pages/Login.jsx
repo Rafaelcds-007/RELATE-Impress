@@ -16,6 +16,12 @@ import bcrypt from "bcryptjs";
 import brasilataImage from "../imagem/Brasilata.png";
 import brazilataLogo from "../imagem/brazilata.png.png";
 import lataHibridoImage from "../imagem/latahibrido.png";
+import img16Litros from "../imagem/16litros.png";
+import img18Litros from "../imagem/18litros.png";
+import img14 from "../imagem/14.png";
+import imgAerossol from "../imagem/aerossol.png";
+import imgHibrido from "../imagem/hibrido.png";
+import imgGalao from "../imagem/galão.png";
 
 export default function Login() {
   const navigate = useNavigate();
@@ -47,12 +53,12 @@ export default function Login() {
   const TI_PASSWORD = "ti123"; // Senha do TI - considere usar variável de ambiente em produção
 
   const linhas = [
-    { id: "16-litros", name: "16 Litros", icon: "📦", description: "Linha de produção de latas de 16 litros" },
-    { id: "18-litros", name: "18 Litros", icon: "📦", description: "Linha de produção de latas de 18 litros" },
-    { id: "1-4", name: "1/4", icon: "📦", description: "Linha de produção 1/4" },
-    { id: "aerossol", name: "Aerossol", icon: "💨", description: "Linha de produção de aerossóis" },
-    { id: "hibrido", name: "Híbrido", icon: "⚡", description: "Linha de produção híbrida" },
-    { id: "galao", name: "Galão", icon: "🛢", description: "Linha de produção de galões" },
+    { id: "16-litros", name: "16 Litros", image: img16Litros, description: "Linha de produção de latas de 16 litros" },
+    { id: "18-litros", name: "18 Litros", image: img18Litros, description: "Linha de produção de latas de 18 litros" },
+    { id: "1-4", name: "1/4", image: img14, description: "Linha de produção 1/4" },
+    { id: "aerossol", name: "Aerossol", image: imgAerossol, description: "Linha de produção de aerossóis" },
+    { id: "hibrido", name: "Híbrido", image: imgHibrido, description: "Linha de produção híbrida" },
+    { id: "galao", name: "Galão", image: imgGalao, description: "Linha de produção de galões" },
   ];
 
   const handleLogin = async (e) => {
@@ -571,7 +577,9 @@ export default function Login() {
                         : "bg-white border-emerald-100 text-emerald-700 hover:bg-emerald-50"
                     }`}
                   >
-                    <div className="text-base sm:text-lg mb-1">{linha.icon}</div>
+                    <div className="mb-1 flex justify-center">
+                      <img src={linha.image} alt={linha.name} className="w-10 h-10 sm:w-12 sm:h-12 object-cover rounded" />
+                    </div>
                     <div className="font-medium break-words">{linha.name}</div>
                   </button>
                 ))}

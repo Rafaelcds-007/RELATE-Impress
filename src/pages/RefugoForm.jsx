@@ -32,6 +32,16 @@ import imagem178 from "@/imagem/178.jpg";
 import imagem180 from "@/imagem/180.jpg";
 import imagem208 from "@/imagem/208.jpg";
 import imagem210 from "@/imagem/210.jpg";
+import imgHibrido290 from "@/imagem/hibrido-290.png";
+import imgHibrido295 from "@/imagem/hibrido-295.png";
+import imgHibrido300 from "@/imagem/hibrido-300.png";
+import imgHibrido320 from "@/imagem/hibrido-320.png";
+import img16Litros from "@/imagem/16litros.png";
+import img18Litros from "@/imagem/18litros.png";
+import img14 from "@/imagem/14.png";
+import imgAerossol from "@/imagem/aerossol.png";
+import imgHibrido from "@/imagem/hibrido.png";
+import imgGalao from "@/imagem/galão.png";
 
 export default function RefugoForm() {
   const [params] = useSearchParams();
@@ -50,7 +60,7 @@ export default function RefugoForm() {
     return null;
   }
 
-  const etapas = [
+  const etapasDefault = [
     "Máquina de Solda",
     "Recravadeira",
     "Final de Linha",
@@ -62,6 +72,15 @@ export default function RefugoForm() {
     "Expansora",
     "Qualidade",
   ];
+  const etapasHibrido = [
+    "Injetora",
+    "Máquina de Alça",
+    "Recravadeira",
+    "Teste",
+    "Final de Linha",
+    "Qualidade",
+  ];
+  const etapas = linha === "Híbrido" ? etapasHibrido : etapasDefault;
 
   const [form, setForm] = useState({
     etapa: etapas[0],
@@ -96,7 +115,6 @@ export default function RefugoForm() {
   const rotuloInputRef = useRef(null);
   const rotuloDropdownRef = useRef(null);
   const [pastasAbertas, setPastasAbertas] = useState(new Set());
-  const [totalProduzido, setTotalProduzido] = useState("");
 
   // Função para gerar cor única baseada no nome do usuário
   function getUserColor(senderName) {
@@ -232,9 +250,10 @@ export default function RefugoForm() {
     const savedForm = loadWithExpiry(formKey);
     if (savedForm) {
       console.log("📋 Restaurando formulário salvo:", savedForm);
-      // Garante que o campo rotuloLata existe (compatibilidade com rascunhos antigos)
+      // Garante que a etapa está na lista da linha atual (ex.: Híbrido tem lista própria)
+      const etapaValida = savedForm.etapa && etapas.includes(savedForm.etapa) ? savedForm.etapa : etapas[0];
       setForm({
-        etapa: savedForm.etapa || etapas[0],
+        etapa: etapaValida,
         numero: savedForm.numero || "",
         rotuloLata: savedForm.rotuloLata || "",
         observacao: savedForm.observacao || "",
@@ -1995,15 +2014,7 @@ export default function RefugoForm() {
     doc.setFont(undefined, "bold");
     doc.text(`Total de Latas Estragadas: ${totalGeral}`, 20, y);
     y += 8;
-    
-    // ===== TOTAL PRODUZIDO =====
-    if (totalProduzido) {
-      doc.setFontSize(13);
-      doc.setFont(undefined, "bold");
-      doc.text(`Total de Latas Produzidas no Turno: ${totalProduzido}`, 20, y);
-      y += 8;
-    }
-    
+
     doc.line(20, y, pageWidth - 20, y);
     y += 10;
 
@@ -2090,24 +2101,40 @@ export default function RefugoForm() {
     const ano = hoje.getFullYear();
     const dataFormatada = `${dia}_${mes}_${ano}`;
 
-    // Nome do arquivo: DD_MM_YYYY-relatorio-estragos-LINHA.pdf
+    // Nome do arquivo para download local (pode ter acento, ex: Híbrido)
     const fileName = `${dataFormatada}-relatorio-estragos-${linha}.pdf`;
+    
+    // Caminho no Storage precisa ser sem acentos nem caracteres especiais (evita "Invalid key")
+    const linhaParaStorage = String(linha)
+      .normalize("NFD")
+      .replace(/\p{Diacritic}/gu, "")
+      .replace(/\s+/g, "-");
+    const fileNameStorage = `${dataFormatada}-relatorio-estragos-${linhaParaStorage}.pdf`;
     
     // Fazer download local
     doc.save(fileName);
 
-    // Upload automático para o Supabase
-    if (supabase && isAuthenticated) {
+    // Upload automático para o Supabase (para aparecer na área de Relatórios PDF do Admin)
+    if (supabase) {
       try {
-        // Converter PDF para blob
+        // Garantir sessão antes do upload (anon ou já logado)
+        let { data: { session } } = await supabase.auth.getSession();
+        if (!session) {
+          const { error: authErr } = await supabase.auth.signInAnonymously();
+          if (authErr) {
+            console.error("Erro ao autenticar para envio do PDF:", authErr);
+            alert("PDF gerado e salvo no seu computador. Não foi possível enviar para o Admin: sessão inválida.");
+            return;
+          }
+          session = (await supabase.auth.getSession()).data?.session;
+        }
+
         const pdfBlob = doc.output('blob');
-        
-        // Gerar nome único para o arquivo no storage
         const timestamp = Date.now();
-        const storageFileName = `${timestamp}_${fileName}`;
+        const storageFileName = `${timestamp}_${fileNameStorage}`;
         const caminho = `pdfs/${storageFileName}`;
 
-        // PASSO 1: Upload do PDF para Storage
+        // PASSO 1: Upload do PDF para Storage (bucket relatorios-pdf)
         const { error: uploadError } = await supabase.storage
           .from(PDF_BUCKET)
           .upload(caminho, pdfBlob, {
@@ -2117,31 +2144,32 @@ export default function RefugoForm() {
 
         if (uploadError) {
           console.error("Erro ao fazer upload do PDF:", uploadError);
-          // Não mostra erro para o usuário, apenas loga (o download local já foi feito)
+          alert(`PDF gerado e salvo no seu computador. Não foi possível enviar para o Admin.\n\nErro: ${uploadError.message}\n\nVerifique no Supabase: bucket "${PDF_BUCKET}" existe e permite INSERT.`);
           return;
         }
 
-        // PASSO 2: Salvar metadados na tabela relatorios
+        // PASSO 2: Salvar metadados na tabela relatorios (mesmos campos que o Admin usa)
         const { error: insertError } = await supabase
           .from("relatorios")
           .insert({
             nome: fileName,
             caminho: caminho,
             linha: linha,
-            total_produzido: totalProduzido ? Number(totalProduzido) : null,
           });
 
         if (insertError) {
           console.error("Erro ao salvar metadados do PDF:", insertError);
-          // Não mostra erro para o usuário, apenas loga
+          alert(`PDF gerado e salvo no seu computador. Não foi possível listar no Admin.\n\nErro: ${insertError.message}\n\nVerifique no Supabase: tabela "relatorios" com colunas nome, caminho, linha e política INSERT para o usuário.`);
           return;
         }
 
-        console.log("✅ PDF enviado automaticamente para o sistema de relatórios!");
+        alert("PDF gerado com sucesso! O relatório foi enviado e já aparece na área \"Relatórios PDF\" do painel do Admin.");
       } catch (err) {
         console.error("Erro ao fazer upload automático do PDF:", err);
-        // Não mostra erro para o usuário, apenas loga (o download local já foi feito)
+        alert(`PDF gerado e salvo no seu computador. Erro ao enviar para o Admin: ${err?.message || err}`);
       }
+    } else {
+      alert("PDF gerado e salvo no seu computador. Supabase não está configurado; o relatório não será listado no Admin.");
     }
   }
 
@@ -2158,24 +2186,25 @@ export default function RefugoForm() {
               <ArrowLeft className="h-4 w-4 sm:h-5 sm:w-5" />
               <span>Voltar</span>
             </Link>
-            <div className="flex items-center gap-2 border-l border-emerald-300 pl-4 sm:pl-6">
-              <Label htmlFor="totalProduzidoHeader" className="text-xs text-emerald-700 whitespace-nowrap">
-                Total Produzido:
-              </Label>
-              <Input
-                id="totalProduzidoHeader"
-                type="number"
-                placeholder="0"
-                value={totalProduzido}
-                onChange={(e) => setTotalProduzido(e.target.value)}
-                className="w-20 sm:w-24 h-7 sm:h-8 text-xs border-2 border-emerald-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 bg-white"
-                min="0"
-              />
-            </div>
           </div>
           <div className="flex items-center space-x-2 sm:space-x-4 flex-1 sm:flex-none justify-center sm:justify-start">
             <div className="flex items-center space-x-1 sm:space-x-2">
-              <Factory className="h-6 w-6 sm:h-8 sm:w-8 text-emerald-600 flex-shrink-0" />
+              {(() => {
+                const imagensPorLinha = {
+                  "16 Litros": img16Litros,
+                  "18 Litros": img18Litros,
+                  "1/4": img14,
+                  "Aerossol": imgAerossol,
+                  "Híbrido": imgHibrido,
+                  "Galão": imgGalao,
+                };
+                const imgLinha = imagensPorLinha[linha];
+                return imgLinha ? (
+                  <img src={imgLinha} alt={`Linha ${linha}`} className="h-6 w-6 sm:h-8 sm:w-8 object-cover rounded flex-shrink-0" />
+                ) : (
+                  <Factory className="h-6 w-6 sm:h-8 sm:w-8 text-emerald-600 flex-shrink-0" />
+                );
+              })()}
               <div className="min-w-0">
                 <h1 className="text-base sm:text-lg md:text-xl font-bold text-emerald-900 truncate">Registro de Estragos</h1>
                 <p className="text-xs sm:text-sm text-emerald-700 truncate">Linha: {linha}</p>
@@ -2647,6 +2676,120 @@ export default function RefugoForm() {
                               <img 
                                 src={imagem210} 
                                 alt="Palete 210 latas" 
+                                className="max-w-full h-auto max-h-64 rounded-lg shadow-md"
+                              />
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </>
+                  ) : linha === "Híbrido" ? (
+                    <>
+                      {/* 290 latas - Híbrido */}
+                      <Card className="border-emerald-200">
+                        <CardHeader>
+                          <CardTitle className="text-emerald-900">290 latas</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                          <div className="grid md:grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                              <div className="flex items-center gap-2">
+                                <span className="font-semibold text-emerald-900">Configuração:</span>
+                              </div>
+                              <ul className="space-y-1 text-sm text-emerald-700 list-disc list-inside">
+                                <li>290 latas</li>
+                                <li>6 camadas</li>
+                                <li>Dois pacotes Bi/plus de 145 tampas</li>
+                              </ul>
+                            </div>
+                            <div className="flex items-center justify-center bg-emerald-50 rounded-lg p-4">
+                              <img 
+                                src={imgHibrido290} 
+                                alt="290 latas - Híbrido" 
+                                className="max-w-full h-auto max-h-64 rounded-lg shadow-md"
+                              />
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+
+                      {/* 295 latas - Híbrido */}
+                      <Card className="border-emerald-200">
+                        <CardHeader>
+                          <CardTitle className="text-emerald-900">295 latas</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                          <div className="grid md:grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                              <div className="flex items-center gap-2">
+                                <span className="font-semibold text-emerald-900">Configuração:</span>
+                              </div>
+                              <ul className="space-y-1 text-sm text-emerald-700 list-disc list-inside">
+                                <li>295 latas</li>
+                                <li>6 camadas</li>
+                                <li>Um pacote Plus de 295 tampas</li>
+                              </ul>
+                            </div>
+                            <div className="flex items-center justify-center bg-emerald-50 rounded-lg p-4">
+                              <img 
+                                src={imgHibrido295} 
+                                alt="295 latas - Híbrido" 
+                                className="max-w-full h-auto max-h-64 rounded-lg shadow-md"
+                              />
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+
+                      {/* 300 latas - Híbrido */}
+                      <Card className="border-emerald-200">
+                        <CardHeader>
+                          <CardTitle className="text-emerald-900">300 latas</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                          <div className="grid md:grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                              <div className="flex items-center gap-2">
+                                <span className="font-semibold text-emerald-900">Configuração:</span>
+                              </div>
+                              <ul className="space-y-1 text-sm text-emerald-700 list-disc list-inside">
+                                <li>300 latas</li>
+                                <li>6 camadas</li>
+                                <li>Dois pacotes de 150 tampas</li>
+                              </ul>
+                            </div>
+                            <div className="flex items-center justify-center bg-emerald-50 rounded-lg p-4">
+                              <img 
+                                src={imgHibrido300} 
+                                alt="300 latas - Híbrido" 
+                                className="max-w-full h-auto max-h-64 rounded-lg shadow-md"
+                              />
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+
+                      {/* 320 latas - Híbrido */}
+                      <Card className="border-emerald-200">
+                        <CardHeader>
+                          <CardTitle className="text-emerald-900">320 latas</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                          <div className="grid md:grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                              <div className="flex items-center gap-2">
+                                <span className="font-semibold text-emerald-900">Configuração:</span>
+                              </div>
+                              <ul className="space-y-1 text-sm text-emerald-700 list-disc list-inside">
+                                <li>320 latas</li>
+                                <li>6 camadas</li>
+                                <li>Sem tampa</li>
+                              </ul>
+                            </div>
+                            <div className="flex items-center justify-center bg-emerald-50 rounded-lg p-4">
+                              <img 
+                                src={imgHibrido320} 
+                                alt="320 latas - Híbrido" 
                                 className="max-w-full h-auto max-h-64 rounded-lg shadow-md"
                               />
                             </div>
