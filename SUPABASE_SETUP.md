@@ -259,6 +259,62 @@ ALTER COLUMN linha SET NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_rotulos_linha ON rotulos(linha);
 ```
 
+### Tabela `almoxarifado_labels` (Labels do Almoxarifado - Híbrido)
+
+Crie a tabela para rótulos/etiquetas no padrão BRASILATA (bipagem + localização):
+
+```sql
+CREATE TABLE IF NOT EXISTS almoxarifado_labels (
+  id BIGSERIAL PRIMARY KEY,
+  linha TEXT NOT NULL DEFAULT 'Híbrido',
+  codigo_barras TEXT NOT NULL UNIQUE,
+  codigo_item TEXT,
+  descricao TEXT NOT NULL,
+  saldo_caixa INTEGER NOT NULL DEFAULT 0,
+  local_atual TEXT NOT NULL DEFAULT 'almoxarifado',
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_almoxarifado_labels_linha ON almoxarifado_labels(linha);
+CREATE INDEX IF NOT EXISTS idx_almoxarifado_labels_codigo_barras ON almoxarifado_labels(codigo_barras);
+CREATE INDEX IF NOT EXISTS idx_almoxarifado_labels_local_atual ON almoxarifado_labels(local_atual);
+```
+
+**Se a tabela já existir, execute para adicionar as colunas:**
+
+```sql
+ALTER TABLE almoxarifado_labels ADD COLUMN IF NOT EXISTS codigo_barras TEXT UNIQUE;
+ALTER TABLE almoxarifado_labels ADD COLUMN IF NOT EXISTS codigo_item TEXT;
+ALTER TABLE almoxarifado_labels ADD COLUMN IF NOT EXISTS local_atual TEXT NOT NULL DEFAULT 'almoxarifado';
+CREATE INDEX IF NOT EXISTS idx_almoxarifado_labels_codigo_barras ON almoxarifado_labels(codigo_barras);
+```
+
+**Configurar Row Level Security (RLS):**
+
+```sql
+ALTER TABLE almoxarifado_labels ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Permitir leitura almoxarifado_labels"
+ON almoxarifado_labels FOR SELECT TO authenticated USING (true);
+CREATE POLICY "Permitir leitura almoxarifado_labels anon"
+ON almoxarifado_labels FOR SELECT TO anon USING (true);
+
+CREATE POLICY "Permitir inserção almoxarifado_labels"
+ON almoxarifado_labels FOR INSERT TO authenticated WITH CHECK (true);
+CREATE POLICY "Permitir inserção almoxarifado_labels anon"
+ON almoxarifado_labels FOR INSERT TO anon WITH CHECK (true);
+
+CREATE POLICY "Permitir atualização almoxarifado_labels"
+ON almoxarifado_labels FOR UPDATE TO authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "Permitir atualização almoxarifado_labels anon"
+ON almoxarifado_labels FOR UPDATE TO anon USING (true) WITH CHECK (true);
+
+CREATE POLICY "Permitir deleção almoxarifado_labels"
+ON almoxarifado_labels FOR DELETE TO authenticated USING (true);
+CREATE POLICY "Permitir deleção almoxarifado_labels anon"
+ON almoxarifado_labels FOR DELETE TO anon USING (true);
+```
+
 ### Tabela `estragos` (Estragos Registrados)
 
 Crie também a tabela `estragos` para armazenar os estragos:
