@@ -267,11 +267,14 @@ Crie a tabela para rótulos/etiquetas no padrão BRASILATA (bipagem + localizaç
 CREATE TABLE IF NOT EXISTS almoxarifado_labels (
   id BIGSERIAL PRIMARY KEY,
   linha TEXT NOT NULL DEFAULT 'Híbrido',
+  tipo TEXT NOT NULL DEFAULT 'lote',
+  lote_id BIGINT,
   codigo_barras TEXT NOT NULL UNIQUE,
   codigo_item TEXT,
   descricao TEXT NOT NULL,
   saldo_caixa INTEGER NOT NULL DEFAULT 0,
   local_atual TEXT NOT NULL DEFAULT 'almoxarifado',
+  localizacao_rua TEXT,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
@@ -286,7 +289,14 @@ CREATE INDEX IF NOT EXISTS idx_almoxarifado_labels_local_atual ON almoxarifado_l
 ALTER TABLE almoxarifado_labels ADD COLUMN IF NOT EXISTS codigo_barras TEXT UNIQUE;
 ALTER TABLE almoxarifado_labels ADD COLUMN IF NOT EXISTS codigo_item TEXT;
 ALTER TABLE almoxarifado_labels ADD COLUMN IF NOT EXISTS local_atual TEXT NOT NULL DEFAULT 'almoxarifado';
+ALTER TABLE almoxarifado_labels ADD COLUMN IF NOT EXISTS localizacao_rua TEXT;
+ALTER TABLE almoxarifado_labels ADD COLUMN IF NOT EXISTS tipo TEXT DEFAULT 'lote';
+UPDATE almoxarifado_labels SET tipo = 'lote' WHERE tipo IS NULL;
+ALTER TABLE almoxarifado_labels ALTER COLUMN tipo SET DEFAULT 'lote';
+ALTER TABLE almoxarifado_labels ADD COLUMN IF NOT EXISTS lote_id BIGINT;
 CREATE INDEX IF NOT EXISTS idx_almoxarifado_labels_codigo_barras ON almoxarifado_labels(codigo_barras);
+CREATE INDEX IF NOT EXISTS idx_almoxarifado_labels_tipo ON almoxarifado_labels(tipo);
+CREATE INDEX IF NOT EXISTS idx_almoxarifado_labels_lote_id ON almoxarifado_labels(lote_id);
 ```
 
 **Configurar Row Level Security (RLS):**

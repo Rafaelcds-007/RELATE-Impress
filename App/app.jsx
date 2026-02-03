@@ -3,6 +3,7 @@ import Login from "../src/pages/Login";
 import Cadastro from "../src/pages/Cadastro";
 import ResetPin from "../src/pages/ResetPin";
 import RefugoForm from "../src/pages/RefugoForm";
+import AlmoxarifadoPage from "../src/pages/AlmoxarifadoPage";
 import AdminPanel from "../src/pages/AdminPanel";
 import AdminBackups from "../src/pages/AdminBackups";
 import AdminGraphs from "../src/pages/AdminGraphs";
@@ -17,6 +18,7 @@ export default function App() {
         <Route path="/cadastro" element={<Cadastro />} />
         <Route path="/reset-pin" element={<ResetPin />} />
         <Route path="/refugo" element={<RefugoForm />} />
+        <Route path="/almoxarifado" element={<AlmoxarifadoPage />} />
         <Route path="/admin" element={<AdminPanel />} />
         <Route path="/admin/backups" element={<AdminBackups />} />
         <Route path="/admin/graphs" element={<AdminGraphs />} />
