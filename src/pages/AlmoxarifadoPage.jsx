@@ -458,9 +458,9 @@ export default function AlmoxarifadoPage() {
   };
 
   return (
-    <div className="min-h-screen flex bg-gradient-to-br from-emerald-50 to-amber-50">
+    <div className="min-h-screen flex flex-col lg:flex-row bg-gradient-to-br from-emerald-50 to-amber-50 overflow-x-hidden">
       {/* Sidebar Esquerda - Resumo do Estoque */}
-      <aside className="w-64 shrink-0 bg-emerald-800 text-white flex flex-col">
+      <aside className="w-full lg:w-64 shrink-0 bg-emerald-800 text-white flex flex-col">
         <div className="p-4 border-b border-emerald-700">
           <Link to={`/refugo?linha=${encodeURIComponent(linha)}`} className="flex items-center gap-2 text-emerald-200 hover:text-white text-sm mb-2">
             <ArrowLeft className="h-4 w-4" />
@@ -476,7 +476,7 @@ export default function AlmoxarifadoPage() {
         </div>
         <div className="p-4 flex-1">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-emerald-300 mb-4">Resumo do Estoque</h2>
-          <div className="space-y-3">
+          <div className="grid grid-cols-2 lg:grid-cols-1 gap-3 lg:space-y-0">
             <div className="bg-emerald-900/50 rounded-lg p-3 border border-emerald-700">
               <Package className="h-5 w-5 text-amber-400 mb-1" />
               <div className="text-2xl font-bold">{lotes.length}</div>
@@ -502,8 +502,8 @@ export default function AlmoxarifadoPage() {
       </aside>
 
       {/* Conteúdo Principal - Direita */}
-      <main className="flex-1 overflow-auto p-6">
-        <div className="max-w-4xl mx-auto space-y-6">
+      <main className="flex-1 min-w-0 overflow-auto p-4 sm:p-6">
+        <div className="max-w-4xl mx-auto space-y-6 w-full">
           {/* Bipagem de Código */}
           <Card className="border-emerald-200 shadow-sm">
             <CardHeader>
@@ -516,19 +516,19 @@ export default function AlmoxarifadoPage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="flex gap-2">
+              <div className="flex flex-col sm:flex-row gap-2">
                 <Input
                   placeholder="Código de barras..."
                   value={bipagemInput}
                   onChange={(e) => setBipagemInput(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && buscarPorBipagem(bipagemInput)}
-                  className="border-emerald-300 flex-1 focus:border-emerald-500 focus:ring-emerald-200"
+                  className="border-emerald-300 flex-1 min-w-0 focus:border-emerald-500 focus:ring-emerald-200"
                   autoComplete="off"
                 />
                 <Button
                   onClick={() => buscarPorBipagem(bipagemInput)}
                   disabled={bipagemLoading || !bipagemInput?.trim()}
-                  className="bg-emerald-600 hover:bg-emerald-700"
+                  className="bg-emerald-600 hover:bg-emerald-700 shrink-0"
                 >
                   {bipagemLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Search className="h-4 w-4 mr-1" /> Buscar</>}
                 </Button>
@@ -612,7 +612,7 @@ export default function AlmoxarifadoPage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="label-codigo" className="text-emerald-900 text-sm">Cód. Barras *</Label>
                   <Input
@@ -709,14 +709,14 @@ export default function AlmoxarifadoPage() {
                     Caixas {caixas.length}
                   </button>
                 </div>
-                <div className="flex items-center gap-2">
-                  <div className="relative flex-1 sm:w-48">
+                <div className="flex items-center gap-2 w-full sm:w-auto">
+                  <div className="relative flex-1 min-w-0">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-emerald-500" />
                     <Input
                       placeholder="Buscar..."
                       value={buscaLista}
                       onChange={(e) => setBuscaLista(e.target.value)}
-                      className="pl-9 border-emerald-200 h-9"
+                      className="pl-9 border-emerald-200 h-9 w-full"
                     />
                   </div>
                   <Button variant="outline" size="sm" className="border-emerald-200 h-9" title="Filtrar">
@@ -787,7 +787,7 @@ export default function AlmoxarifadoPage() {
                       const status = getStatusTag(saldo);
                       const ident = lb.codigo_item || lb.codigo_barras || `LT-${String(lb.id).padStart(3, "0")}`;
                       return (
-                        <div key={lb.id} className="flex items-center justify-between gap-3 p-3 rounded-lg border border-emerald-200 bg-white hover:bg-emerald-50/50 transition-colors">
+                        <div key={lb.id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-3 rounded-lg border border-emerald-200 bg-white hover:bg-emerald-50/50 transition-colors">
                           <div className="min-w-0 flex-1 flex items-center gap-3">
                             <div className="shrink-0 w-8 h-8 rounded bg-emerald-100 flex items-center justify-center">
                               {isLote ? <Package className="h-4 w-4 text-emerald-600" /> : <Box className="h-4 w-4 text-amber-600" />}
@@ -800,7 +800,7 @@ export default function AlmoxarifadoPage() {
                               <p className="text-sm text-emerald-700 truncate">{lb.descricao || "-"}</p>
                             </div>
                           </div>
-                          <div className="shrink-0 flex items-center gap-4">
+                          <div className="shrink-0 flex items-center gap-2 sm:gap-4 flex-wrap">
                             <div className="text-right">
                               <p className="text-sm font-semibold text-emerald-900">Saldo: {saldo}</p>
                               <p className="text-xs text-emerald-600">Local: {lb.localizacao_rua || "-"}</p>
