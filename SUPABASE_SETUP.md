@@ -198,6 +198,39 @@ WITH CHECK (true);
 
 **Nota:** As divergências resolvidas ficam na mesma tabela `divergencias`, apenas com o campo `status` alterado para `'resolvido'` e o campo `data_resolucao` preenchido. Isso simplifica a estrutura e não requer tabelas separadas.
 
+### Tabela `moderadores` (Moderadores - Central de Missões)
+
+Crie a tabela para cadastro de moderadores que acessam a Central de Missões:
+
+```sql
+CREATE TABLE IF NOT EXISTS moderadores (
+  id BIGSERIAL PRIMARY KEY,
+  nome TEXT NOT NULL UNIQUE,
+  senha_hash TEXT NOT NULL,
+  ativo BOOLEAN NOT NULL DEFAULT true,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_moderadores_nome ON moderadores(nome);
+ALTER TABLE moderadores ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Permitir leitura moderadores"
+ON moderadores FOR SELECT TO authenticated USING (true);
+CREATE POLICY "Permitir leitura moderadores anon"
+ON moderadores FOR SELECT TO anon USING (true);
+CREATE POLICY "Permitir inserção moderadores"
+ON moderadores FOR INSERT TO authenticated WITH CHECK (true);
+CREATE POLICY "Permitir inserção moderadores anon"
+ON moderadores FOR INSERT TO anon WITH CHECK (true);
+```
+
+**Adicionar coluna `resolvido_por` em divergencias (após criar moderadores):**
+
+```sql
+ALTER TABLE divergencias ADD COLUMN IF NOT EXISTS resolvido_por BIGINT REFERENCES moderadores(id);
+CREATE INDEX IF NOT EXISTS idx_divergencias_resolvido_por ON divergencias(resolvido_por);
+```
+
 ### Tabela `rotulos` (Rótulos de Latas)
 
 Crie a tabela `rotulos` para sincronizar rótulos entre dispositivos:

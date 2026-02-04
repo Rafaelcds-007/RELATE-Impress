@@ -34,9 +34,6 @@ export default function Login() {
   const [adminDialogOpen, setAdminDialogOpen] = useState(false);
   const [adminPassword, setAdminPassword] = useState("");
   const [passwordError, setPasswordError] = useState(false);
-  const [moderadorDialogOpen, setModeradorDialogOpen] = useState(false);
-  const [moderadorPassword, setModeradorPassword] = useState("");
-  const [moderadorPasswordError, setModeradorPasswordError] = useState(false);
   const [tiDialogOpen, setTiDialogOpen] = useState(false);
   const [tiPassword, setTiPassword] = useState("");
   const [tiPasswordError, setTiPasswordError] = useState(false);
@@ -49,7 +46,6 @@ export default function Login() {
   const [resetSuccess, setResetSuccess] = useState(false);
 
   const ADMIN_PASSWORD = "admin123"; // Senha padrão - considere usar variável de ambiente em produção
-  const MODERADOR_PASSWORD = "moderador123"; // Senha do moderador
   const TI_PASSWORD = "ti123"; // Senha do TI - considere usar variável de ambiente em produção
 
   const linhas = [
@@ -216,21 +212,7 @@ export default function Login() {
   };
 
   const handleModeradorAccess = () => {
-    setModeradorDialogOpen(true);
-    setModeradorPassword("");
-    setModeradorPasswordError(false);
-  };
-
-  const handleModeradorPasswordSubmit = (e) => {
-    e.preventDefault();
-    if (moderadorPassword === MODERADOR_PASSWORD) {
-      setModeradorDialogOpen(false);
-      setModeradorPassword("");
-      setModeradorPasswordError(false);
-      navigate("/moderador");
-    } else {
-      setModeradorPasswordError(true);
-    }
+    navigate("/moderador");
   };
 
   const handleTiAccess = () => {
@@ -670,63 +652,6 @@ export default function Login() {
               <Button
                 type="submit"
                 className="bg-gradient-to-r from-emerald-600 to-amber-500 hover:from-emerald-700 hover:to-amber-600 text-white"
-              >
-                Acessar
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Button>
-            </div>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      {/* Moderador Password Dialog */}
-      <Dialog open={moderadorDialogOpen} onOpenChange={setModeradorDialogOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="text-amber-900 flex items-center space-x-2">
-              <Sword className="h-5 w-5" />
-              <span>Acesso ao Painel do Moderador</span>
-            </DialogTitle>
-            <DialogDescription>
-              Digite a senha do moderador para acessar todas as divergências
-            </DialogDescription>
-          </DialogHeader>
-          <form onSubmit={handleModeradorPasswordSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="moderadorPassword" className="text-amber-900">Senha do Moderador</Label>
-              <Input
-                id="moderadorPassword"
-                type="password"
-                value={moderadorPassword}
-                onChange={(e) => {
-                  setModeradorPassword(e.target.value);
-                  setModeradorPasswordError(false);
-                }}
-                placeholder="Digite a senha"
-                className={`bg-white border-amber-200 text-amber-900 placeholder:text-amber-400 focus:border-amber-400 focus:ring-2 focus:ring-amber-200 ${
-                  moderadorPasswordError ? "border-red-400 focus:border-red-400 focus:ring-red-200" : ""
-                }`}
-                autoFocus
-              />
-              {moderadorPasswordError && (
-                <p className="text-sm text-red-600">Senha incorreta. Tente novamente.</p>
-              )}
-            </div>
-            <div className="flex justify-end space-x-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setModeradorDialogOpen(false);
-                  setModeradorPassword("");
-                  setModeradorPasswordError(false);
-                }}
-              >
-                Cancelar
-              </Button>
-              <Button
-                type="submit"
-                className="bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white"
               >
                 Acessar
                 <ArrowRight className="ml-2 h-4 w-4" />

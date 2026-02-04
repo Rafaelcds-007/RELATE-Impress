@@ -13,8 +13,7 @@ import {
 } from "@/components/ui/select";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { Warehouse, Tag, Printer, Loader2, ScanLine, MapPin, ArrowLeft, Trash2, Copy, Package, Box } from "lucide-react";
-import JsBarcode from "jsbarcode";
+import { Warehouse, Printer, Loader2, ScanLine, MapPin, ArrowLeft, Trash2, Copy, Package, Box, Search, BarChart3, Clock, Plus, Pencil, Filter } from "lucide-react";
 import imgHibrido from "@/imagem/hibrido.png";
 
 export default function AlmoxarifadoPage() {
@@ -38,6 +37,33 @@ export default function AlmoxarifadoPage() {
   const [estornoQtd, setEstornoQtd] = useState("");
   const [estornando, setEstornando] = useState(false);
   const [abaAtiva, setAbaAtiva] = useState("lotes");
+  const [buscaLista, setBuscaLista] = useState("");
+
+  useEffect(() => {
+    function handlePrintZpl(e) {
+      if (e.data?.type === "PRINT_ZPL" && e.data?.zpl) {
+        const zpl = e.data.zpl;
+        if (typeof window.ZebraBrowserPrint !== "undefined") {
+          window.ZebraBrowserPrint.getDefaultDevice("printer", (device) => {
+            if (device) {
+              device.send(zpl, () => {
+                if (e.source) e.source.postMessage({ type: "PRINT_OK" }, "*");
+              }, (err) => {
+                console.error("Erro Zebra:", err);
+                if (e.source) e.source.postMessage({ type: "PRINT_FAIL" }, "*");
+              });
+            } else {
+              if (e.source) e.source.postMessage({ type: "PRINT_FAIL" }, "*");
+            }
+          });
+        } else {
+          if (e.source) e.source.postMessage({ type: "PRINT_FAIL" }, "*");
+        }
+      }
+    }
+    window.addEventListener("message", handlePrintZpl);
+    return () => window.removeEventListener("message", handlePrintZpl);
+  }, []);
 
   useEffect(() => {
     if (!supabase || linha !== "Híbrido") return;
@@ -248,37 +274,40 @@ export default function AlmoxarifadoPage() {
   }
 
   function gerarZPL(label) {
-    const desc = (label.descricao || "").substring(0, 30);
+    const desc = (label.descricao || "").trim();
     const saldo = String(label.saldo_caixa ?? 0);
-    const codBarras = (label.codigo_barras || label.codigo_item || `L${label.id}`).substring(0, 20);
-    const codItem = (label.codigo_item || codBarras).substring(0, 20);
-    const localRua = (label.localizacao_rua || "-").substring(0, 25);
-    const hora = new Date().toLocaleTimeString("pt-BR", { hour12: false });
-    const op = codBarras.replace(/A$/, "") || "0000000";
+    const codItem = (label.codigo_item || label.codigo_barras || `L${label.id}`).substring(0, 30);
+    const lote = label.tipo === "caixa" && label.lote_id ? String(label.lote_id) : (label.codigo_barras || String(label.id)).substring(0, 20);
+    const deposito = (label.localizacao_rua || "EPM").substring(0, 25);
+    const now = new Date();
+    const data = now.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit" });
+    const hora = now.toLocaleTimeString("pt-BR", { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    const qrData = `${codItem}|${lote}|${desc}|${saldo}`;
     return `^XA
 ^PW812
 ^LL1218
 ^LH0,0
-^FO30,25^A0N,45,45^FDBRASILATA Label^FS
-^FO550,25^A0N,35,35^FDHora: ${hora}^FS
-^FO30,95^A0N,55,55^FD${codBarras}^FS
-^FO30,165^A0N,38,38^FDItem:${codItem}^FS
-^FO30,220^A0N,48,48^FD${desc}^FS
-^FO30,285^A0N,42,42^FD${saldo} * 1 = ${saldo}^FS
-^FO30,330^A0N,28,28^FDRua: ${localRua}^FS
-^FO30,365^BY3^BCN,150,Y,N,N^FD${codBarras}^FS
-^FO30,575^A0N,35,35^FD${desc}^FS
-^FO30,645^A0N,32,32^FDOP: ${op}^FS
+^FO30,20^A0N,40,40^FDControle de Materiais^FS
+^FO550,20^A0N,28,28^FDDATA:${data}^FS
+^FO550,50^A0N,28,28^FDHORA:${hora}^FS
+^FO30,80^GB752,48,48^FS
+^FO35,88^A0N,36,36^FR^FDITEM: ${codItem}^FS
+^FO30,140^A0N,36,36^FDLOTE:${lote}^FS
+^FO30,185^GB752,2,2^FS
+^FO166,200^BXN,28,200,,,,@^FD${qrData}^FS
+^FO30,885^GB752,2,2^FS
+^FO30,900^A0N,28,28^FDDESCRICAO:^FS
+^FO30,930^A0N,32,32^FD${desc}^FS
+^FO30,995^GB752,2,2^FS
+^FO30,1010^A0N,28,28^FDDEPOSITO: ${deposito}^FS
+^FO500,1010^A0N,28,28^FDQtde: ${saldo},00 F^FS
 ^XZ`;
   }
 
-  function gerarBarcodeDataUrl(codigo) {
-    if (!codigo || typeof JsBarcode === "undefined") return "";
+  function gerarDataMatrixUrl(data) {
+    if (!data) return "";
     try {
-      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-      JsBarcode(svg, String(codigo), { format: "CODE128", width: 2.5, height: 70, displayValue: true });
-      const xml = new XMLSerializer().serializeToString(svg);
-      return "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(xml)));
+      return "https://barcode.orcascan.com/?type=datamatrix&data=" + encodeURIComponent(String(data));
     } catch {
       return "";
     }
@@ -313,17 +342,24 @@ export default function AlmoxarifadoPage() {
       alert("Pop-up bloqueado. O código ZPL foi copiado. Cole no Bloco de Notas e imprima na Zebra.");
       return;
     }
-    const hora = new Date().toLocaleTimeString("pt-BR", { hour12: false });
-    const codBarras = label.codigo_barras || label.codigo_item || `L${label.id}`;
-    const barcodeDataUrl = gerarBarcodeDataUrl(codBarras);
+    const now = new Date();
+    const data = now.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit" });
+    const hora = now.toLocaleTimeString("pt-BR", { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    const codItem = label.codigo_item || label.codigo_barras || `L${label.id}`;
+    const lote = label.tipo === "caixa" && label.lote_id ? String(label.lote_id) : (label.codigo_barras || String(label.id));
+    const deposito = label.localizacao_rua || "EPM";
+    const qrData = `${codItem}|${lote}|${label.descricao}|${label.saldo_caixa}`;
+    const dmUrl = gerarDataMatrixUrl(qrData);
+    const zplEsc = (zpl || "").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     printWindow.document.write(`
-      <!DOCTYPE html><html><head><title>Etiqueta - ${label.descricao}</title>
+      <!DOCTYPE html><html><head><title>Etiqueta - ${(label.descricao || "").substring(0, 30)}</title>
         <style>
           * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
           body { margin: 0; padding: 16px; font-family: Arial,sans-serif; background: #fff; }
           .etiqueta { width: 384px; min-height: 576px; padding: 12px 16px; background: #fff; border: 2px solid #000; box-sizing: border-box; }
-          .etiqueta * { color: #000 !important; background: transparent !important; }
+          .etiqueta * { color: #000 !important; }
           .etiqueta { background: #fff !important; }
+          .etiqueta .item-bar, .etiqueta .item-bar * { background: #000 !important; color: #fff !important; }
           .no-print { margin-top: 16px; }
           @media print {
             body { padding: 0; margin: 0; }
@@ -334,26 +370,63 @@ export default function AlmoxarifadoPage() {
       </head>
       <body>
         <div class="etiqueta">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-            <strong style="font-size:22px;">BRASILATA Label</strong>
-            <span style="font-size:16px;">Hora: ${hora}</span>
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;">
+            <strong style="font-size:22px;">Controle de Materiais</strong>
+            <div style="text-align:right;font-size:14px;">
+              <div>DATA:${data}</div>
+              <div>HORA:${hora}</div>
+            </div>
           </div>
-          <p style="font-size:26px;font-weight:bold;margin:8px 0;">${codBarras}</p>
-          <p style="font-size:16px;margin:4px 0;">Item:${label.codigo_item || codBarras}</p>
-          <p style="font-size:22px;font-weight:bold;margin:10px 0;">${label.descricao}</p>
-          <p style="font-size:20px;margin:8px 0;">${label.saldo_caixa} * 1 = ${label.saldo_caixa}</p>
-          <p style="font-size:14px;margin:6px 0;">Rua: ${label.localizacao_rua || "-"}</p>
-          <div style="margin:16px 0;text-align:center;min-height:80px;">
-            ${barcodeDataUrl ? `<img src="${barcodeDataUrl}" alt="" style="max-width:100%;height:70px;object-fit:contain;" />` : `<span>[Código: ${codBarras}]</span>`}
+          <div class="item-bar" style="padding:10px 12px;margin-bottom:8px;">
+            <strong style="font-size:18px;">ITEM: ${codItem}</strong>
           </div>
-          <p style="font-size:14px;margin:4px 0;">${label.descricao}</p>
-          <p style="font-size:13px;margin:0;">OP: ${(codBarras || "").replace(/A$/, "")}</p>
+          <p style="font-size:18px;font-weight:bold;margin:8px 0;">LOTE: ${lote}</p>
+          <hr style="border:none;border-top:2px solid #000;margin:8px 0;" />
+          <div style="margin:16px 0;text-align:center;min-height:320px;display:flex;align-items:center;justify-content:center;">
+            ${dmUrl ? `<img src="${dmUrl}" alt="Data Matrix" style="width:320px;height:320px;max-width:100%;" />` : `<span>[Data Matrix: ${qrData}]</span>`}
+          </div>
+          <hr style="border:none;border-top:2px solid #000;margin:12px 0;" />
+          <p style="font-size:14px;margin:4px 0;">DESCRICAO:</p>
+          <p style="font-size:18px;font-weight:bold;margin:8px 0;">${label.descricao || ""}</p>
+          <hr style="border:none;border-top:2px solid #000;margin:12px 0;" />
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;">
+            <strong>DEPOSITO: ${deposito}</strong>
+            <span>Qtde: ${label.saldo_caixa ?? 0},00 F</span>
+          </div>
         </div>
         <div class="no-print">
-          <p style="font-size:12px;color:#333;margin:8px 0;"><strong>Se Ctrl+P imprimir em branco:</strong> Selecione o código ZPL abaixo (Ctrl+A no bloco), copie (Ctrl+C), abra o Bloco de Notas, cole e imprima na Zebra ZT411.</p>
-          <pre id="zpl-code" style="font-size:10px;background:#f5f5f5;padding:12px;overflow:auto;max-height:200px;user-select:all;">${zpl}</pre>
-          <button onclick="var pre=document.getElementById('zpl-code'); navigator.clipboard.writeText(pre.innerText); alert('ZPL copiado! Cole no Bloco de Notas e imprima.');" style="padding:8px 16px;margin:8px 0;cursor:pointer;background:#16a34a;color:#fff;border:none;border-radius:6px;">Copiar ZPL</button>
+          <p style="font-size:12px;color:#333;margin:8px 0;">Use o botão <strong>Imprimir</strong> para enviar o ZPL direto para a Zebra (sem copiar/colar).</p>
+          <div style="display:flex;gap:8px;margin:8px 0;">
+            <button id="btn-imprimir" style="padding:10px 20px;cursor:pointer;background:#16a34a;color:#fff;border:none;border-radius:6px;font-weight:bold;">Imprimir</button>
+            <button onclick="var pre=document.getElementById('zpl-code'); navigator.clipboard.writeText(pre.innerText); alert('ZPL copiado!');" style="padding:10px 20px;cursor:pointer;background:#64748b;color:#fff;border:none;border-radius:6px;">Copiar ZPL</button>
+          </div>
+          <pre id="zpl-code" style="font-size:10px;background:#f5f5f5;padding:12px;overflow:auto;max-height:180px;user-select:all;">${zplEsc}</pre>
         </div>
+        <script>
+          (function(){
+            var zpl = ${JSON.stringify(zpl)};
+            var btn = document.getElementById('btn-imprimir');
+            function tryPrint(){
+              if (window.opener) {
+                window.opener.postMessage({ type: 'PRINT_ZPL', zpl: zpl }, '*');
+                btn.textContent = 'Enviando...';
+                btn.disabled = true;
+              } else {
+                window.print();
+              }
+            }
+            window.addEventListener('message', function(e){
+              if (e.data && (e.data.type === 'PRINT_OK' || e.data.type === 'PRINT_FAIL')) {
+                btn.disabled = false;
+                btn.textContent = e.data.type === 'PRINT_OK' ? 'Impresso!' : 'Imprimir';
+                if (e.data.type === 'PRINT_FAIL') {
+                  window.print();
+                }
+              }
+            });
+            btn.onclick = tryPrint;
+          })();
+        </script>
       </body></html>
     `);
     printWindow.document.close();
@@ -371,50 +444,85 @@ export default function AlmoxarifadoPage() {
     );
   }
 
+  const lotes = almoxarifadoLabels.filter((lb) => (lb.tipo || "lote") === "lote");
+  const caixas = almoxarifadoLabels.filter((lb) => (lb.tipo || "lote") === "caixa");
+  const saldoTotal = almoxarifadoLabels.reduce((s, l) => s + (l.saldo_caixa || 0), 0);
+  const ultimaMov = almoxarifadoLabels[0]?.created_at
+    ? new Date(almoxarifadoLabels[0].created_at).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
+    : "-";
+
+  const getStatusTag = (saldo) => {
+    if (!saldo || saldo <= 0) return { label: "Esgotado", className: "bg-red-100 text-red-800 border-red-200" };
+    if (saldo < 50) return { label: "Baixo Estoque", className: "bg-amber-100 text-amber-800 border-amber-200" };
+    return { label: "Ativo", className: "bg-emerald-100 text-emerald-800 border-emerald-200" };
+  };
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-emerald-50 to-amber-50">
-      <header className="border-b border-emerald-200 bg-white/80 backdrop-blur">
-        <div className="container mx-auto px-4 py-4">
-          <div className="flex items-center justify-between">
-            <Link
-              to={`/refugo?linha=${encodeURIComponent(linha)}`}
-              className="flex items-center gap-2 text-emerald-700 hover:text-emerald-900"
-            >
-              <ArrowLeft className="h-5 w-5" />
-              Voltar ao Registro
-            </Link>
-            <div className="flex items-center gap-3">
-              <img src={imgHibrido} alt="Híbrido" className="h-8 w-8 object-cover rounded" />
-              <div>
-                <h1 className="text-xl font-bold text-emerald-900">Almoxarifado</h1>
-                <p className="text-sm text-emerald-700">Linha: {linha}</p>
-              </div>
+    <div className="min-h-screen flex bg-gradient-to-br from-emerald-50 to-amber-50">
+      {/* Sidebar Esquerda - Resumo do Estoque */}
+      <aside className="w-64 shrink-0 bg-emerald-800 text-white flex flex-col">
+        <div className="p-4 border-b border-emerald-700">
+          <Link to={`/refugo?linha=${encodeURIComponent(linha)}`} className="flex items-center gap-2 text-emerald-200 hover:text-white text-sm mb-2">
+            <ArrowLeft className="h-4 w-4" />
+            Voltar
+          </Link>
+          <div className="flex items-center gap-2 mt-2">
+            <Warehouse className="h-8 w-8 text-amber-400" />
+            <div>
+              <h1 className="text-lg font-bold">Almoxarifado</h1>
+              <p className="text-xs text-emerald-300">Gestão de Estoque</p>
             </div>
           </div>
         </div>
-      </header>
+        <div className="p-4 flex-1">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-emerald-300 mb-4">Resumo do Estoque</h2>
+          <div className="space-y-3">
+            <div className="bg-emerald-900/50 rounded-lg p-3 border border-emerald-700">
+              <Package className="h-5 w-5 text-amber-400 mb-1" />
+              <div className="text-2xl font-bold">{lotes.length}</div>
+              <div className="text-xs text-emerald-300">Total de Lotes</div>
+            </div>
+            <div className="bg-emerald-900/50 rounded-lg p-3 border border-emerald-700">
+              <Box className="h-5 w-5 text-amber-400 mb-1" />
+              <div className="text-2xl font-bold">{caixas.length}</div>
+              <div className="text-xs text-emerald-300">Total de Caixas</div>
+            </div>
+            <div className="bg-emerald-900/50 rounded-lg p-3 border border-emerald-700">
+              <BarChart3 className="h-5 w-5 text-amber-400 mb-1" />
+              <div className="text-2xl font-bold">{saldoTotal.toLocaleString("pt-BR")}</div>
+              <div className="text-xs text-emerald-300">Saldo em Estoque (un.)</div>
+            </div>
+            <div className="bg-emerald-900/50 rounded-lg p-3 border border-emerald-700">
+              <Clock className="h-5 w-5 text-amber-400 mb-1" />
+              <div className="text-sm font-semibold">{ultimaMov}</div>
+              <div className="text-xs text-emerald-300">Última Movimentação</div>
+            </div>
+          </div>
+        </div>
+      </aside>
 
-      <main className="container mx-auto px-4 py-6 max-w-2xl">
-        <div className="space-y-6">
-          {/* Bipagem */}
-          <Card className="border-emerald-200">
+      {/* Conteúdo Principal - Direita */}
+      <main className="flex-1 overflow-auto p-6">
+        <div className="max-w-4xl mx-auto space-y-6">
+          {/* Bipagem de Código */}
+          <Card className="border-emerald-200 shadow-sm">
             <CardHeader>
               <CardTitle className="text-emerald-900 flex items-center gap-2">
                 <ScanLine className="h-5 w-5 text-emerald-600" />
-                Bipagem
+                Bipagem de Código
               </CardTitle>
               <CardDescription className="text-emerald-700">
-                Bipe a etiqueta para ver local, atualizar (almoxarifado ↔ linha) ou estornar sobra de caixa para o lote
+                Escaneie ou digite o código de barras
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent>
               <div className="flex gap-2">
                 <Input
-                  placeholder="Bipe aqui ou digite o código..."
+                  placeholder="Código de barras..."
                   value={bipagemInput}
                   onChange={(e) => setBipagemInput(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && buscarPorBipagem(bipagemInput)}
-                  className="border-emerald-200 flex-1"
+                  className="border-emerald-300 flex-1 focus:border-emerald-500 focus:ring-emerald-200"
                   autoComplete="off"
                 />
                 <Button
@@ -422,7 +530,7 @@ export default function AlmoxarifadoPage() {
                   disabled={bipagemLoading || !bipagemInput?.trim()}
                   className="bg-emerald-600 hover:bg-emerald-700"
                 >
-                  {bipagemLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ScanLine className="h-4 w-4" />}
+                  {bipagemLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Search className="h-4 w-4 mr-1" /> Buscar</>}
                 </Button>
               </div>
               {bipagemResult === null && !bipagemLoading && (
@@ -492,86 +600,141 @@ export default function AlmoxarifadoPage() {
             </CardContent>
           </Card>
 
-          {/* Lotes e Caixas */}
-          <Card className="border-emerald-200">
+          {/* Cadastrar Novo Lote */}
+          <Card className="border-emerald-200 shadow-sm">
             <CardHeader>
               <CardTitle className="text-emerald-900 flex items-center gap-2">
-                <Package className="h-5 w-5 text-emerald-600" />
-                Lotes e Caixas
+                <Plus className="h-5 w-5 text-emerald-600" />
+                Cadastrar Novo Lote
               </CardTitle>
               <CardDescription className="text-emerald-700">
-                Cadastre lotes, ramifique em etiquetas de caixa e estorne sobras pelo bipagem
+                Adicione um novo lote ao estoque
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-6">
-              <p className="text-sm font-medium text-emerald-900">Cadastrar Lote</p>
-              <div className="grid sm:grid-cols-2 gap-4">
+            <CardContent>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="label-codigo" className="text-emerald-900">Código de Barras (opcional)</Label>
+                  <Label htmlFor="label-codigo" className="text-emerald-900 text-sm">Cód. Barras *</Label>
                   <Input
                     id="label-codigo"
-                    placeholder="Ex: HB5RZJI1A (auto se vazio)"
+                    placeholder="000000000000"
                     value={almoxarifadoForm.codigo_barras}
                     onChange={(e) => setAlmoxarifadoForm((f) => ({ ...f, codigo_barras: e.target.value }))}
                     className="border-emerald-200"
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="label-item" className="text-emerald-900">Código Item (opcional)</Label>
+                  <Label htmlFor="label-item" className="text-emerald-900 text-sm">Cód. Item *</Label>
                   <Input
                     id="label-item"
-                    placeholder="Ex: HB5RZJI1A"
+                    placeholder="ITEM-001"
                     value={almoxarifadoForm.codigo_item}
                     onChange={(e) => setAlmoxarifadoForm((f) => ({ ...f, codigo_item: e.target.value }))}
                     className="border-emerald-200"
                   />
                 </div>
-                <div className="space-y-2 sm:col-span-2">
-                  <Label htmlFor="label-descricao" className="text-emerald-900">Descrição (Rótulo) *</Label>
+                <div className="space-y-2">
+                  <Label htmlFor="label-descricao" className="text-emerald-900 text-sm">Descrição</Label>
                   <Input
                     id="label-descricao"
-                    placeholder="Ex: ANEL LT 001"
+                    placeholder="Descrição do item"
                     value={almoxarifadoForm.descricao}
                     onChange={(e) => setAlmoxarifadoForm((f) => ({ ...f, descricao: e.target.value }))}
                     className="border-emerald-200"
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="label-saldo" className="text-emerald-900">Saldo Total do Lote *</Label>
+                  <Label htmlFor="label-saldo" className="text-emerald-900 text-sm"># Saldo *</Label>
                   <Input
                     id="label-saldo"
                     type="number"
                     min="0"
-                    placeholder="Ex: 50000"
+                    placeholder="0"
                     value={almoxarifadoForm.saldo_caixa}
                     onChange={(e) => setAlmoxarifadoForm((f) => ({ ...f, saldo_caixa: e.target.value }))}
                     className="border-emerald-200"
                   />
                 </div>
-                <div className="space-y-2 sm:col-span-2">
-                  <Label htmlFor="label-rua" className="text-emerald-900">Localização Rua (opcional)</Label>
+                <div className="space-y-2">
+                  <Label htmlFor="label-rua" className="text-emerald-900 text-sm">Localização</Label>
                   <Input
                     id="label-rua"
-                    placeholder="Ex: Rua A, Corredor 3"
+                    placeholder="A1-1"
                     value={almoxarifadoForm.localizacao_rua}
                     onChange={(e) => setAlmoxarifadoForm((f) => ({ ...f, localizacao_rua: e.target.value }))}
                     className="border-emerald-200"
                   />
-                  <p className="text-xs text-emerald-600">Identifique em qual rua/corredor o item está no almoxarifado</p>
                 </div>
               </div>
-              <Button
-                onClick={cadastrarLabelAlmoxarifado}
-                disabled={almoxarifadoSaving || !almoxarifadoForm.descricao?.trim() || almoxarifadoForm.saldo_caixa === ""}
-                className="bg-gradient-to-r from-emerald-600 to-amber-500 hover:from-emerald-700 hover:to-amber-600 text-white"
-              >
-                {almoxarifadoSaving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Package className="h-4 w-4 mr-2" />}
-                Cadastrar Lote
-              </Button>
-              <p className="text-xs text-emerald-600">Depois use &quot;Ramificar&quot; no lote para criar etiquetas de caixa com parte do saldo.</p>
+              <div className="flex justify-end mt-4">
+                <Button
+                  onClick={cadastrarLabelAlmoxarifado}
+                  disabled={almoxarifadoSaving || !almoxarifadoForm.descricao?.trim() || almoxarifadoForm.saldo_caixa === ""}
+                  className="bg-emerald-600 hover:bg-emerald-700"
+                >
+                  {almoxarifadoSaving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Plus className="h-4 w-4 mr-2" />}
+                  Cadastrar Lote
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
 
-              <Separator className="bg-emerald-200" />
-
+          {/* Lista de Lotes e Caixas */}
+          <Card className="border-emerald-200 shadow-sm">
+            <CardHeader>
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setAbaAtiva("lotes")}
+                    className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+                      abaAtiva === "lotes"
+                        ? "bg-emerald-600 text-white"
+                        : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                    }`}
+                  >
+                    <Package className="h-4 w-4" />
+                    Lotes {lotes.length}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAbaAtiva("caixas")}
+                    className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+                      abaAtiva === "caixas"
+                        ? "bg-emerald-600 text-white"
+                        : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                    }`}
+                  >
+                    <Box className="h-4 w-4" />
+                    Caixas {caixas.length}
+                  </button>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1 sm:w-48">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-emerald-500" />
+                    <Input
+                      placeholder="Buscar..."
+                      value={buscaLista}
+                      onChange={(e) => setBuscaLista(e.target.value)}
+                      className="pl-9 border-emerald-200 h-9"
+                    />
+                  </div>
+                  <Button variant="outline" size="sm" className="border-emerald-200 h-9" title="Filtrar">
+                    <Filter className="h-4 w-4" />
+                  </Button>
+                  <Select value={ordemAlfabeticaLabels ? "alfa" : "data"} onValueChange={(v) => setOrdemAlfabeticaLabels(v === "alfa")}>
+                    <SelectTrigger className="h-9 w-[110px] text-xs border-emerald-200">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="alfa">Alfabética</SelectItem>
+                      <SelectItem value="data">Data</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
               {ramificarLote && (
                 <div className="rounded-lg border-2 border-amber-300 bg-amber-50 p-4 space-y-2">
                   <p className="font-medium text-emerald-900">Ramificar: {ramificarLote.descricao} (saldo: {ramificarLote.saldo_caixa})</p>
@@ -594,101 +757,93 @@ export default function AlmoxarifadoPage() {
                 </div>
               )}
 
-              <div>
-                <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
-                  <div className="flex gap-2">
-                    <Button variant={abaAtiva === "lotes" ? "default" : "outline"} size="sm" onClick={() => setAbaAtiva("lotes")} className={abaAtiva === "lotes" ? "bg-emerald-600" : ""}>Lotes</Button>
-                    <Button variant={abaAtiva === "caixas" ? "default" : "outline"} size="sm" onClick={() => setAbaAtiva("caixas")} className={abaAtiva === "caixas" ? "bg-emerald-600" : ""}>Caixas</Button>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Label htmlFor="ordem-labels" className="text-xs text-emerald-700">Ordenar:</Label>
-                    <Select value={ordemAlfabeticaLabels ? "alfa" : "data"} onValueChange={(v) => setOrdemAlfabeticaLabels(v === "alfa")}>
-                      <SelectTrigger id="ordem-labels" className="h-8 w-[100px] text-xs border-emerald-200">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="alfa">Alfabética</SelectItem>
-                        <SelectItem value="data">Data</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Label htmlFor="ordem-labels" className="text-xs text-emerald-700">Ordenar:</Label>
-                    <Select value={ordemAlfabeticaLabels ? "alfa" : "data"} onValueChange={(v) => setOrdemAlfabeticaLabels(v === "alfa")}>
-                      <SelectTrigger id="ordem-labels" className="h-8 w-[120px] text-xs border-emerald-200">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="alfa">Alfabética</SelectItem>
-                        <SelectItem value="data">Data</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
+              {almoxarifadoLabelsLoading ? (
+                <div className="flex items-center gap-2 text-emerald-700 py-8">
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                  Carregando...
                 </div>
-                {almoxarifadoLabelsLoading ? (
-                  <div className="flex items-center gap-2 text-emerald-700 py-4">
-                    <Loader2 className="h-5 w-5 animate-spin" />
-                    Carregando...
-                  </div>
-                ) : (() => {
-                  const filtrados = almoxarifadoLabels.filter((lb) => (lb.tipo || "lote") === (abaAtiva === "lotes" ? "lote" : "caixa"));
-                  const ordenados = [...filtrados].sort((a, b) =>
-                    ordemAlfabeticaLabels
-                      ? (a.descricao || "").localeCompare(b.descricao || "", "pt-BR")
-                      : new Date(b.created_at || 0) - new Date(a.created_at || 0)
-                  );
-                  if (ordenados.length === 0) return <p className="text-sm text-emerald-600 py-4">{abaAtiva === "lotes" ? "Nenhum lote cadastrado." : "Nenhuma caixa. Use Ramificar em um lote."}</p>;
-                  return (
-                    <div className="space-y-2 max-h-64 overflow-y-auto">
-                      {ordenados.map((lb) => {
-                        const isLote = (lb.tipo || "lote") === "lote";
-                        return (
-                          <div key={lb.id} className="flex items-center justify-between gap-3 p-3 rounded-lg border border-emerald-200 bg-emerald-50/50">
-                            <div className="min-w-0 flex-1">
-                              <p className="font-medium text-emerald-900 truncate flex items-center gap-1">
-                                {isLote ? <Package className="h-4 w-4 text-emerald-600" /> : <Box className="h-4 w-4 text-amber-600" />}
-                                {lb.descricao}
-                              </p>
-                              <p className="text-sm text-emerald-700">Saldo: <span className="font-semibold">{lb.saldo_caixa}</span> • {lb.local_atual === "almoxarifado" ? "Almoxarifado" : "Linha"}{lb.localizacao_rua ? ` • Rua: ${lb.localizacao_rua}` : ""}</p>
+              ) : (() => {
+                const filtrados = almoxarifadoLabels.filter((lb) => (lb.tipo || "lote") === (abaAtiva === "lotes" ? "lote" : "caixa"));
+                const busca = buscaLista?.trim().toLowerCase();
+                const filtradosBusca = busca
+                  ? filtrados.filter((lb) =>
+                      (lb.descricao || "").toLowerCase().includes(busca) ||
+                      (lb.codigo_item || "").toLowerCase().includes(busca) ||
+                      (lb.codigo_barras || "").toLowerCase().includes(busca) ||
+                      (lb.localizacao_rua || "").toLowerCase().includes(busca)
+                    )
+                  : filtrados;
+                const ordenados = [...filtradosBusca].sort((a, b) =>
+                  ordemAlfabeticaLabels
+                    ? (a.descricao || "").localeCompare(b.descricao || "", "pt-BR")
+                    : new Date(b.created_at || 0) - new Date(a.created_at || 0)
+                );
+                if (ordenados.length === 0) return <p className="text-sm text-emerald-600 py-8">{abaAtiva === "lotes" ? "Nenhum lote cadastrado." : "Nenhuma caixa. Use Ramificar em um lote."}</p>;
+                return (
+                  <div className="space-y-2 max-h-80 overflow-y-auto">
+                    {ordenados.map((lb) => {
+                      const isLote = (lb.tipo || "lote") === "lote";
+                      const saldo = lb.saldo_caixa ?? 0;
+                      const status = getStatusTag(saldo);
+                      const ident = lb.codigo_item || lb.codigo_barras || `LT-${String(lb.id).padStart(3, "0")}`;
+                      return (
+                        <div key={lb.id} className="flex items-center justify-between gap-3 p-3 rounded-lg border border-emerald-200 bg-white hover:bg-emerald-50/50 transition-colors">
+                          <div className="min-w-0 flex-1 flex items-center gap-3">
+                            <div className="shrink-0 w-8 h-8 rounded bg-emerald-100 flex items-center justify-center">
+                              {isLote ? <Package className="h-4 w-4 text-emerald-600" /> : <Box className="h-4 w-4 text-amber-600" />}
                             </div>
-                            <div className="flex items-center gap-1 shrink-0">
-                              {isLote && lb.saldo_caixa > 0 && (
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  className="border-amber-400 text-amber-700"
-                                  onClick={() => { setRamificarLote(lb); setRamificarQtd(""); }}
-                                  title="Criar etiqueta de caixa"
-                                >
-                                  Ramificar
-                                </Button>
-                              )}
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-semibold text-emerald-900">{ident}</span>
+                                <span className={`text-xs px-2 py-0.5 rounded border ${status.className}`}>{status.label}</span>
+                              </div>
+                              <p className="text-sm text-emerald-700 truncate">{lb.descricao || "-"}</p>
+                            </div>
+                          </div>
+                          <div className="shrink-0 flex items-center gap-4">
+                            <div className="text-right">
+                              <p className="text-sm font-semibold text-emerald-900">Saldo: {saldo}</p>
+                              <p className="text-xs text-emerald-600">Local: {lb.localizacao_rua || "-"}</p>
+                            </div>
+                            <div className="flex items-center gap-1">
                               <Button
                                 size="sm"
-                                variant="outline"
-                                className="border-emerald-300 text-emerald-700 hover:bg-emerald-100"
+                                variant="ghost"
+                                className="h-8 w-8 p-0 text-emerald-600 hover:bg-emerald-100"
                                 onClick={() => imprimirEtiqueta(lb)}
                                 disabled={almoxarifadoPrinting === lb.id}
+                                title="Imprimir etiqueta"
                               >
-                                {almoxarifadoPrinting === lb.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Printer className="h-4 w-4 mr-1" /> Imprimir</>}
+                                {almoxarifadoPrinting === lb.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Printer className="h-4 w-4" />}
                               </Button>
                               <Button
                                 size="sm"
-                                variant="outline"
-                                className="border-amber-300 text-amber-700 hover:bg-amber-50"
+                                variant="ghost"
+                                className="h-8 w-8 p-0 text-amber-600 hover:bg-amber-100"
                                 onClick={() => {
                                   const zpl = gerarZPL(lb);
                                   navigator.clipboard?.writeText(zpl);
-                                  alert("ZPL copiado! Cole no Bloco de Notas e imprima na Zebra.");
+                                  alert("ZPL copiado!");
                                 }}
                                 title="Copiar ZPL"
                               >
                                 <Copy className="h-4 w-4" />
                               </Button>
+                              {isLote && saldo > 0 && (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className="h-8 w-8 p-0 text-emerald-600 hover:bg-emerald-100"
+                                  onClick={() => { setRamificarLote(lb); setRamificarQtd(""); }}
+                                  title="Ramificar"
+                                >
+                                  <Pencil className="h-4 w-4" />
+                                </Button>
+                              )}
                               <Button
                                 size="sm"
-                                variant="outline"
-                                className="border-red-200 text-red-600 hover:bg-red-50"
+                                variant="ghost"
+                                className="h-8 w-8 p-0 text-red-600 hover:bg-red-50"
                                 onClick={() => deletarLabelAlmoxarifado(lb.id)}
                                 disabled={almoxarifadoDeletando === lb.id}
                                 title="Excluir"
@@ -697,14 +852,14 @@ export default function AlmoxarifadoPage() {
                               </Button>
                             </div>
                           </div>
-                        );
-                      })}
-                    </div>
-                  );
-                })()}
-              </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
               <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded p-2">
-                <strong>Se Ctrl+P imprimir em branco:</strong> use o botão de copiar (ícone) ao lado de Imprimir para copiar o ZPL, cole no Bloco de Notas e imprima na Zebra ZT411.
+                Use o ícone de impressão para enviar o ZPL à Zebra. Ramifique lotes para criar etiquetas de caixa.
               </p>
             </CardContent>
           </Card>

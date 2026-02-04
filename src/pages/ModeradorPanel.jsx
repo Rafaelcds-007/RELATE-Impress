@@ -4,6 +4,8 @@ import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -19,8 +21,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { ArrowLeft, AlertTriangle, CheckCircle, ChevronLeft, ChevronRight, Trophy, Star, Wrench, Crown, Factory, Calendar, Filter } from "lucide-react";
+import { ArrowLeft, AlertTriangle, CheckCircle, ChevronLeft, ChevronRight, Trophy, Star, Wrench, Crown, Factory, Calendar, Filter, UserPlus, LogIn } from "lucide-react";
+import bcrypt from "bcryptjs";
 import brazilataBackImage from "../imagem/Brasilatapixel.png";
+
+const ADMIN_PASSWORD = "admin123";
 
 const LINHAS = [
   "16 Litros",
@@ -33,6 +38,21 @@ const LINHAS = [
 
 export default function ModeradorPanel() {
   const navigate = useNavigate();
+  const [moderadorLogado, setModeradorLogado] = useState(null);
+  const [moderadores, setModeradores] = useState([]);
+  const [loginModeradorId, setLoginModeradorId] = useState("");
+  const [loginSenha, setLoginSenha] = useState("");
+  const [loginError, setLoginError] = useState("");
+  const [cadastroOpen, setCadastroOpen] = useState(false);
+  const [cadastroAdminOk, setCadastroAdminOk] = useState(false);
+  const [cadastroAdminSenha, setCadastroAdminSenha] = useState("");
+  const [cadastroAdminError, setCadastroAdminError] = useState(false);
+  const [cadastroNome, setCadastroNome] = useState("");
+  const [cadastroSenha, setCadastroSenha] = useState("");
+  const [cadastroConfirmar, setCadastroConfirmar] = useState("");
+  const [cadastroSaving, setCadastroSaving] = useState(false);
+  const [cadastroError, setCadastroError] = useState("");
+  const [conquistasDialogOpen, setConquistasDialogOpen] = useState(false);
   const [divergenciasPendentes, setDivergenciasPendentes] = useState([]);
   const [divergenciasResolvidas, setDivergenciasResolvidas] = useState([]);
   const [divergenciasBackup, setDivergenciasBackup] = useState([]);
@@ -41,14 +61,32 @@ export default function ModeradorPanel() {
   const [linhaFiltro, setLinhaFiltro] = useState("Todas");
   const [backupDialogOpen, setBackupDialogOpen] = useState(false);
 
-  // Conquistas baseadas no número de divergências resolvidas
-  const resolvidasCount = divergenciasResolvidas.length;
+  // Conquistas baseadas no número de divergências resolvidas PELO MODERADOR LOGADO
+  const resolvidasDoModerador = moderadorLogado
+    ? divergenciasResolvidas.filter((d) => d.resolvido_por === moderadorLogado.id)
+    : [];
+  const resolvidasCount = resolvidasDoModerador.length;
   const conquistas = [
     { id: 1, nome: "Primeira Correção", descricao: "Resolveu sua primeira divergência!", icon: Trophy, objetivo: 1, desbloqueada: resolvidasCount >= 1 },
     { id: 2, nome: "Mestre Iniciante", descricao: "Resolveu 5 divergências!", icon: Star, objetivo: 5, desbloqueada: resolvidasCount >= 5 },
     { id: 3, nome: "Operador Eficiente", descricao: "Resolveu 10 divergências!", icon: Wrench, objetivo: 10, desbloqueada: resolvidasCount >= 10 },
     { id: 4, nome: "Lenda da Fábrica", descricao: "Resolveu 25 divergências!", icon: Crown, objetivo: 25, desbloqueada: resolvidasCount >= 25 },
   ];
+
+  // Carregar moderadores
+  const loadModeradores = async () => {
+    if (!supabase) return;
+    try {
+      const { data, error } = await supabase
+        .from("moderadores")
+        .select("id, nome, ativo")
+        .eq("ativo", true)
+        .order("nome");
+      if (!error && data) setModeradores(data || []);
+    } catch (e) {
+      console.warn("Tabela moderadores pode não existir:", e);
+    }
+  };
 
   // Função para carregar todos os dados
   const loadAllData = async () => {
@@ -59,6 +97,15 @@ export default function ModeradorPanel() {
     }
 
     try {
+      await loadModeradores();
+      const saved = localStorage.getItem("moderadorLogado");
+      if (saved) {
+        try {
+          const m = JSON.parse(saved);
+          setModeradorLogado(m);
+        } catch {}
+      }
+
       // Verifica se já está autenticado
       const { data: { session } } = await supabase.auth.getSession();
       
@@ -82,7 +129,7 @@ export default function ModeradorPanel() {
         setDivergenciasPendentes(pendentesData);
       }
 
-      // Carregar todas as divergências resolvidas (de todas as linhas)
+      // Carregar todas as divergências resolvidas (de todas as linhas, incluindo resolvido_por)
       const { data: resolvidasData, error: resolvidasError } = await supabase
         .from("divergencias")
         .select("*")
@@ -115,6 +162,111 @@ export default function ModeradorPanel() {
   useEffect(() => {
     loadAllData();
   }, []);
+
+  const handleLoginModerador = async (e) => {
+    e?.preventDefault();
+    setLoginError("");
+    if (!loginModeradorId || !loginSenha || !supabase) return;
+    const mod = moderadores.find((m) => String(m.id) === loginModeradorId);
+    if (!mod) {
+      setLoginError("Selecione um moderador.");
+      return;
+    }
+    try {
+      const { data, error } = await supabase
+        .from("moderadores")
+        .select("id, nome, senha_hash")
+        .eq("id", mod.id)
+        .single();
+      if (error || !data) {
+        setLoginError("Erro ao buscar moderador.");
+        return;
+      }
+      const ok = await bcrypt.compare(loginSenha, data.senha_hash);
+      if (!ok) {
+        setLoginError("Senha incorreta.");
+        return;
+      }
+      const m = { id: data.id, nome: data.nome };
+      setModeradorLogado(m);
+      localStorage.setItem("moderadorLogado", JSON.stringify(m));
+      setLoginModeradorId("");
+      setLoginSenha("");
+    } catch (err) {
+      setLoginError("Erro ao fazer login.");
+    }
+  };
+
+  const handleLogoutModerador = () => {
+    setModeradorLogado(null);
+    localStorage.removeItem("moderadorLogado");
+  };
+
+  const handleAbrirCadastro = () => {
+    setCadastroOpen(true);
+    setCadastroAdminOk(false);
+    setCadastroAdminSenha("");
+    setCadastroAdminError(false);
+    setCadastroNome("");
+    setCadastroSenha("");
+    setCadastroConfirmar("");
+    setCadastroError("");
+  };
+
+  const handleVerificarAdminCadastro = (e) => {
+    e?.preventDefault();
+    if (cadastroAdminSenha === ADMIN_PASSWORD) {
+      setCadastroAdminError(false);
+      setCadastroAdminOk(true);
+    } else {
+      setCadastroAdminError(true);
+    }
+  };
+
+  const handleCadastrarModerador = async (e) => {
+    e?.preventDefault();
+    setCadastroError("");
+    if (!cadastroAdminOk && cadastroAdminSenha !== ADMIN_PASSWORD) {
+      setCadastroError("Senha do ADM incorreta.");
+      return;
+    }
+    if (!cadastroNome?.trim()) {
+      setCadastroError("Informe o nome do moderador.");
+      return;
+    }
+    if (!cadastroSenha || cadastroSenha.length < 4) {
+      setCadastroError("Senha deve ter pelo menos 4 caracteres.");
+      return;
+    }
+    if (cadastroSenha !== cadastroConfirmar) {
+      setCadastroError("As senhas não coincidem.");
+      return;
+    }
+    if (!supabase) return;
+    setCadastroSaving(true);
+    try {
+      const hash = await bcrypt.hash(cadastroSenha, 10);
+      const { error } = await supabase.from("moderadores").insert({
+        nome: cadastroNome.trim(),
+        senha_hash: hash,
+        ativo: true,
+      });
+      if (error) {
+        setCadastroError(error.message || "Erro ao cadastrar.");
+        setCadastroSaving(false);
+        return;
+      }
+      await loadModeradores();
+      setCadastroOpen(false);
+      setCadastroAdminOk(false);
+      setCadastroNome("");
+      setCadastroSenha("");
+      setCadastroConfirmar("");
+    } catch (err) {
+      setCadastroError("Erro ao cadastrar.");
+    }
+    setCadastroSaving(false);
+  };
 
   // ========================================
   // REALTIME - Sincronização de Divergências entre dispositivos
@@ -316,12 +468,16 @@ export default function ModeradorPanel() {
         second: "2-digit",
       });
 
+      const updateData = {
+        status: "resolvido",
+        data_resolucao: dataResolucao,
+      };
+      if (moderadorLogado?.id) {
+        updateData.resolvido_por = moderadorLogado.id;
+      }
       const { error } = await supabase
         .from("divergencias")
-        .update({
-          status: "resolvido",
-          data_resolucao: dataResolucao,
-        })
+        .update(updateData)
         .eq("id", currentMission.id);
 
       if (error) {
@@ -334,6 +490,7 @@ export default function ModeradorPanel() {
         ...currentMission,
         status: "resolvido",
         data_resolucao: dataResolucao,
+        resolvido_por: moderadorLogado?.id,
       };
 
       // Remove de pendentes
@@ -380,6 +537,156 @@ export default function ModeradorPanel() {
     );
   }
 
+  // Tela de Login do Moderador
+  if (!moderadorLogado) {
+    return (
+      <div 
+        className="min-h-screen relative flex items-center justify-center"
+        style={{
+          backgroundImage: `url(${brazilataBackImage})`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          backgroundAttachment: 'fixed',
+        }}
+      >
+        <div className="absolute inset-0 bg-black/50"></div>
+        <div className="relative z-10 w-full max-w-md mx-4">
+          <Card className="border-2 border-amber-400 bg-amber-50/95 backdrop-blur-sm">
+            <CardContent className="p-6 sm:p-8">
+              <div className="text-center mb-6">
+                <Factory className="h-10 w-10 text-amber-600 mx-auto mb-2" />
+                <h1 className="text-2xl font-bold text-emerald-900">Central de Missões</h1>
+                <p className="text-sm text-emerald-700 mt-1">Quem está entrando?</p>
+              </div>
+              {moderadores.length === 0 && (
+                <div className="mb-4 p-3 bg-amber-100 border border-amber-300 rounded-lg text-sm text-amber-900">
+                  Nenhum moderador cadastrado. Clique em &quot;Cadastre-se&quot; e informe a senha do ADM para criar o primeiro.
+                </div>
+              )}
+              <form onSubmit={handleLoginModerador} className="space-y-4">
+                <div className="space-y-2">
+                  <Label className="text-emerald-900">Moderador</Label>
+                  <Select value={loginModeradorId} onValueChange={(v) => { setLoginModeradorId(v); setLoginError(""); }} disabled={moderadores.length === 0}>
+                    <SelectTrigger className="bg-white border-amber-200">
+                      <SelectValue placeholder={moderadores.length === 0 ? "Cadastre-se primeiro" : "Selecione..."} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {moderadores.map((m) => (
+                        <SelectItem key={m.id} value={String(m.id)}>{m.nome}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-emerald-900">Senha</Label>
+                  <Input
+                    type="password"
+                    value={loginSenha}
+                    onChange={(e) => { setLoginSenha(e.target.value); setLoginError(""); }}
+                    placeholder="Digite sua senha"
+                    className="bg-white border-amber-200"
+                  />
+                </div>
+                {loginError && <p className="text-sm text-red-600">{loginError}</p>}
+                <Button type="submit" className="w-full bg-amber-500 hover:bg-amber-600 text-white">
+                  <LogIn className="h-4 w-4 mr-2" />
+                  Entrar
+                </Button>
+              </form>
+              <div className="mt-4 pt-4 border-t border-amber-200">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full border-amber-300 text-amber-800 hover:bg-amber-100"
+                  onClick={handleAbrirCadastro}
+                >
+                  <UserPlus className="h-4 w-4 mr-2" />
+                  Cadastre-se
+                </Button>
+              </div>
+              <div className="mt-4">
+                <Button variant="ghost" size="sm" onClick={() => navigate("/login")} className="text-emerald-700">
+                  <ArrowLeft className="h-4 w-4 mr-1" />
+                  Voltar ao Login
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Dialog Cadastro Moderador */}
+        <Dialog open={cadastroOpen} onOpenChange={setCadastroOpen}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <UserPlus className="h-5 w-5" />
+                Cadastrar Moderador
+              </DialogTitle>
+              <DialogDescription>
+                É necessária a senha do ADM para cadastrar um novo moderador.
+              </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={!cadastroAdminOk ? handleVerificarAdminCadastro : handleCadastrarModerador} className="space-y-4">
+              {!cadastroAdminOk ? (
+                <>
+                  <div className="space-y-2">
+                    <Label>Senha do ADM</Label>
+                    <Input
+                      type="password"
+                      value={cadastroAdminSenha}
+                      onChange={(e) => { setCadastroAdminSenha(e.target.value); setCadastroAdminError(false); }}
+                      placeholder="Digite a senha do administrador"
+                    />
+                    {cadastroAdminError && <p className="text-sm text-red-600">Senha incorreta.</p>}
+                  </div>
+                  <Button type="submit" className="w-full">Continuar</Button>
+                </>
+              ) : (
+                <>
+                  <div className="space-y-2">
+                    <Label>Nome do moderador</Label>
+                    <Input
+                      value={cadastroNome}
+                      onChange={(e) => setCadastroNome(e.target.value)}
+                      placeholder="Ex: João Silva"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Senha</Label>
+                    <Input
+                      type="password"
+                      value={cadastroSenha}
+                      onChange={(e) => setCadastroSenha(e.target.value)}
+                      placeholder="Mínimo 4 caracteres"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Confirmar senha</Label>
+                    <Input
+                      type="password"
+                      value={cadastroConfirmar}
+                      onChange={(e) => setCadastroConfirmar(e.target.value)}
+                      placeholder="Repita a senha"
+                    />
+                  </div>
+                  {cadastroError && <p className="text-sm text-red-600">{cadastroError}</p>}
+                  <div className="flex gap-2">
+                    <Button type="button" variant="outline" onClick={() => setCadastroAdminOk(false)}>
+                      Voltar
+                    </Button>
+                    <Button type="submit" disabled={cadastroSaving} className="flex-1">
+                      {cadastroSaving ? "Cadastrando..." : "Cadastrar"}
+                    </Button>
+                  </div>
+                </>
+              )}
+            </form>
+          </DialogContent>
+        </Dialog>
+      </div>
+    );
+  }
+
   return (
     <div 
       className="min-h-screen relative"
@@ -406,8 +713,8 @@ export default function ModeradorPanel() {
       
       {/* Conteúdo */}
       <div className="relative z-10 container mx-auto px-3 sm:px-4 py-4 sm:py-8">
-        {/* Botão Voltar */}
-        <div className="mb-4 sm:mb-6">
+        {/* Header: Voltar + Conquistas + Moderador */}
+        <div className="mb-4 sm:mb-6 flex items-center justify-between flex-wrap gap-2">
           <Button
             variant="outline"
             onClick={() => navigate("/login")}
@@ -416,6 +723,27 @@ export default function ModeradorPanel() {
             <ArrowLeft className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2" />
             Voltar
           </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setConquistasDialogOpen(true)}
+              className="border-amber-400 bg-amber-50/80 backdrop-blur-sm text-amber-800 hover:bg-amber-100 text-sm"
+            >
+              <Trophy className="h-4 w-4 mr-2" />
+              Conquistas
+            </Button>
+            <span className="text-white/90 text-sm px-2 py-1 bg-white/20 rounded">
+              {moderadorLogado.nome}
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleLogoutModerador}
+              className="text-white/80 hover:text-white text-xs"
+            >
+              Sair
+            </Button>
+          </div>
         </div>
 
         {/* Header - Título Central */}
@@ -605,15 +933,21 @@ export default function ModeradorPanel() {
           </div>
         )}
 
-        {/* Seção de Conquistas */}
-        <div className="text-center mt-8 sm:mt-12 md:mt-16">
-          <div className="flex items-center justify-center space-x-2 sm:space-x-3 mb-4 sm:mb-6">
-            <Trophy className="h-5 w-5 sm:h-6 sm:w-6 text-amber-400" />
-            <h2 className="text-xl sm:text-2xl md:text-3xl font-bold text-amber-400 drop-shadow-lg">CONQUISTAS</h2>
-            <Trophy className="h-5 w-5 sm:h-6 sm:w-6 text-amber-400" />
-          </div>
+      </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 max-w-6xl mx-auto">
+      {/* Dialog Conquistas */}
+      <Dialog open={conquistasDialogOpen} onOpenChange={setConquistasDialogOpen}>
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Trophy className="h-6 w-6 text-amber-500" />
+              Conquistas de {moderadorLogado?.nome}
+            </DialogTitle>
+            <DialogDescription>
+              Resolva divergências para desbloquear as conquistas. Você resolveu {resolvidasCount} até agora.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
             {conquistas.map((conquista) => {
               const Icon = conquista.icon;
               return (
@@ -622,32 +956,40 @@ export default function ModeradorPanel() {
                   className={`border-2 ${
                     conquista.desbloqueada
                       ? "border-amber-400 bg-amber-50/95"
-                      : "border-gray-400 bg-gray-800/50"
-                  } backdrop-blur-sm`}
+                      : "border-gray-300 bg-gray-100"
+                  }`}
                 >
-                  <CardContent className="p-6 text-center">
-                    <div className={`mb-4 ${conquista.desbloqueada ? "text-amber-600" : "text-gray-500"}`}>
-                      <Icon className="h-12 w-12 mx-auto" />
+                  <CardContent className="p-4 text-center">
+                    <div
+                      className={`mb-3 mx-auto w-14 h-14 flex items-center justify-center ${
+                        conquista.desbloqueada
+                          ? "text-amber-600"
+                          : "opacity-40 grayscale"
+                      }`}
+                    >
+                      <Icon className="h-12 w-12" />
                     </div>
-                    <div className={`font-bold mb-2 ${conquista.desbloqueada ? "text-emerald-900" : "text-gray-400"}`}>
+                    <div className={`font-bold mb-1 ${conquista.desbloqueada ? "text-emerald-900" : "text-gray-500"}`}>
                       {conquista.nome}
                     </div>
-                    <div className={`text-sm mb-3 ${conquista.desbloqueada ? "text-emerald-700" : "text-gray-500"}`}>
+                    <div className={`text-xs mb-2 ${conquista.desbloqueada ? "text-emerald-700" : "text-gray-400"}`}>
                       {conquista.descricao}
                     </div>
-                    <div className={`text-lg font-bold ${conquista.desbloqueada ? "text-amber-600" : "text-gray-600"}`}>
-                      {conquista.objetivo}x
+                    <div className={`text-sm font-bold ${conquista.desbloqueada ? "text-amber-600" : "text-gray-400"}`}>
+                      Objetivo: {conquista.objetivo}x
                     </div>
-                    {conquista.desbloqueada && (
+                    {conquista.desbloqueada ? (
                       <Badge className="mt-2 bg-emerald-600 text-white">Desbloqueada!</Badge>
+                    ) : (
+                      <span className="text-xs text-gray-400">Em modo silhueta até cumprir</span>
                     )}
                   </CardContent>
                 </Card>
               );
             })}
           </div>
-        </div>
-      </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Dialog com Detalhes das Divergências do Backup */}
       <Dialog open={backupDialogOpen} onOpenChange={setBackupDialogOpen}>
