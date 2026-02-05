@@ -21,7 +21,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Warehouse, Printer, Loader2, ScanLine, MapPin, ArrowLeft, Trash2, Copy, Package, Box, Search, BarChart3, Clock, Plus, Pencil, Filter, Camera } from "lucide-react";
-import { Html5Qrcode } from "html5-qrcode";
+import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import imgHibrido from "@/imagem/hibrido.png";
 
 function isMobileDevice() {
@@ -80,13 +80,15 @@ export default function AlmoxarifadoPage() {
         setScannerLoading(false);
         return;
       }
-      const html5QrCode = new Html5Qrcode(elementId);
+      const html5QrCode = new Html5Qrcode(elementId, {
+        formatsToSupport: [Html5QrcodeSupportedFormats.DATA_MATRIX],
+        verbose: false,
+      });
       scannerRef.current = html5QrCode;
-      const isMobileView = window.innerWidth < 768;
       const config = {
         fps: 10,
-        qrbox: isMobileView ? { width: 250, height: 150 } : { width: 280, height: 120 },
-        aspectRatio: isMobileView ? 1.333 : 1.0,
+        qrbox: { width: 220, height: 220 },
+        aspectRatio: 1.0,
         disableFlip: false,
       };
       html5QrCode
@@ -615,7 +617,7 @@ export default function AlmoxarifadoPage() {
                 Bipagem de Código
               </CardTitle>
               <CardDescription className="text-emerald-700">
-                Escaneie ou digite o código de barras
+                Escaneie o Data Matrix ou digite o código
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -623,7 +625,7 @@ export default function AlmoxarifadoPage() {
                 <div className="relative flex-1 min-w-0">
                   <Input
                     ref={bipagemInputRef}
-                    placeholder="Código de barras..."
+                    placeholder="Código (Data Matrix ou digite)..."
                     value={bipagemInput}
                     onChange={(e) => setBipagemInput(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && buscarPorBipagem(bipagemInput)}
@@ -637,7 +639,7 @@ export default function AlmoxarifadoPage() {
                     variant="outline"
                     className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-10 border-emerald-300 text-emerald-700 hover:bg-emerald-100"
                     onClick={openScanner}
-                    title="Bipar pela câmera"
+                    title="Ler Data Matrix pela câmera"
                   >
                     <Camera className="h-5 w-5" />
                   </Button>
@@ -653,7 +655,7 @@ export default function AlmoxarifadoPage() {
               {isMobile && (
                 <p className="text-xs text-emerald-600 mt-2 flex items-center gap-1">
                   <Camera className="h-3.5 w-3.5" />
-                  Toque no campo ou no ícone da câmera para bipar pelo celular
+                  Toque no campo ou no ícone da câmera para ler Data Matrix pelo celular
                 </p>
               )}
               {bipagemResult === null && !bipagemLoading && (
@@ -718,7 +720,7 @@ export default function AlmoxarifadoPage() {
                 </div>
               )}
               {bipagemResult === undefined && !bipagemLoading && (
-                <p className="text-xs text-emerald-600">Posicione o cursor no campo e bipe a etiqueta.</p>
+                <p className="text-xs text-emerald-600">Posicione o cursor no campo e escaneie o Data Matrix da etiqueta.</p>
               )}
             </CardContent>
           </Card>
@@ -1004,7 +1006,7 @@ export default function AlmoxarifadoPage() {
               className="bg-emerald-600 hover:bg-emerald-700 w-full justify-center"
             >
               <Camera className="h-5 w-5 mr-2" />
-              Bipar pela câmera
+              Ler Data Matrix pela câmera
             </Button>
             <Button
               variant="outline"
@@ -1024,9 +1026,9 @@ export default function AlmoxarifadoPage() {
       <Dialog open={scannerOpen} onOpenChange={(open) => { if (!open) { setScannerOpen(false); setScannerError(null); setScannerRetry(0); } }}>
         <DialogContent className="sm:max-w-lg p-0 overflow-hidden bg-black">
           <DialogHeader className="p-4 pb-0">
-            <DialogTitle className="text-white">Bipar código de barras</DialogTitle>
+            <DialogTitle className="text-white">Ler Data Matrix</DialogTitle>
             <DialogDescription className="text-emerald-200">
-              {scannerLoading ? "Solicitando permissão da câmera..." : scannerError ? "Corrija o problema abaixo" : "Aponte a câmera para o código de barras"}
+              {scannerLoading ? "Solicitando permissão da câmera..." : scannerError ? "Corrija o problema abaixo" : "Aponte a câmera para o Data Matrix"}
             </DialogDescription>
           </DialogHeader>
           <div className="p-4">
