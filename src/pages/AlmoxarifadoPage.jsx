@@ -104,7 +104,8 @@ export default function AlmoxarifadoPage() {
             if (scannerMode === "cadastrar") {
               preencherFormularioDoDataMatrix(decodedText);
             } else {
-              buscarPorBipagem(decodedText);
+              const codigoBusca = parseDataMatrixParaBusca(decodedText);
+              buscarPorBipagem(codigoBusca || decodedText);
             }
           },
           () => {}
@@ -156,23 +157,32 @@ export default function AlmoxarifadoPage() {
     setScannerOpen(true);
   }
 
+  function parseDataMatrixParaBusca(decodedText) {
+    const raw = (decodedText || "").trim();
+    if (raw.length >= 5) return raw.substring(0, 5);
+    return raw || null;
+  }
+
   function preencherFormularioDoDataMatrix(decodedText) {
-    const parts = (decodedText || "").trim().split("|");
-    if (parts.length >= 4) {
-      const [codItem, lote, desc, saldo] = parts;
+    const raw = (decodedText || "").trim();
+    if (raw.length >= 25) {
+      const lote = raw.substring(0, 5);
+      const item = raw.substring(5, 15);
+      const saldoStr = raw.substring(15, 25);
+      const saldoNum = parseInt(saldoStr, 10);
+      const saldo = isNaN(saldoNum) ? "" : String(Math.round(saldoNum / 10000));
       setAlmoxarifadoForm((f) => ({
         ...f,
-        codigo_barras: (lote || "").trim(),
-        codigo_item: (codItem || "").trim(),
-        descricao: (desc || "").trim(),
-        saldo_caixa: (saldo || "").trim(),
+        codigo_barras: lote,
+        codigo_item: item,
+        descricao: item || f.descricao,
+        saldo_caixa: saldo,
       }));
-    } else {
-      const cod = decodedText?.trim() || "";
+    } else if (raw.length > 0) {
       setAlmoxarifadoForm((f) => ({
         ...f,
-        codigo_barras: cod || f.codigo_barras,
-        codigo_item: cod || f.codigo_item,
+        codigo_barras: raw.substring(0, 5) || f.codigo_barras,
+        codigo_item: raw.substring(5, 15) || f.codigo_item,
       }));
     }
     cadastrarCardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
