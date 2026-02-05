@@ -20,7 +20,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Warehouse, Printer, Loader2, ScanLine, MapPin, ArrowLeft, Trash2, Copy, Package, Box, Search, BarChart3, Clock, Plus, Pencil, Filter, Camera } from "lucide-react";
+import { Warehouse, Printer, Loader2, ScanLine, MapPin, ArrowLeft, Trash2, Copy, Package, Box, Search, BarChart3, Clock, Plus, Pencil, Filter, Camera, Tag } from "lucide-react";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import imgHibrido from "@/imagem/hibrido.png";
 
@@ -63,6 +63,13 @@ export default function AlmoxarifadoPage() {
   const [bipagemChoiceOpen, setBipagemChoiceOpen] = useState(false);
   const scannerRef = useRef(null);
   const bipagemInputRef = useRef(null);
+  const [rotulos, setRotulos] = useState([]);
+  const [rotulosLoading, setRotulosLoading] = useState(false);
+  const [rotulosDialogOpen, setRotulosDialogOpen] = useState(false);
+  const [novoRotuloCodigo, setNovoRotuloCodigo] = useState("");
+  const [novoRotuloDescricao, setNovoRotuloDescricao] = useState("");
+  const [rotuloSaving, setRotuloSaving] = useState(false);
+  const [rotuloDeletando, setRotuloDeletando] = useState(null);
 
   useEffect(() => {
     setIsMobile(isMobileDevice());
@@ -158,40 +165,69 @@ export default function AlmoxarifadoPage() {
   }
 
   function parseDataMatrixParaBusca(decodedText) {
-    const raw = (decodedText || "").replace(/\s/g, "").trim();
-    if (raw.length >= 5) return raw.substring(0, 5);
-    return raw || null;
+    const { lote } = parseDataMatrixCampos(decodedText);
+    return lote || null;
+  }
+
+  function parseDataMatrixCampos(decodedText) {
+    const raw = (decodedText || "").trim();
+    const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const linha1 = (lines[0] || "").split(/\s+/).filter(Boolean);
+    const lote = linha1[0] || "";
+    const item = linha1[1] || linha1[0] || "";
+    const saldoStr = (lines[1] || "").replace(/\s/g, "");
+    const saldoNum = parseInt(saldoStr, 10);
+    const saldo = isNaN(saldoNum) ? "" : String(Math.round(saldoNum / 10000));
+    return { lote, item, saldo };
+  }
+
+  async function cadastrarRotulo() {
+    const cod = novoRotuloCodigo?.trim().toUpperCase();
+    const desc = novoRotuloDescricao?.trim();
+    if (!cod || !desc || !supabase) return;
+    setRotuloSaving(true);
+    try {
+      const { error } = await supabase.from("almoxarifado_rotulos").upsert(
+        { codigo: cod, descricao: desc },
+        { onConflict: "codigo" }
+      );
+      if (error) throw error;
+      setNovoRotuloCodigo("");
+      setNovoRotuloDescricao("");
+      const { data } = await supabase.from("almoxarifado_rotulos").select("id, codigo, descricao").order("codigo");
+      setRotulos(data || []);
+    } catch (err) {
+      console.error("Erro ao cadastrar rótulo:", err);
+      alert("Erro ao cadastrar. Verifique se o código já existe.");
+    } finally {
+      setRotuloSaving(false);
+    }
+  }
+
+  async function deletarRotulo(id) {
+    if (!supabase || !window.confirm("Excluir este rótulo?")) return;
+    setRotuloDeletando(id);
+    try {
+      const { error } = await supabase.from("almoxarifado_rotulos").delete().eq("id", id);
+      if (error) throw error;
+      setRotulos((prev) => prev.filter((r) => r.id !== id));
+    } catch (err) {
+      console.error("Erro ao deletar rótulo:", err);
+    } finally {
+      setRotuloDeletando(null);
+    }
   }
 
   function preencherFormularioDoDataMatrix(decodedText) {
-    const raw = (decodedText || "").replace(/\s/g, "").trim();
-    if (raw.length >= 25) {
-      const lote = raw.substring(0, 5);
-      const item = raw.substring(5, 15);
-      const saldoStr = raw.substring(15, 25);
-      const saldoNum = parseInt(saldoStr, 10);
-      const saldo = isNaN(saldoNum) ? "" : String(Math.round(saldoNum / 10000));
+    const { lote, item, saldo } = parseDataMatrixCampos(decodedText);
+    if (lote || item || saldo) {
+      const descricao = item ? getDescricaoByItem(item) : "";
       setAlmoxarifadoForm((f) => ({
         ...f,
-        codigo_barras: lote,
-        codigo_item: item,
-        descricao: item || f.descricao,
-        saldo_caixa: saldo,
-      }));
-    } else if (raw.length >= 15) {
-      const lote = raw.substring(0, 5);
-      const item = raw.substring(5, Math.min(15, raw.length));
-      setAlmoxarifadoForm((f) => ({
-        ...f,
-        codigo_barras: lote,
-        codigo_item: item,
-        descricao: item || f.descricao,
-      }));
-    } else if (raw.length > 0) {
-      setAlmoxarifadoForm((f) => ({
-        ...f,
-        codigo_barras: raw.substring(0, 5) || f.codigo_barras,
-        codigo_item: raw.substring(5, 15) || f.codigo_item,
+        codigo_barras: lote || f.codigo_barras,
+        codigo_item: item || f.codigo_item,
+        descricao: descricao || item || f.descricao,
+        saldo_caixa: saldo || f.saldo_caixa,
       }));
     }
     cadastrarCardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -222,6 +258,47 @@ export default function AlmoxarifadoPage() {
     window.addEventListener("message", handlePrintZpl);
     return () => window.removeEventListener("message", handlePrintZpl);
   }, []);
+
+  useEffect(() => {
+    if (!supabase || linha !== "Híbrido") return;
+    async function loadRotulos() {
+      setRotulosLoading(true);
+      try {
+        const { data, error } = await supabase
+          .from("almoxarifado_rotulos")
+          .select("id, codigo, descricao")
+          .order("codigo");
+        if (error) throw error;
+        setRotulos(data || []);
+      } catch (err) {
+        console.error("Erro ao carregar rótulos:", err);
+        setRotulos([]);
+      } finally {
+        setRotulosLoading(false);
+      }
+    }
+    loadRotulos();
+  }, [supabase, linha]);
+
+  function extrairCodigoRotulo(item) {
+    if (!item || item.length < 7) return item;
+    return item.substring(3, 7);
+  }
+
+  function getDescricaoByItem(item) {
+    const codigo = extrairCodigoRotulo(item);
+    const r = rotulos.find((x) => x.codigo?.toUpperCase() === codigo?.toUpperCase());
+    return r?.descricao || "";
+  }
+
+  useEffect(() => {
+    const item = almoxarifadoForm.codigo_item?.trim();
+    if (!item) return;
+    const desc = getDescricaoByItem(item);
+    if (desc) {
+      setAlmoxarifadoForm((f) => ({ ...f, descricao: desc }));
+    }
+  }, [almoxarifadoForm.codigo_item, rotulos]);
 
   useEffect(() => {
     if (!supabase || linha !== "Híbrido") return;
@@ -791,15 +868,26 @@ export default function AlmoxarifadoPage() {
                     Adicione um novo lote ao estoque
                   </CardDescription>
                 </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={openScannerForCadastrar}
-                  className="border-emerald-400 text-emerald-700 hover:bg-emerald-50 shrink-0"
-                >
-                  <Camera className="h-4 w-4 mr-2" />
-                  Ler Data Matrix e preencher
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={openScannerForCadastrar}
+                    className="border-emerald-400 text-emerald-700 hover:bg-emerald-50 shrink-0"
+                  >
+                    <Camera className="h-4 w-4 mr-2" />
+                    Ler Data Matrix e preencher
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setRotulosDialogOpen(true)}
+                    className="border-amber-400 text-amber-700 hover:bg-amber-50 shrink-0"
+                  >
+                    <Tag className="h-4 w-4 mr-2" />
+                    Cadastrar Rótulos
+                  </Button>
+                </div>
               </div>
             </CardHeader>
             <CardContent>
@@ -1056,6 +1144,79 @@ export default function AlmoxarifadoPage() {
           </Card>
         </div>
       </main>
+
+      {/* Dialog: Cadastrar Rótulos (código -> descrição) */}
+      <Dialog open={rotulosDialogOpen} onOpenChange={setRotulosDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-emerald-900 flex items-center gap-2">
+              <Tag className="h-5 w-5 text-emerald-600" />
+              Cadastrar Rótulos / Descrições
+            </DialogTitle>
+            <DialogDescription className="text-emerald-700">
+              Cadastre o código do rótulo (ex: E092, C976) e a descrição. Quando o item aparecer no cadastro, a descrição será preenchida automaticamente.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label className="text-emerald-900 text-sm">Código (ex: E092)</Label>
+                <Input
+                  placeholder="E092"
+                  value={novoRotuloCodigo}
+                  onChange={(e) => setNovoRotuloCodigo(e.target.value.toUpperCase())}
+                  className="border-emerald-200"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-emerald-900 text-sm">Descrição</Label>
+                <Input
+                  placeholder="Nome do produto"
+                  value={novoRotuloDescricao}
+                  onChange={(e) => setNovoRotuloDescricao(e.target.value)}
+                  className="border-emerald-200"
+                />
+              </div>
+            </div>
+            <Button
+              onClick={cadastrarRotulo}
+              disabled={rotuloSaving || !novoRotuloCodigo?.trim() || !novoRotuloDescricao?.trim()}
+              className="bg-emerald-600 hover:bg-emerald-700 w-full"
+            >
+              {rotuloSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4 mr-2" />}
+              Adicionar Rótulo
+            </Button>
+            <div className="border-t border-emerald-200 pt-3">
+              <p className="text-xs font-medium text-emerald-800 mb-2">Rótulos cadastrados ({rotulos.length})</p>
+              {rotulosLoading ? (
+                <p className="text-sm text-emerald-600">Carregando...</p>
+              ) : rotulos.length === 0 ? (
+                <p className="text-sm text-emerald-600">Nenhum rótulo cadastrado.</p>
+              ) : (
+                <div className="max-h-40 overflow-y-auto space-y-1">
+                  {rotulos.map((r) => (
+                    <div key={r.id} className="flex items-center justify-between gap-2 py-1.5 px-2 rounded bg-emerald-50 border border-emerald-200">
+                      <div>
+                        <span className="font-mono font-semibold text-emerald-900">{r.codigo}</span>
+                        <span className="text-emerald-700 ml-2">{r.descricao}</span>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 w-7 p-0 text-red-600 hover:bg-red-50"
+                        onClick={() => deletarRotulo(r.id)}
+                        disabled={rotuloDeletando === r.id}
+                      >
+                        {rotuloDeletando === r.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Trash2 className="h-3 w-3" />}
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Dialog: Escolha no mobile (Digitar ou Bipar pela câmera) */}
       <Dialog open={bipagemChoiceOpen} onOpenChange={setBipagemChoiceOpen}>

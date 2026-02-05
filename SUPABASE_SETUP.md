@@ -292,6 +292,47 @@ ALTER COLUMN linha SET NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_rotulos_linha ON rotulos(linha);
 ```
 
+### Tabela `almoxarifado_rotulos` (Rótulos/Descrições do Item - Almoxarifado)
+
+Crie a tabela para cadastro de rótulos (código do item como E092, C976) com suas descrições:
+
+```sql
+CREATE TABLE IF NOT EXISTS almoxarifado_rotulos (
+  id BIGSERIAL PRIMARY KEY,
+  codigo TEXT NOT NULL UNIQUE,
+  descricao TEXT NOT NULL,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_almoxarifado_rotulos_codigo ON almoxarifado_rotulos(codigo);
+```
+
+**Configurar Row Level Security (RLS):**
+
+```sql
+ALTER TABLE almoxarifado_rotulos ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Permitir leitura almoxarifado_rotulos"
+ON almoxarifado_rotulos FOR SELECT TO authenticated USING (true);
+CREATE POLICY "Permitir leitura almoxarifado_rotulos anon"
+ON almoxarifado_rotulos FOR SELECT TO anon USING (true);
+
+CREATE POLICY "Permitir inserção almoxarifado_rotulos"
+ON almoxarifado_rotulos FOR INSERT TO authenticated WITH CHECK (true);
+CREATE POLICY "Permitir inserção almoxarifado_rotulos anon"
+ON almoxarifado_rotulos FOR INSERT TO anon WITH CHECK (true);
+
+CREATE POLICY "Permitir atualização almoxarifado_rotulos"
+ON almoxarifado_rotulos FOR UPDATE TO authenticated USING (true) WITH CHECK (true);
+CREATE POLICY "Permitir atualização almoxarifado_rotulos anon"
+ON almoxarifado_rotulos FOR UPDATE TO anon USING (true) WITH CHECK (true);
+
+CREATE POLICY "Permitir deleção almoxarifado_rotulos"
+ON almoxarifado_rotulos FOR DELETE TO authenticated USING (true);
+CREATE POLICY "Permitir deleção almoxarifado_rotulos anon"
+ON almoxarifado_rotulos FOR DELETE TO anon USING (true);
+```
+
 ### Tabela `almoxarifado_labels` (Labels do Almoxarifado - Híbrido)
 
 Crie a tabela para rótulos/etiquetas no padrão BRASILATA (bipagem + localização):
