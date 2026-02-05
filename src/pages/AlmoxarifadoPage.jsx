@@ -165,12 +165,25 @@ export default function AlmoxarifadoPage() {
   }
 
   function parseDataMatrixParaBusca(decodedText) {
-    const { lote } = parseDataMatrixCampos(decodedText);
-    return lote || null;
+    const raw = (decodedText || "").trim();
+    if (raw.includes("|")) {
+      const parts = raw.split("|").map((p) => p.trim()).filter(Boolean);
+      return parts[0] || null;
+    }
+    const { lote, item } = parseDataMatrixCampos(decodedText);
+    return lote || item || null;
   }
 
   function parseDataMatrixCampos(decodedText) {
     const raw = (decodedText || "").trim();
+    if (raw.includes("|")) {
+      const parts = raw.split("|").map((p) => p.trim()).filter(Boolean);
+      return {
+        lote: parts[1] || "",
+        item: parts[0] || "",
+        saldo: parts[3] || "",
+      };
+    }
     const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
     const linha1 = (lines[0] || "").split(/\s+/).filter(Boolean);
     const lote = linha1[0] || "";
@@ -374,13 +387,22 @@ export default function AlmoxarifadoPage() {
     if (!codigo?.trim() || !supabase) return;
     setBipagemLoading(true);
     setBipagemResult(undefined);
+    const cod = codigo.trim();
     try {
-      const { data, error } = await supabase
+      let { data, error } = await supabase
         .from("almoxarifado_labels")
         .select("id, tipo, lote_id, codigo_barras, codigo_item, descricao, saldo_caixa, local_atual, localizacao_rua")
-        .eq("codigo_barras", codigo.trim())
+        .eq("codigo_barras", cod)
         .maybeSingle();
       if (error) throw error;
+      if (!data) {
+        const res = await supabase
+          .from("almoxarifado_labels")
+          .select("id, tipo, lote_id, codigo_barras, codigo_item, descricao, saldo_caixa, local_atual, localizacao_rua")
+          .eq("codigo_item", cod)
+          .limit(1);
+        if (!res.error && res.data?.length) data = res.data[0];
+      }
       setBipagemResult(data ?? null);
       setBipagemInput("");
       setEstornoQtd("");
@@ -431,7 +453,7 @@ export default function AlmoxarifadoPage() {
         tipo: "caixa",
         lote_id: loteId,
         codigo_barras: codBarras,
-        codigo_item: codBarras,
+        codigo_item: lote.codigo_item || lote.codigo_barras || codBarras,
         descricao: lote.descricao,
         saldo_caixa: qtd,
         local_atual: "almoxarifado",
@@ -517,14 +539,15 @@ export default function AlmoxarifadoPage() {
   function gerarZPL(label) {
     const desc = (label.descricao || "").trim();
     const saldo = String(label.saldo_caixa ?? 0);
-    const codItem = (label.codigo_item || label.codigo_barras || `L${label.id}`).substring(0, 30);
+    const displayItem = (label.codigo_item || label.codigo_barras || `L${label.id}`).substring(0, 30);
     const lote = label.tipo === "caixa" && label.lote_id ? String(label.lote_id) : (label.codigo_barras || String(label.id)).substring(0, 20);
+    const codItemDataMatrix = label.tipo === "caixa" ? (label.codigo_barras || displayItem) : displayItem;
     const deposito = (label.localizacao_rua || "EPM").substring(0, 25);
     const now = new Date();
     const data = now.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit" });
     const hora = now.toLocaleTimeString("pt-BR", { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
     const descCurta = desc.substring(0, 18);
-    const qrData = `${codItem}|${lote}|${descCurta}|${saldo}`;
+    const qrData = `${codItemDataMatrix}|${lote}|${descCurta}|${saldo}`;
     return `^XA
 ^PW812
 ^LL1218
@@ -533,7 +556,7 @@ export default function AlmoxarifadoPage() {
 ^FO550,20^A0N,28,28^FDDATA:${data}^FS
 ^FO550,50^A0N,28,28^FDHORA:${hora}^FS
 ^FO30,80^GB752,48,48^FS
-^FO35,88^A0N,36,36^FR^FDITEM: ${codItem}^FS
+^FO35,88^A0N,36,36^FR^FDITEM: ${displayItem}^FS
 ^FO30,140^A0N,36,36^FDLOTE:${lote}^FS
 ^FO30,185^GB752,2,2^FS
 ^FO166,200^BXN,18,120,,,,@^FD${qrData}^FS
@@ -587,10 +610,11 @@ export default function AlmoxarifadoPage() {
     const now = new Date();
     const data = now.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit" });
     const hora = now.toLocaleTimeString("pt-BR", { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
-    const codItem = label.codigo_item || label.codigo_barras || `L${label.id}`;
+    const displayItem = label.codigo_item || label.codigo_barras || `L${label.id}`;
     const lote = label.tipo === "caixa" && label.lote_id ? String(label.lote_id) : (label.codigo_barras || String(label.id));
     const deposito = label.localizacao_rua || "EPM";
-    const qrData = `${codItem}|${lote}|${label.descricao}|${label.saldo_caixa}`;
+    const codItemDataMatrix = label.tipo === "caixa" ? (label.codigo_barras || displayItem) : displayItem;
+    const qrData = `${codItemDataMatrix}|${lote}|${label.descricao}|${label.saldo_caixa}`;
     const dmUrl = gerarDataMatrixUrl(qrData);
     const zplEsc = (zpl || "").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     printWindow.document.write(`
@@ -620,7 +644,7 @@ export default function AlmoxarifadoPage() {
             </div>
           </div>
           <div class="item-bar" style="padding:10px 12px;margin-bottom:8px;">
-            <strong style="font-size:18px;">ITEM: ${codItem}</strong>
+            <strong style="font-size:18px;">ITEM: ${displayItem}</strong>
           </div>
           <p style="font-size:18px;font-weight:bold;margin:8px 0;">LOTE: ${lote}</p>
           <hr style="border:none;border-top:2px solid #000;margin:8px 0;" />
