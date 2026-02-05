@@ -1,5 +1,5 @@
 import { useSearchParams, Link } from "react-router-dom";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,8 +13,23 @@ import {
 } from "@/components/ui/select";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { Warehouse, Printer, Loader2, ScanLine, MapPin, ArrowLeft, Trash2, Copy, Package, Box, Search, BarChart3, Clock, Plus, Pencil, Filter } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Warehouse, Printer, Loader2, ScanLine, MapPin, ArrowLeft, Trash2, Copy, Package, Box, Search, BarChart3, Clock, Plus, Pencil, Filter, Camera } from "lucide-react";
+import { Html5Qrcode } from "html5-qrcode";
 import imgHibrido from "@/imagem/hibrido.png";
+
+function isMobileDevice() {
+  if (typeof window === "undefined") return false;
+  return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
+    || window.innerWidth < 768
+    || ("ontouchstart" in window);
+}
 
 export default function AlmoxarifadoPage() {
   const [params] = useSearchParams();
@@ -38,6 +53,62 @@ export default function AlmoxarifadoPage() {
   const [estornando, setEstornando] = useState(false);
   const [abaAtiva, setAbaAtiva] = useState("lotes");
   const [buscaLista, setBuscaLista] = useState("");
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [scannerError, setScannerError] = useState(null);
+  const [isMobile, setIsMobile] = useState(false);
+  const [bipagemChoiceOpen, setBipagemChoiceOpen] = useState(false);
+  const scannerRef = useRef(null);
+  const bipagemInputRef = useRef(null);
+
+  useEffect(() => {
+    setIsMobile(isMobileDevice());
+  }, []);
+
+  useEffect(() => {
+    if (!scannerOpen) return;
+    setScannerError(null);
+    const elementId = "bipagem-scanner";
+    const html5QrCode = new Html5Qrcode(elementId);
+    scannerRef.current = html5QrCode;
+    const config = {
+      fps: 10,
+      qrbox: { width: 280, height: 120 },
+      aspectRatio: 1.0,
+    };
+    html5QrCode
+      .start(
+        { facingMode: "environment" },
+        config,
+        (decodedText) => {
+          html5QrCode.stop().catch(() => {});
+          scannerRef.current = null;
+          setScannerOpen(false);
+          buscarPorBipagem(decodedText);
+        },
+        () => {}
+      )
+      .catch((err) => {
+        console.error("Erro ao iniciar câmera:", err);
+        setScannerError(err?.message || "Não foi possível acessar a câmera. Verifique as permissões.");
+      });
+    return () => {
+      if (scannerRef.current) {
+        scannerRef.current.stop().catch(() => {});
+        scannerRef.current.clear().catch(() => {});
+      }
+    };
+  }, [scannerOpen]);
+
+  function handleBipagemInputClick() {
+    if (isMobile) {
+      setBipagemChoiceOpen(true);
+    }
+  }
+
+  function openScanner() {
+    setBipagemChoiceOpen(false);
+    setScannerOpen(true);
+  }
 
   useEffect(() => {
     function handlePrintZpl(e) {
@@ -517,14 +588,28 @@ export default function AlmoxarifadoPage() {
             </CardHeader>
             <CardContent>
               <div className="flex flex-col sm:flex-row gap-2">
-                <Input
-                  placeholder="Código de barras..."
-                  value={bipagemInput}
-                  onChange={(e) => setBipagemInput(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && buscarPorBipagem(bipagemInput)}
-                  className="border-emerald-300 flex-1 min-w-0 focus:border-emerald-500 focus:ring-emerald-200"
-                  autoComplete="off"
-                />
+                <div className="relative flex-1 min-w-0">
+                  <Input
+                    ref={bipagemInputRef}
+                    placeholder="Código de barras..."
+                    value={bipagemInput}
+                    onChange={(e) => setBipagemInput(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && buscarPorBipagem(bipagemInput)}
+                    onClick={handleBipagemInputClick}
+                    className="border-emerald-300 flex-1 min-w-0 focus:border-emerald-500 focus:ring-emerald-200 pr-12"
+                    autoComplete="off"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-10 border-emerald-300 text-emerald-700 hover:bg-emerald-100"
+                    onClick={openScanner}
+                    title="Bipar pela câmera"
+                  >
+                    <Camera className="h-5 w-5" />
+                  </Button>
+                </div>
                 <Button
                   onClick={() => buscarPorBipagem(bipagemInput)}
                   disabled={bipagemLoading || !bipagemInput?.trim()}
@@ -533,6 +618,12 @@ export default function AlmoxarifadoPage() {
                   {bipagemLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Search className="h-4 w-4 mr-1" /> Buscar</>}
                 </Button>
               </div>
+              {isMobile && (
+                <p className="text-xs text-emerald-600 mt-2 flex items-center gap-1">
+                  <Camera className="h-3.5 w-3.5" />
+                  Toque no campo ou no ícone da câmera para bipar pelo celular
+                </p>
+              )}
               {bipagemResult === null && !bipagemLoading && (
                 <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-3">Código não encontrado.</p>
               )}
@@ -865,6 +956,55 @@ export default function AlmoxarifadoPage() {
           </Card>
         </div>
       </main>
+
+      {/* Dialog: Escolha no mobile (Digitar ou Bipar pela câmera) */}
+      <Dialog open={bipagemChoiceOpen} onOpenChange={setBipagemChoiceOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="text-emerald-900">Como inserir o código?</DialogTitle>
+            <DialogDescription className="text-emerald-700">
+              Escolha como deseja informar o código de barras
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-2 pt-2">
+            <Button
+              onClick={openScanner}
+              className="bg-emerald-600 hover:bg-emerald-700 w-full justify-center"
+            >
+              <Camera className="h-5 w-5 mr-2" />
+              Bipar pela câmera
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setBipagemChoiceOpen(false);
+                bipagemInputRef.current?.focus();
+              }}
+              className="border-emerald-300 w-full justify-center"
+            >
+              Digitar manualmente
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog: Scanner de câmera */}
+      <Dialog open={scannerOpen} onOpenChange={(open) => { if (!open) setScannerOpen(false); }}>
+        <DialogContent className="sm:max-w-lg p-0 overflow-hidden bg-black">
+          <DialogHeader className="p-4 pb-0">
+            <DialogTitle className="text-white">Bipar código de barras</DialogTitle>
+            <DialogDescription className="text-emerald-200">
+              Aponte a câmera para o código de barras
+            </DialogDescription>
+          </DialogHeader>
+          <div className="p-4">
+            <div id="bipagem-scanner" className="rounded-lg overflow-hidden bg-black w-full min-h-[280px]" />
+            {scannerError && (
+              <p className="text-red-400 text-sm mt-2">{scannerError}</p>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
