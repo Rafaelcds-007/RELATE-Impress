@@ -175,7 +175,13 @@ export default function AlmoxarifadoPage() {
     const linha1 = (lines[0] || "").split(/\s+/).filter(Boolean);
     const lote = linha1[0] || "";
     const item = linha1[1] || linha1[0] || "";
-    const saldoStr = (lines[1] || "").replace(/\s/g, "");
+    let saldoStr = (lines[1] || "").replace(/\s/g, "");
+    if (!saldoStr && linha1[2]) saldoStr = String(linha1[2]).replace(/\s/g, "");
+    if (!saldoStr && linha1.length >= 3) saldoStr = linha1.slice(2).join("").replace(/\D/g, "");
+    if (!saldoStr) {
+      const soDigitos = raw.replace(/\D/g, "");
+      if (soDigitos.length >= 10) saldoStr = soDigitos.slice(-10);
+    }
     const saldoNum = parseInt(saldoStr, 10);
     const saldo = isNaN(saldoNum) ? "" : String(Math.round(saldoNum / 10000));
     return { lote, item, saldo };
@@ -517,7 +523,8 @@ export default function AlmoxarifadoPage() {
     const now = new Date();
     const data = now.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit" });
     const hora = now.toLocaleTimeString("pt-BR", { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
-    const qrData = `${codItem}|${lote}|${desc}|${saldo}`;
+    const descCurta = desc.substring(0, 18);
+    const qrData = `${codItem}|${lote}|${descCurta}|${saldo}`;
     return `^XA
 ^PW812
 ^LL1218
@@ -529,13 +536,13 @@ export default function AlmoxarifadoPage() {
 ^FO35,88^A0N,36,36^FR^FDITEM: ${codItem}^FS
 ^FO30,140^A0N,36,36^FDLOTE:${lote}^FS
 ^FO30,185^GB752,2,2^FS
-^FO166,200^BXN,28,200,,,,@^FD${qrData}^FS
-^FO30,885^GB752,2,2^FS
-^FO30,900^A0N,28,28^FDDESCRICAO:^FS
-^FO30,930^A0N,32,32^FD${desc}^FS
-^FO30,995^GB752,2,2^FS
-^FO30,1010^A0N,28,28^FDDEPOSITO: ${deposito}^FS
-^FO500,1010^A0N,28,28^FDQtde: ${saldo},00 F^FS
+^FO166,200^BXN,18,120,,,,@^FD${qrData}^FS
+^FO30,600^GB752,2,2^FS
+^FO30,615^A0N,28,28^FDDESCRICAO:^FS
+^FO30,645^A0N,32,32^FD${desc}^FS
+^FO30,710^GB752,2,2^FS
+^FO30,725^A0N,28,28^FDDEPOSITO: ${deposito}^FS
+^FO500,725^A0N,28,28^FDQtde: ${saldo},00 F^FS
 ^XZ`;
   }
 
