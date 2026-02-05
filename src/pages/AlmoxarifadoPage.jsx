@@ -158,13 +158,13 @@ export default function AlmoxarifadoPage() {
   }
 
   function parseDataMatrixParaBusca(decodedText) {
-    const raw = (decodedText || "").trim();
+    const raw = (decodedText || "").replace(/\s/g, "").trim();
     if (raw.length >= 5) return raw.substring(0, 5);
     return raw || null;
   }
 
   function preencherFormularioDoDataMatrix(decodedText) {
-    const raw = (decodedText || "").trim();
+    const raw = (decodedText || "").replace(/\s/g, "").trim();
     if (raw.length >= 25) {
       const lote = raw.substring(0, 5);
       const item = raw.substring(5, 15);
@@ -177,6 +177,15 @@ export default function AlmoxarifadoPage() {
         codigo_item: item,
         descricao: item || f.descricao,
         saldo_caixa: saldo,
+      }));
+    } else if (raw.length >= 15) {
+      const lote = raw.substring(0, 5);
+      const item = raw.substring(5, Math.min(15, raw.length));
+      setAlmoxarifadoForm((f) => ({
+        ...f,
+        codigo_barras: lote,
+        codigo_item: item,
+        descricao: item || f.descricao,
       }));
     } else if (raw.length > 0) {
       setAlmoxarifadoForm((f) => ({
