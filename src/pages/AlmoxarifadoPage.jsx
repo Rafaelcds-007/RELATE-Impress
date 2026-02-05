@@ -54,9 +54,11 @@ export default function AlmoxarifadoPage() {
   const [abaAtiva, setAbaAtiva] = useState("lotes");
   const [buscaLista, setBuscaLista] = useState("");
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [scannerMode, setScannerMode] = useState("buscar");
   const [scannerError, setScannerError] = useState(null);
   const [scannerLoading, setScannerLoading] = useState(false);
   const [scannerRetry, setScannerRetry] = useState(0);
+  const cadastrarCardRef = useRef(null);
   const [isMobile, setIsMobile] = useState(false);
   const [bipagemChoiceOpen, setBipagemChoiceOpen] = useState(false);
   const scannerRef = useRef(null);
@@ -99,7 +101,11 @@ export default function AlmoxarifadoPage() {
             html5QrCode.stop().catch(() => {});
             scannerRef.current = null;
             setScannerOpen(false);
-            buscarPorBipagem(decodedText);
+            if (scannerMode === "cadastrar") {
+              preencherFormularioDoDataMatrix(decodedText);
+            } else {
+              buscarPorBipagem(decodedText);
+            }
           },
           () => {}
         )
@@ -131,7 +137,7 @@ export default function AlmoxarifadoPage() {
       }
       setScannerLoading(false);
     };
-  }, [scannerOpen, scannerRetry]);
+  }, [scannerOpen, scannerRetry, scannerMode]);
 
   function handleBipagemInputClick() {
     if (isMobile) {
@@ -141,7 +147,35 @@ export default function AlmoxarifadoPage() {
 
   function openScanner() {
     setBipagemChoiceOpen(false);
+    setScannerMode("buscar");
     setScannerOpen(true);
+  }
+
+  function openScannerForCadastrar() {
+    setScannerMode("cadastrar");
+    setScannerOpen(true);
+  }
+
+  function preencherFormularioDoDataMatrix(decodedText) {
+    const parts = (decodedText || "").trim().split("|");
+    if (parts.length >= 4) {
+      const [codItem, lote, desc, saldo] = parts;
+      setAlmoxarifadoForm((f) => ({
+        ...f,
+        codigo_barras: (lote || "").trim(),
+        codigo_item: (codItem || "").trim(),
+        descricao: (desc || "").trim(),
+        saldo_caixa: (saldo || "").trim(),
+      }));
+    } else {
+      const cod = decodedText?.trim() || "";
+      setAlmoxarifadoForm((f) => ({
+        ...f,
+        codigo_barras: cod || f.codigo_barras,
+        codigo_item: cod || f.codigo_item,
+      }));
+    }
+    cadastrarCardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   useEffect(() => {
@@ -726,15 +760,28 @@ export default function AlmoxarifadoPage() {
           </Card>
 
           {/* Cadastrar Novo Lote */}
-          <Card className="border-emerald-200 shadow-sm">
+          <Card ref={cadastrarCardRef} className="border-emerald-200 shadow-sm">
             <CardHeader>
-              <CardTitle className="text-emerald-900 flex items-center gap-2">
-                <Plus className="h-5 w-5 text-emerald-600" />
-                Cadastrar Novo Lote
-              </CardTitle>
-              <CardDescription className="text-emerald-700">
-                Adicione um novo lote ao estoque
-              </CardDescription>
+              <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                <div>
+                  <CardTitle className="text-emerald-900 flex items-center gap-2">
+                    <Plus className="h-5 w-5 text-emerald-600" />
+                    Cadastrar Novo Lote
+                  </CardTitle>
+                  <CardDescription className="text-emerald-700">
+                    Adicione um novo lote ao estoque
+                  </CardDescription>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={openScannerForCadastrar}
+                  className="border-emerald-400 text-emerald-700 hover:bg-emerald-50 shrink-0"
+                >
+                  <Camera className="h-4 w-4 mr-2" />
+                  Ler Data Matrix e preencher
+                </Button>
+              </div>
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
@@ -997,7 +1044,7 @@ export default function AlmoxarifadoPage() {
           <DialogHeader>
             <DialogTitle className="text-emerald-900">Como inserir o código?</DialogTitle>
             <DialogDescription className="text-emerald-700">
-              Escolha como deseja informar o código de barras
+              Escolha como deseja informar o código
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-2 pt-2">
@@ -1006,7 +1053,15 @@ export default function AlmoxarifadoPage() {
               className="bg-emerald-600 hover:bg-emerald-700 w-full justify-center"
             >
               <Camera className="h-5 w-5 mr-2" />
-              Ler Data Matrix pela câmera
+              Ler e buscar no estoque
+            </Button>
+            <Button
+              onClick={openScannerForCadastrar}
+              variant="outline"
+              className="border-emerald-400 w-full justify-center"
+            >
+              <Camera className="h-5 w-5 mr-2" />
+              Ler e cadastrar novo lote
             </Button>
             <Button
               variant="outline"
@@ -1026,9 +1081,11 @@ export default function AlmoxarifadoPage() {
       <Dialog open={scannerOpen} onOpenChange={(open) => { if (!open) { setScannerOpen(false); setScannerError(null); setScannerRetry(0); } }}>
         <DialogContent className="sm:max-w-lg p-0 overflow-hidden bg-black">
           <DialogHeader className="p-4 pb-0">
-            <DialogTitle className="text-white">Ler Data Matrix</DialogTitle>
+            <DialogTitle className="text-white">
+              {scannerMode === "cadastrar" ? "Ler Data Matrix para cadastrar" : "Ler Data Matrix"}
+            </DialogTitle>
             <DialogDescription className="text-emerald-200">
-              {scannerLoading ? "Solicitando permissão da câmera..." : scannerError ? "Corrija o problema abaixo" : "Aponte a câmera para o Data Matrix"}
+              {scannerLoading ? "Solicitando permissão da câmera..." : scannerError ? "Corrija o problema abaixo" : scannerMode === "cadastrar" ? "Escaneie para preencher os campos do lote" : "Aponte a câmera para o Data Matrix"}
             </DialogDescription>
           </DialogHeader>
           <div className="p-4">
