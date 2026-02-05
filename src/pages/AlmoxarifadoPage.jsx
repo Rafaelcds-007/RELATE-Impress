@@ -55,6 +55,8 @@ export default function AlmoxarifadoPage() {
   const [buscaLista, setBuscaLista] = useState("");
   const [scannerOpen, setScannerOpen] = useState(false);
   const [scannerError, setScannerError] = useState(null);
+  const [scannerLoading, setScannerLoading] = useState(false);
+  const [scannerRetry, setScannerRetry] = useState(0);
   const [isMobile, setIsMobile] = useState(false);
   const [bipagemChoiceOpen, setBipagemChoiceOpen] = useState(false);
   const scannerRef = useRef(null);
@@ -67,37 +69,65 @@ export default function AlmoxarifadoPage() {
   useEffect(() => {
     if (!scannerOpen) return;
     setScannerError(null);
+    setScannerLoading(true);
     const elementId = "bipagem-scanner";
-    const html5QrCode = new Html5Qrcode(elementId);
-    scannerRef.current = html5QrCode;
-    const config = {
-      fps: 10,
-      qrbox: { width: 280, height: 120 },
-      aspectRatio: 1.0,
-    };
-    html5QrCode
-      .start(
-        { facingMode: "environment" },
-        config,
-        (decodedText) => {
-          html5QrCode.stop().catch(() => {});
-          scannerRef.current = null;
-          setScannerOpen(false);
-          buscarPorBipagem(decodedText);
-        },
-        () => {}
-      )
-      .catch((err) => {
-        console.error("Erro ao iniciar câmera:", err);
-        setScannerError(err?.message || "Não foi possível acessar a câmera. Verifique as permissões.");
-      });
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      if (cancelled) return;
+      const el = document.getElementById(elementId);
+      if (!el) {
+        setScannerError("Elemento do scanner não encontrado. Tente novamente.");
+        setScannerLoading(false);
+        return;
+      }
+      const html5QrCode = new Html5Qrcode(elementId);
+      scannerRef.current = html5QrCode;
+      const config = {
+        fps: 10,
+        qrbox: { width: 280, height: 120 },
+        aspectRatio: 1.0,
+      };
+      html5QrCode
+        .start(
+          { facingMode: "environment" },
+          config,
+          (decodedText) => {
+            html5QrCode.stop().catch(() => {});
+            scannerRef.current = null;
+            setScannerOpen(false);
+            buscarPorBipagem(decodedText);
+          },
+          () => {}
+        )
+        .then(() => {
+          if (!cancelled) setScannerLoading(false);
+        })
+        .catch((err) => {
+          if (cancelled) return;
+          console.error("Erro ao iniciar câmera:", err);
+          const msg = err?.message || "";
+          let userMsg = "Não foi possível acessar a câmera.";
+          if (/permission|denied|not allowed|NotAllowedError/i.test(msg)) {
+            userMsg = "Permissão da câmera negada. Toque em \"Tentar novamente\" e permita o acesso quando o navegador solicitar.";
+          } else if (/not found|NotFoundError/i.test(msg)) {
+            userMsg = "Câmera não encontrada.";
+          } else if (msg) {
+            userMsg = msg;
+          }
+          setScannerError(userMsg);
+          setScannerLoading(false);
+        });
+    }, 300);
     return () => {
+      cancelled = true;
+      clearTimeout(timer);
       if (scannerRef.current) {
         scannerRef.current.stop().catch(() => {});
         scannerRef.current.clear().catch(() => {});
       }
+      setScannerLoading(false);
     };
-  }, [scannerOpen]);
+  }, [scannerOpen, scannerRetry]);
 
   function handleBipagemInputClick() {
     if (isMobile) {
@@ -989,18 +1019,38 @@ export default function AlmoxarifadoPage() {
       </Dialog>
 
       {/* Dialog: Scanner de câmera */}
-      <Dialog open={scannerOpen} onOpenChange={(open) => { if (!open) setScannerOpen(false); }}>
+      <Dialog open={scannerOpen} onOpenChange={(open) => { if (!open) { setScannerOpen(false); setScannerError(null); setScannerRetry(0); } }}>
         <DialogContent className="sm:max-w-lg p-0 overflow-hidden bg-black">
           <DialogHeader className="p-4 pb-0">
             <DialogTitle className="text-white">Bipar código de barras</DialogTitle>
             <DialogDescription className="text-emerald-200">
-              Aponte a câmera para o código de barras
+              {scannerLoading ? "Solicitando permissão da câmera..." : scannerError ? "Corrija o problema abaixo" : "Aponte a câmera para o código de barras"}
             </DialogDescription>
           </DialogHeader>
           <div className="p-4">
-            <div id="bipagem-scanner" className="rounded-lg overflow-hidden bg-black w-full min-h-[280px]" />
-            {scannerError && (
-              <p className="text-red-400 text-sm mt-2">{scannerError}</p>
+            {scannerLoading && (
+              <div className="flex flex-col items-center justify-center min-h-[280px] gap-4 text-white">
+                <Loader2 className="h-12 w-12 animate-spin text-emerald-400" />
+                <p className="text-center text-sm">Aguardando permissão da câmera...</p>
+                <p className="text-center text-xs text-emerald-200 max-w-[260px]">
+                  Se aparecer um pop-up, toque em <strong>Permitir</strong> para usar a câmera.
+                </p>
+              </div>
+            )}
+            <div id="bipagem-scanner" className={`rounded-lg overflow-hidden bg-black w-full min-h-[280px] ${(scannerLoading || scannerError) ? "hidden" : ""}`} />
+            {scannerError && !scannerLoading && (
+              <div className="mt-4 space-y-3 rounded-lg bg-red-950/50 border border-red-800 p-4">
+                <p className="text-red-200 text-sm">{scannerError}</p>
+                <p className="text-xs text-red-300">
+                  Dica: Se bloqueou antes, vá em Configurações do navegador → Site → relate2-mu.vercel.app → Câmera → Permitir
+                </p>
+                <Button
+                  onClick={() => { setScannerError(null); setScannerRetry((r) => r + 1); }}
+                  className="bg-emerald-600 hover:bg-emerald-700 w-full"
+                >
+                  Tentar novamente
+                </Button>
+              </div>
             )}
           </div>
         </DialogContent>
