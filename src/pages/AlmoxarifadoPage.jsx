@@ -82,10 +82,12 @@ export default function AlmoxarifadoPage() {
       }
       const html5QrCode = new Html5Qrcode(elementId);
       scannerRef.current = html5QrCode;
+      const isMobileView = window.innerWidth < 768;
       const config = {
         fps: 10,
-        qrbox: { width: 280, height: 120 },
-        aspectRatio: 1.0,
+        qrbox: isMobileView ? { width: 250, height: 150 } : { width: 280, height: 120 },
+        aspectRatio: isMobileView ? 1.333 : 1.0,
+        disableFlip: false,
       };
       html5QrCode
         .start(
@@ -1028,16 +1030,20 @@ export default function AlmoxarifadoPage() {
             </DialogDescription>
           </DialogHeader>
           <div className="p-4">
-            {scannerLoading && (
-              <div className="flex flex-col items-center justify-center min-h-[280px] gap-4 text-white">
-                <Loader2 className="h-12 w-12 animate-spin text-emerald-400" />
-                <p className="text-center text-sm">Aguardando permissão da câmera...</p>
-                <p className="text-center text-xs text-emerald-200 max-w-[260px]">
-                  Se aparecer um pop-up, toque em <strong>Permitir</strong> para usar a câmera.
-                </p>
+            {!scannerError && (
+              <div className="relative w-full min-h-[300px] rounded-lg overflow-hidden bg-black">
+                <div id="bipagem-scanner" className="w-full h-[300px] min-h-[300px]" />
+                {scannerLoading && (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/90 text-white z-10">
+                    <Loader2 className="h-12 w-12 animate-spin text-emerald-400" />
+                    <p className="text-center text-sm">Aguardando permissão da câmera...</p>
+                    <p className="text-center text-xs text-emerald-200 max-w-[260px]">
+                      Se aparecer um pop-up, toque em <strong>Permitir</strong> para usar a câmera.
+                    </p>
+                  </div>
+                )}
               </div>
             )}
-            <div id="bipagem-scanner" className={`rounded-lg overflow-hidden bg-black w-full min-h-[280px] ${(scannerLoading || scannerError) ? "hidden" : ""}`} />
             {scannerError && !scannerLoading && (
               <div className="mt-4 space-y-3 rounded-lg bg-red-950/50 border border-red-800 p-4">
                 <p className="text-red-200 text-sm">{scannerError}</p>
