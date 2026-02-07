@@ -1,8 +1,8 @@
 # Controle de Estragos - Sistema de Monitoramento de Linha de Montagem
 
-Sistema completo desenvolvido com React, shadcn/ui e Tailwind CSS para monitorar e registrar estragos na linha de montagem, gerando relatórios em PDF com chat integrado.
+Sistema completo desenvolvido com React, shadcn/ui e Tailwind CSS para monitorar e registrar estragos na linha de montagem, gerando relatórios em PDF com chat integrado. Backend em Supabase com sincronização em tempo real.
 
-## 🚀 Passo a Passo para Começar
+## 🚀 Início Rápido
 
 ### 1. Instalar Dependências
 
@@ -10,184 +10,118 @@ Sistema completo desenvolvido com React, shadcn/ui e Tailwind CSS para monitorar
 npm install
 ```
 
-### 2. Iniciar o Servidor de Desenvolvimento
+### 2. Configurar o Supabase
+
+Crie um arquivo `.env` na raiz do projeto:
+
+```
+VITE_SUPABASE_URL=https://seu-projeto.supabase.co
+VITE_SUPABASE_ANON_KEY=sua-chave-anon
+```
+
+Siga as instruções em `SUPABASE_SETUP.md` para criar as tabelas e políticas.
+
+### 3. Iniciar o Servidor
 
 ```bash
 npm run dev
 ```
 
-O aplicativo estará disponível em `http://localhost:5173`
+O aplicativo estará disponível em `http://localhost:5173`.
 
-## 📋 Funcionalidades Implementadas
+## 📋 Funcionalidades
 
-### ✅ Tela Inicial (Landing Page)
-- **Localização**: `/`
-- **Propósito**: Explica o motivo da aplicação existir
-- **Características**:
-  - Design moderno com gradientes e cards
-  - Exibição clara dos benefícios do sistema
-  - Seção explicando por que o sistema existe
-  - Botão de acesso ao sistema
+### Linhas de Produção
+- **16 Litros** | **18 Litros** | **1/4** | **Aerossol** | **Híbrido** | **Galão**
 
-### ✅ Tela de Login/Seleção de Linha
-- **Localização**: `/login`
-- **Propósito**: Selecionar a linha de montagem para monitorar
-- **Características**:
-  - Cards interativos para cada linha de montagem
-  - 5 linhas disponíveis:
-    - 16 Litros
-    - 18 Litros
-    - 1/4
-    - Aerossol
-    - Híbrido
-  - Interface intuitiva com ícones e descrições
+### Login e Cadastro
+- Login com apelido + PIN de 4 dígitos
+- Cadastro de novos usuários
+- Permissões por linha (TI): usuários só acessam as linhas permitidas
+- Reset de PIN (painel TI)
 
-### ✅ Formulário de Relatório
-- **Localização**: `/refugo?linha=NOME_DA_LINHA`
-- **Funcionalidades**:
+### Registro de Estragos (`/refugo`)
+- Formulário com etapas específicas por linha
+- Registros em tempo real (Realtime)
+- Chat integrado por linha
+- Divergências com status pendente/resolvido
+- Geração de PDF com upload automático
+- Manual de montagem de paletes (por linha)
 
-#### 📝 Preenchimento do Relatório
-- Campo para selecionar a etapa (Máquina de Solda, Recravadeira, Final de Linha, Pestanha, Tesoura)
-- Campo de número do estrago
-- Campo de observação
-- Validação de campos obrigatórios
-- Lista de registros adicionados
+### Almoxarifado (`/almoxarifado`) — Linha Híbrido
+- Bipagem de código (câmera no celular, maquininha no PC)
+- Cadastro de lotes e caixas
+- Etiquetas ZPL para impressora Zebra
+- Ramificação de lotes
 
-#### 💬 Chat Integrado
-- Botão de chat no header com contador de mensagens
-- Interface de chat completa com:
-  - Scroll área para visualizar histórico
-  - Envio de mensagens em tempo real
-  - Respostas automáticas do sistema
-  - Timestamps nas mensagens
-  - Design diferenciado para mensagens do usuário e do sistema
+### Painel Admin (`/admin`)
+- Dashboard com resumos
+- Relatórios PDF (upload, visualização, limpeza de duplicados)
+- Backups e exportação de dados
+- Gráficos e estatísticas
 
-#### 📄 Geração de PDF
-- Botão "Gerar PDF" que aparece quando há registros
-- Relatório em PDF inclui:
-  - Título e linha de montagem
-  - Data/hora do relatório
-  - Todos os registros adicionados com:
-    - Etapa onde ocorreu o estrago
-    - Número do estrago
-    - Observações
-    - Data e hora do registro
-  - Numeração de páginas
-  - Download automático do arquivo
+### Painel Moderador (`/moderador`)
+- Central de missões (divergências pendentes)
+- Autenticação por senha
 
-#### 📊 Visualização dos Registros
-- Lista em tempo real de todos os registros adicionados
-- Badges para identificar a etapa
-- Cards com informações completas
-- Contador de registros no botão de PDF
+### Painel TI (`/ti`)
+- Reset de PIN (buscar usuário, gerar PIN temporário)
+- Permissões de usuário (definir linhas permitidas por usuário)
 
-## 🎨 Tecnologias Utilizadas
+## 🛠 Tecnologias
 
-- **React 18** - Biblioteca JavaScript para interfaces
-- **React Router DOM** - Roteamento
-- **Tailwind CSS** - Estilização utilitária
-- **shadcn/ui** - Componentes UI modernos:
-  - Button
-  - Card
-  - Input
-  - Label
-  - Select
-  - Dialog (para chat)
-  - Badge
-  - Separator
-  - Scroll Area
-- **jsPDF** - Geração de PDFs
-- **Lucide React** - Ícones
-- **Vite** - Build tool e dev server
+- **React 18** + **Vite**
+- **React Router DOM**
+- **Tailwind CSS** + **shadcn/ui** (Radix UI)
+- **Supabase** (Auth, Database, Realtime, Storage)
+- **jsPDF** — Geração de PDFs
+- **bcryptjs** — Hash de PIN
+- **html5-qrcode** — Leitura de Data Matrix (celular)
+- **Lucide React** — Ícones
 
 ## 📁 Estrutura do Projeto
 
 ```
-explore/
+Relate/
 ├── App/
-│   └── app.jsx              # Configuração de rotas
+│   └── app.jsx              # Rotas
 ├── src/
-│   ├── components/
-│   │   └── ui/              # Componentes shadcn/ui
-│   │       ├── button.jsx
-│   │       ├── card.jsx
-│   │       ├── input.jsx
-│   │       ├── label.jsx
-│   │       ├── select.jsx
-│   │       ├── dialog.jsx
-│   │       ├── badge.jsx
-│   │       ├── separator.jsx
-│   │       └── scroll-area.jsx
+│   ├── components/ui/       # Componentes shadcn/ui
 │   ├── lib/
-│   │   └── utils.js         # Funções utilitárias (cn)
+│   │   ├── supabase.js      # Cliente Supabase
+│   │   ├── relatoriosUtils.js
+│   │   └── storageWithExpiry.js
 │   ├── pages/
-│   │   ├── Home.jsx         # Tela inicial
-│   │   ├── Login.jsx        # Seleção de linha
-│   │   └── RefugoForm.jsx   # Formulário de relatório
-│   ├── index.css            # Estilos globais Tailwind
-│   └── main.jsx             # Entry point
-├── index.html
-├── package.json
-├── vite.config.js
-├── tailwind.config.js
-└── postcss.config.js
+│   │   ├── Login.jsx
+│   │   ├── Cadastro.jsx
+│   │   ├── RefugoForm.jsx
+│   │   ├── AlmoxarifadoPage.jsx
+│   │   ├── AdminPanel.jsx
+│   │   ├── AdminBackups.jsx
+│   │   ├── AdminGraphs.jsx
+│   │   ├── ModeradorPanel.jsx
+│   │   ├── TiPanel.jsx
+│   │   └── ResetPin.jsx
+│   └── imagem/
+├── SUPABASE_SETUP.md        # Configuração do banco
+├── VERCEL_SETUP.md          # Deploy na Vercel
+└── package.json
 ```
 
-## 🎯 Como Funciona o Fluxo Completo
+## 📝 Scripts
 
-1. **Tela Inicial** (`/`)
-   - Usuário visualiza o propósito da aplicação
-   - Clica em "Começar Agora" ou "Acessar o Sistema"
+| Comando | Descrição |
+|---------|-----------|
+| `npm run dev` | Servidor de desenvolvimento |
+| `npm run build` | Build de produção |
+| `npm run preview` | Preview do build |
+| `npm run lint` | Linter |
 
-2. **Seleção de Linha** (`/login`)
-   - Usuário escolhe a linha de montagem que deseja monitorar
-   - Clica no card da linha desejada
+## 📚 Documentação Adicional
 
-3. **Registro de Estragos** (`/refugo?linha=NOME`)
-   - Usuário preenche o formulário:
-     - Seleciona a etapa
-     - Informa o número do estrago
-     - Adiciona observações
-   - Clica em "Registrar Estrago"
-   - O registro aparece na lista abaixo
-   - Pode adicionar múltiplos registros
-
-4. **Comunicação via Chat**
-   - Usuário abre o chat clicando no ícone de mensagem
-   - Envia mensagens para comunicação com a equipe
-   - Recebe respostas automáticas do sistema
-
-5. **Geração do PDF**
-   - Após adicionar registros, clica em "Gerar PDF (X)"
-   - O PDF é gerado automaticamente com todos os registros
-   - O arquivo é baixado com nome: `relatorio-estragos-LINHA-DATA.pdf`
-
-## 🔧 Configuração de Alias
-
-O projeto está configurado com alias `@` apontando para `./src`, então:
-- `@/components/ui/button` → `src/components/ui/button`
-- `@/pages/Home` → `src/pages/Home`
-- `@/lib/utils` → `src/lib/utils`
-
-## 📝 Scripts Disponíveis
-
-- `npm run dev` - Inicia o servidor de desenvolvimento
-- `npm run build` - Gera build de produção
-- `npm run preview` - Preview do build de produção
-- `npm run lint` - Executa o linter
-
-## ✨ Próximos Passos Sugeridos
-
-- [ ] Integração com backend para persistência de dados
-- [ ] Autenticação de usuários
-- [ ] Histórico de relatórios anteriores
-- [ ] Filtros e buscas nos registros
-- [ ] Gráficos e estatísticas
-- [ ] Notificações em tempo real
-- [ ] Upload de imagens dos estragos
-- [ ] Exportação em outros formatos (Excel, CSV)
+- **SUPABASE_SETUP.md** — Criação de tabelas, RLS e políticas
+- **VERCEL_SETUP.md** — Configuração de deploy
 
 ## 📄 Licença
 
-Este projeto foi desenvolvido para controle interno de estragos em linha de montagem.
-
+Este software é licenciado, não vendido. Propriedade de Rafael Costa Dos Santos. Uso restrito à empresa licenciada. Veja o arquivo [LICENSE](LICENSE) para os termos completos.

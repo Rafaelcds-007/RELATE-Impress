@@ -20,7 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ArrowLeft, FileText, AlertTriangle, MessageCircle, BarChart3, Database, CheckCircle, FileUp, Download, Calendar, TrendingUp, History, Folder } from "lucide-react";
+import { ArrowLeft, FileText, AlertTriangle, MessageCircle, BarChart3, Database, CheckCircle, FileUp, Download, Calendar, TrendingUp, History, Folder, Scale } from "lucide-react";
 import brazilataBackImage from "../imagem/Brazilata.back.png";
 
 const LINHAS = [
@@ -58,6 +58,7 @@ export default function AdminPanel() {
   const [historicoChatDialogOpen, setHistoricoChatDialogOpen] = useState(false);
   const [historicoMensagens, setHistoricoMensagens] = useState([]);
   const [historicoLinha, setHistoricoLinha] = useState("todas");
+  const [licencaDialogOpen, setLicencaDialogOpen] = useState(false);
 
   // Carregar dados do Supabase
   useEffect(() => {
@@ -492,8 +493,17 @@ export default function AdminPanel() {
             </Button>
           </div>
 
-          {/* Botão direito - Relatórios */}
-          <div className="flex items-center justify-end flex-1 min-w-0">
+          {/* Botão direito - Relatórios + Sobre/Licença */}
+          <div className="flex items-center justify-end flex-1 min-w-0 gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setLicencaDialogOpen(true)}
+              className="border-white/30 bg-white/80 backdrop-blur-sm text-emerald-700 hover:bg-white/90 text-sm sm:text-base flex-shrink-0"
+              title="Sobre / Licença"
+            >
+              <Scale className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2" />
+              <span className="hidden sm:inline">Licença</span>
+            </Button>
             <Button
               variant="outline"
               onClick={async () => {
@@ -1041,6 +1051,60 @@ export default function AdminPanel() {
             </ScrollArea>
           );
           })()}
+          </DialogContent>
+        </Dialog>
+
+        {/* Dialog Sobre / Licença */}
+        <Dialog open={licencaDialogOpen} onOpenChange={setLicencaDialogOpen}>
+          <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="text-emerald-900 flex items-center gap-2">
+                <Scale className="h-5 w-5" />
+                Sobre / Licença do Software
+              </DialogTitle>
+              <DialogDescription className="text-emerald-700">
+                Licença de uso do software RELATE
+              </DialogDescription>
+            </DialogHeader>
+            <ScrollArea className="h-[60vh] pr-4">
+              <div className="space-y-4 text-sm text-emerald-900 whitespace-pre-wrap">
+                <div className="font-semibold text-base">LICENÇA DE USO DO SOFTWARE — RELATE</div>
+                <div>
+                  <strong>Nome do Software:</strong> RELATE<br />
+                  <strong>Autor e Proprietário:</strong> Rafael Costa Dos Santos<br />
+                  <strong>CNPJ/CPF:</strong> 52830629884<br />
+                  <strong>Ano:</strong> 2026
+                </div>
+                <div>
+                  <strong>1. Propriedade Intelectual</strong><br />
+                  O software RELATE, incluindo seu código-fonte, arquitetura, banco de dados, layout, fluxos, documentação e conceitos, é de propriedade exclusiva do desenvolvedor Rafael Costa Dos Santos, sendo protegido pela Lei nº 9.609/98 (Lei do Software) e pela Lei nº 9.610/98 (Direitos Autorais).
+                </div>
+                <div>
+                  <strong>2. Tipo de Licença</strong><br />
+                  Este software é licenciado, não vendido. A empresa licenciada recebe apenas o direito de uso, em caráter privado, não exclusivo e intransferível.
+                </div>
+                <div>
+                  <strong>3. Limitações de Uso</strong><br />
+                  É expressamente proibido: copiar total ou parcialmente o software; reproduzir, modificar, adaptar ou criar obras derivadas; redistribuir, sublicenciar ou revender o software; compartilhar o código-fonte ou a arquitetura com terceiros; utilizar o software como base para outro produto — sem autorização expressa e formal do desenvolvedor.
+                </div>
+                <div>
+                  <strong>4. Escopo de Uso</strong><br />
+                  O uso do software é restrito: à empresa licenciada; às unidades previamente acordadas; à finalidade de uso interno operacional e administrativo.
+                </div>
+                <div>
+                  <strong>5. Código-Fonte</strong><br />
+                  O código-fonte não é transferido à empresa licenciada, salvo mediante contrato específico de cessão ou escrow, se aplicável.
+                </div>
+                <div>
+                  <strong>6. Atualizações e Manutenção</strong><br />
+                  Atualizações, melhorias e suporte poderão ser oferecidos mediante acordo separado.
+                </div>
+                <div>
+                  <strong>7. Violação</strong><br />
+                  O uso indevido do software sujeita o infrator às penalidades previstas na legislação civil e penal aplicável.
+                </div>
+              </div>
+            </ScrollArea>
           </DialogContent>
         </Dialog>
       </div>
