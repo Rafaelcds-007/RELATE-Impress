@@ -485,6 +485,18 @@ CREATE POLICY "Permitir leitura de relatórios por anon"
 ON relatorios FOR SELECT
 TO anon
 USING (true);
+
+-- Política DELETE (para remover PDFs duplicados - mesma data + mesma linha)
+-- ⚠️ OBRIGATÓRIO para a limpeza automática de PDFs duplicados funcionar
+CREATE POLICY "Permitir deleção de relatórios"
+ON relatorios FOR DELETE
+TO authenticated
+USING (true);
+
+CREATE POLICY "Permitir deleção de relatórios por anon"
+ON relatorios FOR DELETE
+TO anon
+USING (true);
 ```
 
 **⚠️ IMPORTANTE: Configurar Storage Bucket no Supabase**
@@ -537,7 +549,33 @@ CREATE POLICY "Permitir leitura de relatórios storage anon"
 ON storage.objects FOR SELECT
 TO anon
 USING (bucket_id = 'relatorios-pdf');
+
+-- Política DELETE para storage (remover PDFs duplicados)
+CREATE POLICY "Permitir deleção de relatórios storage"
+ON storage.objects FOR DELETE
+TO authenticated
+USING (bucket_id = 'relatorios-pdf');
+
+CREATE POLICY "Permitir deleção de relatórios storage anon"
+ON storage.objects FOR DELETE
+TO anon
+USING (bucket_id = 'relatorios-pdf');
 ```
+
+### Coluna `linhas_permitidas` na tabela `profiles` (Permissões TI)
+
+Para permitir que o TI restrinja quais linhas cada usuário pode acessar:
+
+```sql
+-- Adicionar coluna linhas_permitidas (array de texto com os nomes das linhas)
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS linhas_permitidas TEXT[];
+
+-- Se null ou vazio: usuário vê todas as linhas (comportamento padrão)
+-- Se preenchido: usuário só vê e pode acessar as linhas listadas
+-- Exemplo: linhas_permitidas = ARRAY['16 Litros', 'Híbrido'] 
+```
+
+**Políticas RLS:** A tabela `profiles` já deve ter políticas para SELECT e UPDATE. Se o TI precisar atualizar `linhas_permitidas`, certifique-se de que a política de UPDATE permite essa operação (geralmente `authenticated` ou `anon` conforme configurado no projeto).
 
 ## Como Funciona
 

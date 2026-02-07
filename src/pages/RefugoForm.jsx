@@ -1,6 +1,7 @@
 import { useSearchParams, useNavigate, Link } from "react-router-dom";
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/lib/supabase";
+import { removerPDFsDuplicadosAntigos } from "@/lib/relatoriosUtils";
 import { saveWithExpiry, loadWithExpiry, remove } from "@/lib/storageWithExpiry";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -39,6 +40,14 @@ import imgHibrido320 from "@/imagem/hibrido-320.png";
 import img16Litros from "@/imagem/16litros.png";
 import img18Litros from "@/imagem/18litros.png";
 import img14 from "@/imagem/14.png";
+import imgMontagem1012 from "@/imagem/Montagem 1_4 -1012.jpg";
+import imgMontagem1030 from "@/imagem/Montagem 1_4 -1030.jpg";
+import imgMontagem1056 from "@/imagem/Montagem 1_4 -1056.jpg";
+import imgMontagem996 from "@/imagem/Montagem 1_4 -996.jpg";
+import imgMontagem1128 from "@/imagem/Montagem 1_4 -1128.jpg";
+import imgMontagem1162 from "@/imagem/Montagem 1_4 -1162.jpg";
+import imgMontagem1188 from "@/imagem/Montagem 1_4 -1188.jpg";
+import imgMontagem1320 from "@/imagem/Montagem 1_4 -1320.jpg";
 import imgAerossol from "@/imagem/aerossol.png";
 import imgHibrido from "@/imagem/hibrido.png";
 import imgGalao from "@/imagem/galão.png";
@@ -72,6 +81,19 @@ export default function RefugoForm() {
     "Expansora",
     "Qualidade",
   ];
+  const etapas18Litros = [
+    "Máquina de Solda",
+    "Recravadeira",
+    "Palheteira",
+    "Final de Linha",
+    "Pestanha",
+    "Tesoura",
+    "Pulmão",
+    "Transportadora",
+    "Teste",
+    "Expansora",
+    "Qualidade",
+  ];
   const etapasHibrido = [
     "Injetora",
     "Máquina de Alça",
@@ -80,7 +102,49 @@ export default function RefugoForm() {
     "Final de Linha",
     "Qualidade",
   ];
-  const etapas = linha === "Híbrido" ? etapasHibrido : etapasDefault;
+  const etapas14 = [
+    "Tesoura",
+    "Máquina de Solda",
+    "Expansora",
+    "Recravadeira",
+    "Teste",
+    "Lito",
+    "Qualidade",
+    "Palheteira",
+    "Final de Linha",
+    "Empilhador",
+  ];
+  const etapasGalao = [
+    "Tesoura",
+    "Máquina de Solda",
+    "Expansora",
+    "Recravadeira",
+    "Orelha",
+    "Teste",
+    "Alça",
+    "Transportadora",
+    "Palheteira",
+    "Pestanheira",
+    "Final de Linha",
+  ];
+  const etapasAerossol = [
+    "Tesoura",
+    "Recravadeiras",
+    "Expansora",
+    "Teste",
+    "Banheira",
+    "Forno",
+    "Transportadora",
+    "Palheteira",
+    "Máquina de Pacote",
+    "Final de Linha",
+  ];
+  const etapas = linha === "Híbrido" ? etapasHibrido
+    : linha === "1/4" ? etapas14
+    : linha === "Galão" ? etapasGalao
+    : linha === "Aerossol" ? etapasAerossol
+    : linha === "18 Litros" ? etapas18Litros
+    : etapasDefault;
 
   const [form, setForm] = useState({
     etapa: etapas[0],
@@ -2163,6 +2227,13 @@ export default function RefugoForm() {
           return;
         }
 
+        // Remover PDFs duplicados (mesma data + mesma linha): manter o mais recente
+        try {
+          await removerPDFsDuplicadosAntigos(supabase, linha, PDF_BUCKET);
+        } catch (err) {
+          console.warn("Não foi possível remover PDFs duplicados:", err);
+        }
+
         alert("PDF gerado com sucesso! O relatório foi enviado e já aparece na área \"Relatórios PDF\" do painel do Admin.");
       } catch (err) {
         console.error("Erro ao fazer upload automático do PDF:", err);
@@ -2802,6 +2873,175 @@ export default function RefugoForm() {
                                 alt="320 latas - Híbrido" 
                                 className="max-w-full h-auto max-h-64 rounded-lg shadow-md"
                               />
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </>
+                  ) : linha === "1/4" ? (
+                    <>
+                      {/* Palete 1188 latas - 1/4 */}
+                      <Card className="border-emerald-200">
+                        <CardHeader>
+                          <CardTitle className="text-emerald-900">Palete com 1188 latas</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                          <div className="grid md:grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                              <ul className="space-y-1 text-sm text-emerald-700 list-disc list-inside">
+                                <li>9 camadas</li>
+                                <li>SEM tampa</li>
+                              </ul>
+                            </div>
+                            <div className="flex items-center justify-center bg-emerald-50 rounded-lg p-4">
+                              <img src={imgMontagem1188} alt="Palete 1188 latas" className="max-w-full h-auto max-h-64 rounded-lg shadow-md" />
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+
+                      {/* Palete 1128 latas - 1/4 */}
+                      <Card className="border-emerald-200">
+                        <CardHeader>
+                          <CardTitle className="text-emerald-900">Palete com 1128 latas</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                          <div className="grid md:grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                              <ul className="space-y-1 text-sm text-emerald-700 list-disc list-inside">
+                                <li>9 camadas</li>
+                                <li>5 pacotes de tampas - verificar se é convencional ou não</li>
+                                <li>Pacote de tampa escrito 226 tampas Biplus</li>
+                              </ul>
+                            </div>
+                            <div className="flex items-center justify-center bg-emerald-50 rounded-lg p-4">
+                              <img src={imgMontagem1128} alt="Palete 1128 latas" className="max-w-full h-auto max-h-64 rounded-lg shadow-md" />
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+
+                      {/* Palete 1162 latas - 1/4 */}
+                      <Card className="border-emerald-200">
+                        <CardHeader>
+                          <CardTitle className="text-emerald-900">Palete com 1162 latas</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                          <div className="grid md:grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                              <ul className="space-y-1 text-sm text-emerald-700 list-disc list-inside">
+                                <li>9 camadas</li>
+                                <li>2 pacotes de tampa</li>
+                                <li>Pacote de 581 tampas</li>
+                                <li>EP/GF ou EP/NA</li>
+                              </ul>
+                            </div>
+                            <div className="flex items-center justify-center bg-emerald-50 rounded-lg p-4">
+                              <img src={imgMontagem1162} alt="Palete 1162 latas" className="max-w-full h-auto max-h-64 rounded-lg shadow-md" />
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+
+                      {/* Palete 1030 latas - 1/4 */}
+                      <Card className="border-emerald-200">
+                        <CardHeader>
+                          <CardTitle className="text-emerald-900">Palete com 1030 latas</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                          <div className="grid md:grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                              <ul className="space-y-1 text-sm text-emerald-700 list-disc list-inside">
+                                <li>8 camadas</li>
+                                <li>2 pacotes de tampa</li>
+                                <li>Pacote com 515 tampas</li>
+                                <li>Verificar se é EP/GF ou EP/NA</li>
+                              </ul>
+                            </div>
+                            <div className="flex items-center justify-center bg-emerald-50 rounded-lg p-4">
+                              <img src={imgMontagem1030} alt="Palete 1030 latas" className="max-w-full h-auto max-h-64 rounded-lg shadow-md" />
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+
+                      {/* Palete 996 latas - 1/4 */}
+                      <Card className="border-emerald-200">
+                        <CardHeader>
+                          <CardTitle className="text-emerald-900">Palete com 996 latas</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                          <div className="grid md:grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                              <ul className="space-y-1 text-sm text-emerald-700 list-disc list-inside">
+                                <li>8 camadas</li>
+                                <li>5 pacotes de tampa - verificar se é convencional ou não</li>
+                                <li>Pacote de tampa com 200 tampas</li>
+                              </ul>
+                            </div>
+                            <div className="flex items-center justify-center bg-emerald-50 rounded-lg p-4">
+                              <img src={imgMontagem996} alt="Palete 996 latas" className="max-w-full h-auto max-h-64 rounded-lg shadow-md" />
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+
+                      {/* Palete 1056 latas - 1/4 */}
+                      <Card className="border-emerald-200">
+                        <CardHeader>
+                          <CardTitle className="text-emerald-900">Palete com 1056 latas</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                          <div className="grid md:grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                              <ul className="space-y-1 text-sm text-emerald-700 list-disc list-inside">
+                                <li>8 camadas</li>
+                                <li>SEM tampa</li>
+                              </ul>
+                            </div>
+                            <div className="flex items-center justify-center bg-emerald-50 rounded-lg p-4">
+                              <img src={imgMontagem1056} alt="Palete 1056 latas" className="max-w-full h-auto max-h-64 rounded-lg shadow-md" />
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+
+                      {/* Palete 1320 latas - 1/4 */}
+                      <Card className="border-emerald-200">
+                        <CardHeader>
+                          <CardTitle className="text-emerald-900">Palete com 1320 latas</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                          <div className="grid md:grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                              <ul className="space-y-1 text-sm text-emerald-700 list-disc list-inside">
+                                <li>10 camadas</li>
+                                <li>SEM tampa</li>
+                                <li>Suvinil lata TOP</li>
+                              </ul>
+                            </div>
+                            <div className="flex items-center justify-center bg-emerald-50 rounded-lg p-4">
+                              <img src={imgMontagem1320} alt="Palete 1320 latas" className="max-w-full h-auto max-h-64 rounded-lg shadow-md" />
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+
+                      {/* Palete 1012 latas - 1/4 */}
+                      <Card className="border-emerald-200">
+                        <CardHeader>
+                          <CardTitle className="text-emerald-900">Palete com 1012 latas</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                          <div className="grid md:grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                              <ul className="space-y-1 text-sm text-emerald-700 list-disc list-inside">
+                                <li>9 camadas</li>
+                                <li>6 tampas convencional</li>
+                              </ul>
+                            </div>
+                            <div className="flex items-center justify-center bg-emerald-50 rounded-lg p-4">
+                              <img src={imgMontagem1012} alt="Palete 1012 latas" className="max-w-full h-auto max-h-64 rounded-lg shadow-md" />
                             </div>
                           </div>
                         </CardContent>

@@ -1,4 +1,5 @@
 import { Link, useNavigate } from "react-router-dom";
+import { setTiAuthenticated } from "./TiPanel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,8 +10,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Factory, ArrowRight, Eye, EyeOff, User, Mail, Shield, Sword, Lock, XCircle, Settings, Search, CheckCircle2 } from "lucide-react";
-import { useState } from "react";
+import { Factory, ArrowRight, Eye, EyeOff, User, Mail, Shield, Sword, Lock, XCircle, Settings, CheckCircle2 } from "lucide-react";
+import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import bcrypt from "bcryptjs";
 import brasilataImage from "../imagem/Brasilata.png";
@@ -37,13 +38,6 @@ export default function Login() {
   const [tiDialogOpen, setTiDialogOpen] = useState(false);
   const [tiPassword, setTiPassword] = useState("");
   const [tiPasswordError, setTiPasswordError] = useState(false);
-  const [tiResetDialogOpen, setTiResetDialogOpen] = useState(false);
-  const [buscarApelido, setBuscarApelido] = useState("");
-  const [usuarioEncontrado, setUsuarioEncontrado] = useState(null);
-  const [novoPinTemp, setNovoPinTemp] = useState("");
-  const [resetLoading, setResetLoading] = useState(false);
-  const [resetError, setResetError] = useState("");
-  const [resetSuccess, setResetSuccess] = useState(false);
 
   const ADMIN_PASSWORD = "admin123"; // Senha padrão - considere usar variável de ambiente em produção
   const TI_PASSWORD = "ti123"; // Senha do TI - considere usar variável de ambiente em produção
@@ -56,6 +50,35 @@ export default function Login() {
     { id: "hibrido", name: "Híbrido", image: imgHibrido, description: "Linha de produção híbrida" },
     { id: "galao", name: "Galão", image: imgGalao, description: "Linha de produção de galões" },
   ];
+
+  const [linhasVisiveis, setLinhasVisiveis] = useState(linhas);
+
+  useEffect(() => {
+    if (!apelido.trim() || apelido.trim().length < 2 || !supabase) {
+      setLinhasVisiveis(linhas);
+      return;
+    }
+    const t = setTimeout(async () => {
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("linhas_permitidas")
+        .eq("apelido", apelido.trim())
+        .single();
+      const permitidas = profile?.linhas_permitidas;
+      if (!permitidas || (Array.isArray(permitidas) && permitidas.length === 0)) {
+        setLinhasVisiveis(linhas);
+      } else {
+        setLinhasVisiveis(linhas.filter((l) => permitidas.includes(l.name)));
+      }
+    }, 400);
+    return () => clearTimeout(t);
+  }, [apelido]);
+
+  useEffect(() => {
+    if (selectedLinha && !linhasVisiveis.some((l) => l.id === selectedLinha.id)) {
+      setSelectedLinha(null);
+    }
+  }, [linhasVisiveis, selectedLinha]);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -92,7 +115,7 @@ export default function Login() {
       // Buscar perfil pelo apelido
       const { data: profile, error: profileError } = await supabase
         .from("profiles")
-        .select("id, apelido, pin_hash, nome_completo, role, ativo, pin_reset_required")
+        .select("id, apelido, pin_hash, nome_completo, role, ativo, pin_reset_required, linhas_permitidas")
         .eq("apelido", apelido.trim())
         .single();
 
@@ -118,6 +141,16 @@ export default function Login() {
         setLoginError("Sua conta está desativada. Entre em contato com o administrador.");
         setLoading(false);
         return;
+      }
+
+      // Verificar permissão de acesso à linha (se houver restrições)
+      const permitidas = profile.linhas_permitidas;
+      if (permitidas && Array.isArray(permitidas) && permitidas.length > 0) {
+        if (!permitidas.includes(selectedLinha.name)) {
+          setLoginError("Você não tem permissão para acessar esta linha. Entre em contato com o TI.");
+          setLoading(false);
+          return;
+        }
       }
 
       // ✅ IMPORTANTE: Sempre verificar o PIN primeiro (mesmo se pin_reset_required = true)
@@ -227,176 +260,10 @@ export default function Login() {
       setTiDialogOpen(false);
       setTiPassword("");
       setTiPasswordError(false);
-      setTiResetDialogOpen(true);
-      setBuscarApelido("");
-      setUsuarioEncontrado(null);
-      setNovoPinTemp("");
-      setResetError("");
-      setResetSuccess(false);
+      setTiAuthenticated();
+      navigate("/ti");
     } else {
       setTiPasswordError(true);
-    }
-  };
-
-  const handleBuscarUsuario = async () => {
-    if (!buscarApelido.trim()) {
-      setResetError("Por favor, informe o apelido do usuário.");
-      return;
-    }
-
-    if (!supabase) {
-      setResetError("Erro: Supabase não configurado.");
-      return;
-    }
-
-    setResetLoading(true);
-    setResetError("");
-
-    try {
-      const { data: profile, error } = await supabase
-        .from("profiles")
-        .select("id, apelido, nome_completo, ativo")
-        .eq("apelido", buscarApelido.trim())
-        .single();
-
-      if (error) {
-        if (error.code === "PGRST116") {
-          setResetError("Apelido não encontrado.");
-        } else {
-          setResetError("Erro ao buscar usuário. Tente novamente.");
-        }
-        setUsuarioEncontrado(null);
-        setResetLoading(false);
-        return;
-      }
-
-      setUsuarioEncontrado(profile);
-      setResetLoading(false);
-    } catch (err) {
-      console.error("Erro ao buscar usuário:", err);
-      setResetError(`Erro inesperado: ${err.message}`);
-      setResetLoading(false);
-    }
-  };
-
-  const handleGerarPinTemp = () => {
-    // Gera PIN temporário de 4 dígitos (entre 1000 e 9999)
-    const pinTemp = String(Math.floor(1000 + Math.random() * 9000));
-    console.log("🎲 PIN temporário gerado:", pinTemp);
-    setNovoPinTemp(pinTemp);
-  };
-
-  const handleResetarPin = async () => {
-    if (!usuarioEncontrado || !novoPinTemp) {
-      setResetError("Por favor, gere um PIN temporário.");
-      return;
-    }
-
-    if (!/^\d{4}$/.test(novoPinTemp)) {
-      setResetError("O PIN temporário deve ter 4 dígitos.");
-      return;
-    }
-
-    if (!supabase) {
-      setResetError("Erro: Supabase não configurado.");
-      return;
-    }
-
-    setResetLoading(true);
-    setResetError("");
-
-    try {
-      // Garantir que novoPinTemp é uma string de 4 dígitos
-      const pinTemporario = String(novoPinTemp).trim();
-      if (!/^\d{4}$/.test(pinTemporario)) {
-        setResetError("O PIN temporário deve ser exatamente 4 dígitos numéricos.");
-        setResetLoading(false);
-        return;
-      }
-
-      // ✅ IMPORTANTE: Criar hash do PIN temporário ANTES de salvar (igual ao cadastro)
-      console.log("🔐 [RESET PIN] Gerando hash para PIN temporário:", pinTemporario);
-      console.log("🔐 [RESET PIN] Tipo do PIN:", typeof pinTemporario);
-      
-      // Usar exatamente a mesma lógica do cadastro
-      const pinHash = await bcrypt.hash(pinTemporario, 10);
-      
-      if (!pinHash || pinHash.length < 50) {
-        console.error("❌ [RESET PIN] Hash inválido gerado:", pinHash);
-        setResetError("Erro ao gerar hash do PIN. Tente novamente.");
-        setResetLoading(false);
-        return;
-      }
-      
-      console.log("✅ [RESET PIN] Hash gerado com sucesso!");
-      console.log("✅ [RESET PIN] Hash completo:", pinHash);
-      console.log("✅ [RESET PIN] Hash começa com $2b$10$:", pinHash.startsWith("$2b$10$"));
-
-      // Verificar se o hash foi gerado corretamente (teste de validação)
-      const testCompare = await bcrypt.compare(pinTemporario, pinHash);
-      if (!testCompare) {
-        console.error("❌ [RESET PIN] Erro: Hash não corresponde ao PIN original!");
-        console.error("❌ [RESET PIN] PIN testado:", pinTemporario);
-        console.error("❌ [RESET PIN] Hash usado:", pinHash);
-        setResetError("Erro ao gerar hash do PIN. Tente novamente.");
-        setResetLoading(false);
-        return;
-      }
-      console.log("✅ [RESET PIN] Hash validado com sucesso!");
-
-      // Atualizar PIN e marcar como reset necessário
-      console.log("💾 [RESET PIN] Atualizando perfil no banco...");
-      console.log("💾 [RESET PIN] ID do usuário:", usuarioEncontrado.id);
-      console.log("💾 [RESET PIN] PIN temporário:", pinTemporario);
-      console.log("💾 [RESET PIN] PIN Hash:", pinHash);
-      
-      const { data: updatedData, error: updateError } = await supabase
-        .from("profiles")
-        .update({
-          pin_hash: pinHash,
-          pin_reset_required: true,
-        })
-        .eq("id", usuarioEncontrado.id)
-        .select();
-
-      if (updateError) {
-        console.error("❌ [RESET PIN] Erro ao resetar PIN:", updateError);
-        console.error("❌ [RESET PIN] Detalhes do erro:", {
-          message: updateError.message,
-          code: updateError.code,
-          details: updateError.details,
-          hint: updateError.hint
-        });
-        setResetError(`Erro ao resetar PIN: ${updateError.message}`);
-        setResetLoading(false);
-        return;
-      }
-
-      if (!updatedData || updatedData.length === 0) {
-        console.error("❌ [RESET PIN] Nenhum registro foi atualizado!");
-        setResetError("Erro: Nenhum registro foi atualizado. Verifique o ID do usuário.");
-        setResetLoading(false);
-        return;
-      }
-
-      console.log("✅ [RESET PIN] PIN temporário salvo com sucesso!");
-      console.log("📊 [RESET PIN] Dados atualizados:", updatedData);
-      console.log("🔑 [RESET PIN] PIN temporário para o usuário:", pinTemporario);
-      console.log("🔑 [RESET PIN] Novo hash no banco:", updatedData[0].pin_hash);
-      setResetSuccess(true);
-      setResetLoading(false);
-
-      // Limpar campos após 3 segundos
-      setTimeout(() => {
-        setBuscarApelido("");
-        setUsuarioEncontrado(null);
-        setNovoPinTemp("");
-        setResetSuccess(false);
-      }, 3000);
-    } catch (err) {
-      console.error("❌ Erro inesperado ao resetar PIN:", err);
-      setResetError(`Erro inesperado: ${err.message}`);
-      setResetLoading(false);
     }
   };
 
@@ -547,8 +414,13 @@ export default function Login() {
             {/* Linha Selection */}
             <div className="space-y-2">
               <Label className="text-emerald-900 text-sm sm:text-base">Selecione a Linha de Produção</Label>
+              {linhasVisiveis.length === 0 && apelido.trim().length >= 2 && (
+                <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-3">
+                  Nenhuma linha permitida para este usuário. Entre em contato com o TI para configurar as permissões.
+                </p>
+              )}
               <div className="grid grid-cols-2 gap-2">
-                {linhas.map((linha) => (
+                {linhasVisiveis.map((linha) => (
                   <button
                     key={linha.id}
                     type="button"
@@ -600,7 +472,7 @@ export default function Login() {
             variant="ghost"
             size="sm"
             className="absolute bottom-2 right-2 opacity-20 hover:opacity-100 transition-opacity text-xs p-1 h-6 w-6"
-            title="TI - Reset de PIN"
+            title="TI - Painel"
           >
             <Settings className="h-3 w-3" />
           </Button>
@@ -667,10 +539,10 @@ export default function Login() {
           <DialogHeader>
             <DialogTitle className="text-emerald-900 flex items-center space-x-2">
               <Settings className="h-5 w-5" />
-              <span>Acesso TI - Reset de PIN</span>
+              <span>Acesso TI</span>
             </DialogTitle>
             <DialogDescription>
-              Digite a senha do TI para acessar a ferramenta de reset de PIN
+              Digite a senha do TI para acessar o painel (Reset de PIN e Permissões de Usuário)
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleTiPasswordSubmit} className="space-y-4">
@@ -718,150 +590,6 @@ export default function Login() {
         </DialogContent>
       </Dialog>
 
-      {/* TI Reset PIN Dialog */}
-      <Dialog open={tiResetDialogOpen} onOpenChange={setTiResetDialogOpen}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="text-emerald-900 flex items-center space-x-2">
-              <Settings className="h-5 w-5" />
-              <span>Reset de PIN - Ferramenta TI</span>
-            </DialogTitle>
-            <DialogDescription>
-              Busque o usuário pelo apelido e gere um PIN temporário
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            {/* Buscar Usuário */}
-            <div className="space-y-2">
-              <Label htmlFor="buscarApelido" className="text-emerald-900">Apelido do Usuário</Label>
-              <div className="flex space-x-2">
-                <Input
-                  id="buscarApelido"
-                  type="text"
-                  value={buscarApelido}
-                  onChange={(e) => {
-                    setBuscarApelido(e.target.value);
-                    setUsuarioEncontrado(null);
-                    setResetError("");
-                  }}
-                  placeholder="Digite o apelido"
-                  className="bg-white border-emerald-200 text-emerald-900 placeholder:text-emerald-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-200"
-                  disabled={resetLoading}
-                />
-                <Button
-                  type="button"
-                  onClick={handleBuscarUsuario}
-                  disabled={resetLoading || !buscarApelido.trim()}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white"
-                >
-                  <Search className="h-4 w-4 mr-2" />
-                  Buscar
-                </Button>
-              </div>
-            </div>
-
-            {/* Usuário Encontrado */}
-            {usuarioEncontrado && (
-              <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-4 space-y-4">
-                <div>
-                  <p className="text-sm font-semibold text-emerald-900">Usuário Encontrado:</p>
-                  <p className="text-sm text-emerald-800">Apelido: {usuarioEncontrado.apelido}</p>
-                  <p className="text-sm text-emerald-800">Nome: {usuarioEncontrado.nome_completo}</p>
-                  <p className={`text-xs mt-1 ${usuarioEncontrado.ativo ? 'text-green-600' : 'text-red-600'}`}>
-                    Status: {usuarioEncontrado.ativo ? 'Ativo' : 'Inativo'}
-                  </p>
-                </div>
-
-                {/* PIN Temporário */}
-                <div className="space-y-2">
-                  <div className="flex space-x-2">
-                    <Input
-                      type="text"
-                      value={novoPinTemp}
-                      onChange={(e) => {
-                        const value = e.target.value.replace(/\D/g, '');
-                        if (value.length <= 4) {
-                          setNovoPinTemp(value);
-                        }
-                      }}
-                      placeholder="PIN temporário (4 dígitos)"
-                      maxLength={4}
-                      className="bg-white border-emerald-200 text-emerald-900 placeholder:text-emerald-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-200"
-                      disabled={resetLoading}
-                    />
-                    <Button
-                      type="button"
-                      onClick={handleGerarPinTemp}
-                      disabled={resetLoading}
-                      variant="outline"
-                      className="border-emerald-200 text-emerald-700 hover:bg-emerald-50"
-                    >
-                      Gerar
-                    </Button>
-                  </div>
-                  {novoPinTemp && (
-                    <p className="text-xs text-emerald-600">
-                      PIN temporário gerado: <span className="font-mono font-bold">{novoPinTemp}</span>
-                    </p>
-                  )}
-                </div>
-
-                {/* Mensagens */}
-                {resetError && (
-                  <div className="bg-red-50 border border-red-200 rounded-lg p-3 flex items-start space-x-2">
-                    <XCircle className="h-4 w-4 text-red-600 flex-shrink-0 mt-0.5" />
-                    <p className="text-red-800 text-sm">{resetError}</p>
-                  </div>
-                )}
-
-                {resetSuccess && (
-                  <div className="bg-green-50 border border-green-200 rounded-lg p-3 flex items-start space-x-2">
-                    <CheckCircle2 className="h-4 w-4 text-green-600 flex-shrink-0 mt-0.5" />
-                    <p className="text-green-800 text-sm">
-                      PIN temporário definido com sucesso! O usuário precisará definir um novo PIN ao fazer login.
-                    </p>
-                  </div>
-                )}
-
-                {/* Botão Resetar */}
-                <Button
-                  type="button"
-                  onClick={handleResetarPin}
-                  disabled={resetLoading || !novoPinTemp || resetSuccess}
-                  className="w-full bg-emerald-600 hover:bg-emerald-700 text-white"
-                >
-                  {resetLoading ? "Resetando..." : "Resetar PIN"}
-                </Button>
-              </div>
-            )}
-
-            {/* Erro ao buscar */}
-            {resetError && !usuarioEncontrado && (
-              <div className="bg-red-50 border border-red-200 rounded-lg p-3 flex items-start space-x-2">
-                <XCircle className="h-4 w-4 text-red-600 flex-shrink-0 mt-0.5" />
-                <p className="text-red-800 text-sm">{resetError}</p>
-              </div>
-            )}
-
-            <div className="flex justify-end">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setTiResetDialogOpen(false);
-                  setBuscarApelido("");
-                  setUsuarioEncontrado(null);
-                  setNovoPinTemp("");
-                  setResetError("");
-                  setResetSuccess(false);
-                }}
-              >
-                Fechar
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

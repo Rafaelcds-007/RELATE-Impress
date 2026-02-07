@@ -1,0 +1,510 @@
+import { useNavigate } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { supabase } from "@/lib/supabase";
+import bcrypt from "bcryptjs";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Settings,
+  Lock,
+  Users,
+  ArrowLeft,
+  Search,
+  CheckCircle2,
+  XCircle,
+  Shield,
+} from "lucide-react";
+import img16Litros from "../imagem/16litros.png";
+import img18Litros from "../imagem/18litros.png";
+import img14 from "../imagem/14.png";
+import imgAerossol from "../imagem/aerossol.png";
+import imgHibrido from "../imagem/hibrido.png";
+import imgGalao from "../imagem/galão.png";
+import brazilataLogo from "../imagem/brazilata.png.png";
+
+const LINHAS = [
+  { id: "16-litros", name: "16 Litros", image: img16Litros },
+  { id: "18-litros", name: "18 Litros", image: img18Litros },
+  { id: "1-4", name: "1/4", image: img14 },
+  { id: "aerossol", name: "Aerossol", image: imgAerossol },
+  { id: "hibrido", name: "Híbrido", image: imgHibrido },
+  { id: "galao", name: "Galão", image: imgGalao },
+];
+
+const TI_SESSION_KEY = "ti_authenticated";
+const TI_SESSION_EXPIRY = 60 * 60 * 1000; // 1 hora
+
+function isTiAuthenticated() {
+  try {
+    const data = sessionStorage.getItem(TI_SESSION_KEY);
+    if (!data) return false;
+    const { expiresAt } = JSON.parse(data);
+    return Date.now() < expiresAt;
+  } catch {
+    return false;
+  }
+}
+
+function setTiAuthenticated() {
+  sessionStorage.setItem(
+    TI_SESSION_KEY,
+    JSON.stringify({ expiresAt: Date.now() + TI_SESSION_EXPIRY })
+  );
+}
+
+export default function TiPanel() {
+  const navigate = useNavigate();
+  const [abaAtiva, setAbaAtiva] = useState("reset-pin");
+
+  // Reset PIN state
+  const [buscarApelido, setBuscarApelido] = useState("");
+  const [usuarioEncontrado, setUsuarioEncontrado] = useState(null);
+  const [novoPinTemp, setNovoPinTemp] = useState("");
+  const [resetLoading, setResetLoading] = useState(false);
+  const [resetError, setResetError] = useState("");
+  const [resetSuccess, setResetSuccess] = useState(false);
+
+  // Permissões state
+  const [usuarios, setUsuarios] = useState([]);
+  const [usuariosLoading, setUsuariosLoading] = useState(false);
+  const [usuarioSelecionado, setUsuarioSelecionado] = useState(null);
+  const [linhasPermitidas, setLinhasPermitidas] = useState([]);
+  const [permissoesSaving, setPermissoesSaving] = useState(false);
+  const [permissoesError, setPermissoesError] = useState("");
+  const [permissoesSuccess, setPermissoesSuccess] = useState(false);
+
+  useEffect(() => {
+    if (!isTiAuthenticated()) {
+      navigate("/login");
+      return;
+    }
+  }, [navigate]);
+
+  useEffect(() => {
+    if (abaAtiva === "permissoes") {
+      carregarUsuarios();
+    }
+  }, [abaAtiva]);
+
+  useEffect(() => {
+    if (usuarioSelecionado) {
+      const permitidas = usuarioSelecionado.linhas_permitidas || [];
+      setLinhasPermitidas(Array.isArray(permitidas) ? [...permitidas] : []);
+    } else {
+      setLinhasPermitidas([]);
+    }
+  }, [usuarioSelecionado]);
+
+  async function carregarUsuarios() {
+    if (!supabase) return;
+    setUsuariosLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("id, apelido, nome_completo, ativo, linhas_permitidas")
+        .order("apelido");
+
+      if (error) throw error;
+      setUsuarios(data || []);
+    } catch (err) {
+      console.error("Erro ao carregar usuários:", err);
+      setUsuarios([]);
+    } finally {
+      setUsuariosLoading(false);
+    }
+  }
+
+  const handleBuscarUsuario = async () => {
+    if (!buscarApelido.trim()) {
+      setResetError("Por favor, informe o apelido do usuário.");
+      return;
+    }
+
+    if (!supabase) {
+      setResetError("Erro: Supabase não configurado.");
+      return;
+    }
+
+    setResetLoading(true);
+    setResetError("");
+
+    try {
+      const { data: profile, error } = await supabase
+        .from("profiles")
+        .select("id, apelido, nome_completo, ativo")
+        .eq("apelido", buscarApelido.trim())
+        .single();
+
+      if (error) {
+        if (error.code === "PGRST116") {
+          setResetError("Apelido não encontrado.");
+        } else {
+          setResetError("Erro ao buscar usuário. Tente novamente.");
+        }
+        setUsuarioEncontrado(null);
+        setResetLoading(false);
+        return;
+      }
+
+      setUsuarioEncontrado(profile);
+      setResetLoading(false);
+    } catch (err) {
+      console.error("Erro ao buscar usuário:", err);
+      setResetError(`Erro inesperado: ${err.message}`);
+      setResetLoading(false);
+    }
+  };
+
+  const handleGerarPinTemp = () => {
+    setNovoPinTemp(String(Math.floor(1000 + Math.random() * 9000)));
+  };
+
+  const handleResetarPin = async () => {
+    if (!usuarioEncontrado || !novoPinTemp) {
+      setResetError("Por favor, gere um PIN temporário.");
+      return;
+    }
+
+    if (!/^\d{4}$/.test(novoPinTemp)) {
+      setResetError("O PIN temporário deve ter 4 dígitos.");
+      return;
+    }
+
+    if (!supabase) {
+      setResetError("Erro: Supabase não configurado.");
+      return;
+    }
+
+    setResetLoading(true);
+    setResetError("");
+
+    try {
+      const pinHash = await bcrypt.hash(novoPinTemp, 10);
+
+      const { error: updateError } = await supabase
+        .from("profiles")
+        .update({
+          pin_hash: pinHash,
+          pin_reset_required: true,
+        })
+        .eq("id", usuarioEncontrado.id);
+
+      if (updateError) throw updateError;
+
+      setResetSuccess(true);
+      setTimeout(() => {
+        setBuscarApelido("");
+        setUsuarioEncontrado(null);
+        setNovoPinTemp("");
+        setResetSuccess(false);
+      }, 3000);
+    } catch (err) {
+      setResetError(`Erro ao resetar PIN: ${err.message}`);
+    } finally {
+      setResetLoading(false);
+    }
+  };
+
+  function toggleLinha(nomeLinha) {
+    setLinhasPermitidas((prev) =>
+      prev.includes(nomeLinha)
+        ? prev.filter((l) => l !== nomeLinha)
+        : [...prev, nomeLinha]
+    );
+  }
+
+  async function salvarPermissoes() {
+    if (!usuarioSelecionado || !supabase) return;
+
+    setPermissoesSaving(true);
+    setPermissoesError("");
+    setPermissoesSuccess(false);
+
+    try {
+      const { error } = await supabase
+        .from("profiles")
+        .update({ linhas_permitidas: linhasPermitidas })
+        .eq("id", usuarioSelecionado.id);
+
+      if (error) throw error;
+
+      setPermissoesSuccess(true);
+      setUsuarioSelecionado((u) => ({ ...u, linhas_permitidas: linhasPermitidas }));
+      setUsuarios((prev) =>
+        prev.map((u) =>
+          u.id === usuarioSelecionado.id
+            ? { ...u, linhas_permitidas: linhasPermitidas }
+            : u
+        )
+      );
+      setTimeout(() => setPermissoesSuccess(false), 3000);
+    } catch (err) {
+      setPermissoesError(`Erro ao salvar: ${err.message}`);
+    } finally {
+      setPermissoesSaving(false);
+    }
+  }
+
+  const handleSair = () => {
+    sessionStorage.removeItem(TI_SESSION_KEY);
+    navigate("/login");
+  };
+
+  if (!isTiAuthenticated()) {
+    return null;
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-amber-50">
+      <div className="max-w-4xl mx-auto p-4 sm:p-6">
+        <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center gap-3">
+            <img src={brazilataLogo} alt="Brazilata" className="h-10" />
+            <div>
+              <h1 className="text-xl font-bold text-emerald-900 flex items-center gap-2">
+                <Settings className="h-6 w-6" />
+                Painel TI
+              </h1>
+              <p className="text-sm text-emerald-600">Reset de PIN e Permissões de Usuário</p>
+            </div>
+          </div>
+          <Button variant="outline" onClick={handleSair} className="border-emerald-200">
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Sair
+          </Button>
+        </div>
+
+        {/* Tabs */}
+        <div className="flex gap-2 mb-6">
+          <Button
+            variant={abaAtiva === "reset-pin" ? "default" : "outline"}
+            onClick={() => setAbaAtiva("reset-pin")}
+            className={abaAtiva === "reset-pin" ? "bg-emerald-600 hover:bg-emerald-700" : "border-emerald-200"}
+          >
+            <Lock className="h-4 w-4 mr-2" />
+            Reset PIN
+          </Button>
+          <Button
+            variant={abaAtiva === "permissoes" ? "default" : "outline"}
+            onClick={() => setAbaAtiva("permissoes")}
+            className={abaAtiva === "permissoes" ? "bg-emerald-600 hover:bg-emerald-700" : "border-emerald-200"}
+          >
+            <Shield className="h-4 w-4 mr-2" />
+            Permissões de Usuário
+          </Button>
+        </div>
+
+        {/* Reset PIN */}
+        {abaAtiva === "reset-pin" && (
+          <Card className="border-emerald-200">
+            <CardHeader>
+              <CardTitle className="text-emerald-900">Reset de PIN</CardTitle>
+              <CardDescription>
+                Busque o usuário pelo apelido e gere um PIN temporário. O usuário precisará definir um novo PIN ao fazer login.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex gap-2">
+                <Input
+                  type="text"
+                  value={buscarApelido}
+                  onChange={(e) => {
+                    setBuscarApelido(e.target.value);
+                    setUsuarioEncontrado(null);
+                    setResetError("");
+                  }}
+                  placeholder="Digite o apelido"
+                  className="border-emerald-200"
+                  disabled={resetLoading}
+                />
+                <Button
+                  onClick={handleBuscarUsuario}
+                  disabled={resetLoading || !buscarApelido.trim()}
+                  className="bg-emerald-600 hover:bg-emerald-700"
+                >
+                  <Search className="h-4 w-4 mr-2" />
+                  Buscar
+                </Button>
+              </div>
+
+              {usuarioEncontrado && (
+                <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-4 space-y-4">
+                  <div>
+                    <p className="text-sm font-semibold text-emerald-900">Usuário Encontrado:</p>
+                    <p className="text-sm text-emerald-800">Apelido: {usuarioEncontrado.apelido}</p>
+                    <p className="text-sm text-emerald-800">Nome: {usuarioEncontrado.nome_completo}</p>
+                    <p className={`text-xs mt-1 ${usuarioEncontrado.ativo ? "text-green-600" : "text-red-600"}`}>
+                      Status: {usuarioEncontrado.ativo ? "Ativo" : "Inativo"}
+                    </p>
+                  </div>
+
+                  <div className="flex gap-2">
+                    <Input
+                      type="text"
+                      value={novoPinTemp}
+                      onChange={(e) => {
+                        const v = e.target.value.replace(/\D/g, "").slice(0, 4);
+                        setNovoPinTemp(v);
+                      }}
+                      placeholder="PIN temporário (4 dígitos)"
+                      maxLength={4}
+                      className="border-emerald-200 w-32"
+                      disabled={resetLoading}
+                    />
+                    <Button
+                      variant="outline"
+                      onClick={handleGerarPinTemp}
+                      disabled={resetLoading}
+                      className="border-emerald-200"
+                    >
+                      Gerar
+                    </Button>
+                  </div>
+
+                  {resetError && (
+                    <div className="bg-red-50 border border-red-200 rounded-lg p-3 flex items-center gap-2">
+                      <XCircle className="h-4 w-4 text-red-600 flex-shrink-0" />
+                      <p className="text-red-800 text-sm">{resetError}</p>
+                    </div>
+                  )}
+
+                  {resetSuccess && (
+                    <div className="bg-green-50 border border-green-200 rounded-lg p-3 flex items-center gap-2">
+                      <CheckCircle2 className="h-4 w-4 text-green-600 flex-shrink-0" />
+                      <p className="text-green-800 text-sm">
+                        PIN temporário definido! O usuário precisará definir um novo PIN ao fazer login.
+                      </p>
+                    </div>
+                  )}
+
+                  <Button
+                    onClick={handleResetarPin}
+                    disabled={resetLoading || !novoPinTemp || resetSuccess}
+                    className="w-full bg-emerald-600 hover:bg-emerald-700"
+                  >
+                    {resetLoading ? "Resetando..." : "Resetar PIN"}
+                  </Button>
+                </div>
+              )}
+
+              {resetError && !usuarioEncontrado && (
+                <div className="bg-red-50 border border-red-200 rounded-lg p-3 flex items-center gap-2">
+                  <XCircle className="h-4 w-4 text-red-600 flex-shrink-0" />
+                  <p className="text-red-800 text-sm">{resetError}</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Permissões de Usuário */}
+        {abaAtiva === "permissoes" && (
+          <Card className="border-emerald-200">
+            <CardHeader>
+              <CardTitle className="text-emerald-900 flex items-center gap-2">
+                <Users className="h-5 w-5" />
+                Permissões de Acesso às Linhas
+              </CardTitle>
+              <CardDescription>
+                Selecione um usuário e marque as linhas de montagem que ele pode acessar. Usuários só conseguem entrar nas linhas permitidas.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {usuariosLoading ? (
+                <p className="text-emerald-600">Carregando usuários...</p>
+              ) : (
+                <>
+                  <div className="space-y-2">
+                    <Label className="text-emerald-900">Usuário</Label>
+                    <select
+                      value={usuarioSelecionado?.id || ""}
+                      onChange={(e) => {
+                        const id = e.target.value;
+                        const u = usuarios.find((x) => x.id === id);
+                        setUsuarioSelecionado(u || null);
+                      }}
+                      className="w-full border border-emerald-200 rounded-lg px-3 py-2 bg-white text-emerald-900 focus:border-emerald-400 focus:ring-1 focus:ring-emerald-200"
+                    >
+                      <option value="">Selecione um usuário</option>
+                      {usuarios.map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.apelido} - {u.nome_completo}
+                          {!u.ativo ? " (Inativo)" : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {usuarioSelecionado && (
+                    <div className="space-y-4">
+                      <div>
+                        <Label className="text-emerald-900 block mb-2">Linhas permitidas</Label>
+                        <p className="text-xs text-emerald-600 mb-3">
+                          Marque as linhas que este usuário pode acessar no login. Se nenhuma for marcada, o usuário não verá nenhuma linha.
+                        </p>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                          {LINHAS.map((linha) => (
+                            <label
+                              key={linha.id}
+                              className={`flex items-center gap-2 p-3 rounded-lg border cursor-pointer transition-colors ${
+                                linhasPermitidas.includes(linha.name)
+                                  ? "border-emerald-400 bg-emerald-50"
+                                  : "border-emerald-200 bg-white hover:bg-emerald-50/50"
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={linhasPermitidas.includes(linha.name)}
+                                onChange={() => toggleLinha(linha.name)}
+                                className="rounded border-emerald-300 text-emerald-600 focus:ring-emerald-400"
+                              />
+                              <img src={linha.image} alt={linha.name} className="w-8 h-8 object-cover rounded" />
+                              <span className="text-sm font-medium text-emerald-900">{linha.name}</span>
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+
+                      {permissoesError && (
+                        <div className="bg-red-50 border border-red-200 rounded-lg p-3 flex items-center gap-2">
+                          <XCircle className="h-4 w-4 text-red-600 flex-shrink-0" />
+                          <p className="text-red-800 text-sm">{permissoesError}</p>
+                        </div>
+                      )}
+
+                      {permissoesSuccess && (
+                        <div className="bg-green-50 border border-green-200 rounded-lg p-3 flex items-center gap-2">
+                          <CheckCircle2 className="h-4 w-4 text-green-600 flex-shrink-0" />
+                          <p className="text-green-800 text-sm">Permissões salvas com sucesso!</p>
+                        </div>
+                      )}
+
+                      <Button
+                        onClick={salvarPermissoes}
+                        disabled={permissoesSaving}
+                        className="bg-emerald-600 hover:bg-emerald-700"
+                      >
+                        {permissoesSaving ? "Salvando..." : "Salvar Permissões"}
+                      </Button>
+                    </div>
+                  )}
+                </>
+              )}
+            </CardContent>
+          </Card>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export { isTiAuthenticated, setTiAuthenticated };

@@ -59,6 +59,7 @@ export default function AlmoxarifadoPage() {
   const [scannerLoading, setScannerLoading] = useState(false);
   const [scannerRetry, setScannerRetry] = useState(0);
   const cadastrarCardRef = useRef(null);
+  const labelCodigoRef = useRef(null);
   const [isMobile, setIsMobile] = useState(false);
   const [bipagemChoiceOpen, setBipagemChoiceOpen] = useState(false);
   const scannerRef = useRef(null);
@@ -155,13 +156,22 @@ export default function AlmoxarifadoPage() {
 
   function openScanner() {
     setBipagemChoiceOpen(false);
-    setScannerMode("buscar");
-    setScannerOpen(true);
+    if (isMobile) {
+      setScannerMode("buscar");
+      setScannerOpen(true);
+    } else {
+      bipagemInputRef.current?.focus();
+    }
   }
 
   function openScannerForCadastrar() {
-    setScannerMode("cadastrar");
-    setScannerOpen(true);
+    if (isMobile) {
+      setScannerMode("cadastrar");
+      setScannerOpen(true);
+    } else {
+      cadastrarCardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      setTimeout(() => labelCodigoRef.current?.focus(), 300);
+    }
   }
 
   function parseDataMatrixParaBusca(decodedText) {
@@ -649,7 +659,7 @@ export default function AlmoxarifadoPage() {
           <p style="font-size:18px;font-weight:bold;margin:8px 0;">LOTE: ${lote}</p>
           <hr style="border:none;border-top:2px solid #000;margin:8px 0;" />
           <div style="margin:16px 0;text-align:center;min-height:320px;display:flex;align-items:center;justify-content:center;">
-            ${dmUrl ? `<img src="${dmUrl}" alt="Data Matrix" style="width:320px;height:320px;max-width:100%;" />` : `<span>[Data Matrix: ${qrData}]</span>`}
+            ${dmUrl ? `<img id="dm-img" src="${dmUrl}" alt="Data Matrix" style="width:320px;height:320px;max-width:100%;" />` : `<span>[Data Matrix: ${qrData}]</span>`}
           </div>
           <hr style="border:none;border-top:2px solid #000;margin:12px 0;" />
           <p style="font-size:14px;margin:4px 0;">DESCRICAO:</p>
@@ -663,7 +673,7 @@ export default function AlmoxarifadoPage() {
         <div class="no-print">
           <p style="font-size:12px;color:#333;margin:8px 0;">Use o botão <strong>Imprimir</strong> para enviar o ZPL direto para a Zebra (sem copiar/colar).</p>
           <div style="display:flex;gap:8px;margin:8px 0;">
-            <button id="btn-imprimir" style="padding:10px 20px;cursor:pointer;background:#16a34a;color:#fff;border:none;border-radius:6px;font-weight:bold;">Imprimir</button>
+            <button id="btn-imprimir" style="padding:10px 20px;cursor:pointer;background:#16a34a;color:#fff;border:none;border-radius:6px;font-weight:bold;" disabled>Carregando...</button>
             <button onclick="var pre=document.getElementById('zpl-code'); navigator.clipboard.writeText(pre.innerText); alert('ZPL copiado!');" style="padding:10px 20px;cursor:pointer;background:#64748b;color:#fff;border:none;border-radius:6px;">Copiar ZPL</button>
           </div>
           <pre id="zpl-code" style="font-size:10px;background:#f5f5f5;padding:12px;overflow:auto;max-height:180px;user-select:all;">${zplEsc}</pre>
@@ -672,13 +682,32 @@ export default function AlmoxarifadoPage() {
           (function(){
             var zpl = ${JSON.stringify(zpl)};
             var btn = document.getElementById('btn-imprimir');
+            var contentReady = false;
+            function setReady(){
+              if (contentReady) return;
+              contentReady = true;
+              btn.disabled = false;
+              btn.textContent = 'Imprimir';
+            }
+            function doPrint(){
+              var img = document.getElementById('dm-img');
+              if (img && !img.complete) {
+                var printed = false;
+                function execPrint(){ if (!printed){ printed=true; window.print(); } }
+                img.onload = execPrint;
+                img.onerror = execPrint;
+                setTimeout(execPrint, 5000);
+              } else {
+                window.print();
+              }
+            }
             function tryPrint(){
               if (window.opener) {
                 window.opener.postMessage({ type: 'PRINT_ZPL', zpl: zpl }, '*');
                 btn.textContent = 'Enviando...';
                 btn.disabled = true;
               } else {
-                window.print();
+                doPrint();
               }
             }
             window.addEventListener('message', function(e){
@@ -686,11 +715,18 @@ export default function AlmoxarifadoPage() {
                 btn.disabled = false;
                 btn.textContent = e.data.type === 'PRINT_OK' ? 'Impresso!' : 'Imprimir';
                 if (e.data.type === 'PRINT_FAIL') {
-                  window.print();
+                  doPrint();
                 }
               }
             });
             btn.onclick = tryPrint;
+            window.addEventListener('load', function(){
+              var img = document.getElementById('dm-img');
+              if (img) {
+                if (img.complete) setReady();
+                else { img.onload = setReady; img.onerror = setReady; setTimeout(setReady, 5000); }
+              } else setReady();
+            });
           })();
         </script>
       </body></html>
@@ -813,12 +849,13 @@ export default function AlmoxarifadoPage() {
                   {bipagemLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Search className="h-4 w-4 mr-1" /> Buscar</>}
                 </Button>
               </div>
-              {isMobile && (
-                <p className="text-xs text-emerald-600 mt-2 flex items-center gap-1">
-                  <Camera className="h-3.5 w-3.5" />
-                  Toque no campo ou no ícone da câmera para ler Data Matrix pelo celular
-                </p>
-              )}
+              <p className="text-xs text-emerald-600 mt-2 flex items-center gap-1">
+                {isMobile ? (
+                  <><Camera className="h-3.5 w-3.5" /> Toque no campo ou no ícone da câmera para ler Data Matrix pelo celular</>
+                ) : (
+                  <><ScanLine className="h-3.5 w-3.5" /> Posicione o cursor no campo e escaneie com a maquininha de bipagem</>
+                )}
+              </p>
               {bipagemResult === null && !bipagemLoading && (
                 <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-3">Código não encontrado.</p>
               )}
@@ -881,7 +918,9 @@ export default function AlmoxarifadoPage() {
                 </div>
               )}
               {bipagemResult === undefined && !bipagemLoading && (
-                <p className="text-xs text-emerald-600">Posicione o cursor no campo e escaneie o Data Matrix da etiqueta.</p>
+                <p className="text-xs text-emerald-600">
+                  {isMobile ? "Toque no campo ou no ícone da câmera para ler pelo celular." : "Posicione o cursor no campo e escaneie com a maquininha de bipagem."}
+                </p>
               )}
             </CardContent>
           </Card>
@@ -906,7 +945,7 @@ export default function AlmoxarifadoPage() {
                     onClick={openScannerForCadastrar}
                     className="border-emerald-400 text-emerald-700 hover:bg-emerald-50 shrink-0"
                   >
-                    <Camera className="h-4 w-4 mr-2" />
+                    {isMobile ? <Camera className="h-4 w-4 mr-2" /> : <ScanLine className="h-4 w-4 mr-2" />}
                     Ler Data Matrix e preencher
                   </Button>
                   <Button
@@ -926,10 +965,17 @@ export default function AlmoxarifadoPage() {
                 <div className="space-y-2">
                   <Label htmlFor="label-codigo" className="text-emerald-900 text-sm">Cód. Barras *</Label>
                   <Input
+                    ref={labelCodigoRef}
                     id="label-codigo"
                     placeholder="000000000000"
                     value={almoxarifadoForm.codigo_barras}
                     onChange={(e) => setAlmoxarifadoForm((f) => ({ ...f, codigo_barras: e.target.value }))}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && e.target.value?.trim()) {
+                        e.preventDefault();
+                        preencherFormularioDoDataMatrix(e.target.value);
+                      }
+                    }}
                     className="border-emerald-200"
                   />
                 </div>

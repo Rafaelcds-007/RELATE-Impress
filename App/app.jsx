@@ -8,6 +8,7 @@ import AdminPanel from "../src/pages/AdminPanel";
 import AdminBackups from "../src/pages/AdminBackups";
 import AdminGraphs from "../src/pages/AdminGraphs";
 import ModeradorPanel from "../src/pages/ModeradorPanel";
+import TiPanel from "../src/pages/TiPanel";
 
 export default function App() {
   return (
@@ -23,6 +24,7 @@ export default function App() {
         <Route path="/admin/backups" element={<AdminBackups />} />
         <Route path="/admin/graphs" element={<AdminGraphs />} />
         <Route path="/moderador" element={<ModeradorPanel />} />
+        <Route path="/ti" element={<TiPanel />} />
       </Routes>
     </BrowserRouter>
   );

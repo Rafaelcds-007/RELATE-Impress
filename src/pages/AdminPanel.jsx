@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
+import { removerPDFsDuplicadosAntigos, removerPDFsDuplicadosTodasLinhas, removerPDFsMesesAnteriores } from "@/lib/relatoriosUtils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -273,11 +274,30 @@ export default function AdminPanel() {
         return;
       }
 
-      console.log(`✅ Relatórios carregados: ${data?.length || 0} arquivo(s)`, data);
-      if (data) {
-        setRelatorios(data);
-      } else {
-        setRelatorios([]);
+      // Apagar PDFs de meses anteriores (a partir do dia 2 de cada mês)
+      try {
+        await removerPDFsMesesAnteriores(supabase, PDF_BUCKET);
+      } catch (err) {
+        console.warn("Limpeza de meses anteriores:", err);
+      }
+
+      // Limpar duplicados (mesma data + mesma linha): manter só o mais recente
+      try {
+        await removerPDFsDuplicadosTodasLinhas(supabase, PDF_BUCKET);
+        // Recarregar após limpeza
+        const { data: dataDepois } = await supabase
+          .from("relatorios")
+          .select("*")
+          .order("created_at", { ascending: false });
+        if (dataDepois) {
+          setRelatorios(dataDepois);
+        } else {
+          setRelatorios(data || []);
+        }
+      } catch (cleanupErr) {
+        console.warn("Limpeza de duplicados:", cleanupErr);
+        if (data) setRelatorios(data);
+        else setRelatorios([]);
       }
     } catch (err) {
       console.error("❌ Erro inesperado ao carregar relatórios:", err);
@@ -338,6 +358,13 @@ export default function AdminPanel() {
         alert(`Erro ao salvar metadados: ${insertError.message}`);
         setUploading(false);
         return;
+      }
+
+      const linhaParaLimpeza = filtroLinhaRelatorios === "Todas" ? "Geral" : filtroLinhaRelatorios;
+      try {
+        await removerPDFsDuplicadosAntigos(supabase, linhaParaLimpeza, PDF_BUCKET);
+      } catch (err) {
+        console.warn("Não foi possível remover PDFs duplicados:", err);
       }
 
       // Recarregar lista de relatórios
