@@ -25,7 +25,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
-import { Factory, ArrowLeft, Download, MessageCircle, Send, X, Trash2, Info, CheckCircle2, AlertCircle, Plus, Folder, ChevronDown, ChevronRight, Check, BookOpen, Edit2, Save, Ban, History, Warehouse, Loader2 } from "lucide-react";
+import { Factory, ArrowLeft, Download, MessageCircle, Send, X, Trash2, Info, CheckCircle2, AlertCircle, Plus, Minus, Folder, ChevronDown, ChevronRight, Check, BookOpen, Edit2, Save, Ban, History, Warehouse, Loader2, Zap } from "lucide-react";
 import jsPDF from "jspdf";
 import brasilataImage from "@/imagem/brazilata.png.png";
 import imagem177 from "@/imagem/177.jpg";
@@ -179,6 +179,21 @@ export default function RefugoForm() {
   const rotuloInputRef = useRef(null);
   const rotuloDropdownRef = useRef(null);
   const [pastasAbertas, setPastasAbertas] = useState(new Set());
+  const [modoFlash, setModoFlash] = useState(false);
+  const etapasFlash = [
+    "RF recravadeira anel amassamento",
+    "RF recravadeira fundo amassamento",
+    "orelha amassamento",
+    "alça amassamento",
+    "falha na expanção",
+  ];
+  const [flashRotulo, setFlashRotulo] = useState("");
+  const [rotuloFlashDropdownOpen, setRotuloFlashDropdownOpen] = useState(false);
+  const flashRotuloInputRef = useRef(null);
+  const flashRotuloDropdownRef = useRef(null);
+  const [flashMarcas, setFlashMarcas] = useState(() =>
+    Object.fromEntries(etapasFlash.map((e) => [e, 0]))
+  );
 
   // Função para gerar cor única baseada no nome do usuário
   function getUserColor(senderName) {
@@ -468,7 +483,7 @@ export default function RefugoForm() {
       return;
     }
 
-    const textoDigitado = form.rotuloLata?.trim() || "";
+    const textoDigitado = (modoFlash ? flashRotulo : form.rotuloLata)?.trim() || "";
 
     // Se o campo estiver vazio, mostra todos os rótulos salvos
     if (!textoDigitado) {
@@ -522,7 +537,7 @@ export default function RefugoForm() {
       // Se o componente desmontar ou o texto mudar antes do timeout, cancela o loading
       setRotulosLoading(false);
     };
-  }, [form.rotuloLata, linha, supabase, isAuthenticated, rotulosSalvos]);
+  }, [form.rotuloLata, flashRotulo, modoFlash, linha, supabase, isAuthenticated, rotulosSalvos]);
 
   // ========================================
   // CARREGAR DIVERGÊNCIAS DO SUPABASE (fonte única de verdade)
@@ -1444,6 +1459,11 @@ export default function RefugoForm() {
     setRotuloDropdownOpen(false);
   }
 
+  function selecionarRotuloFlash(rotulo) {
+    setFlashRotulo(rotulo);
+    setRotuloFlashDropdownOpen(false);
+  }
+
   // Fechar dropdown ao clicar fora
   useEffect(() => {
     function handleClickOutside(event) {
@@ -1464,6 +1484,24 @@ export default function RefugoForm() {
       };
     }
   }, [rotuloDropdownOpen]);
+
+  useEffect(() => {
+    function handleClickOutsideFlash(event) {
+      if (
+        flashRotuloDropdownRef.current &&
+        !flashRotuloDropdownRef.current.contains(event.target) &&
+        flashRotuloInputRef.current &&
+        !flashRotuloInputRef.current.contains(event.target)
+      ) {
+        setRotuloFlashDropdownOpen(false);
+      }
+    }
+
+    if (rotuloFlashDropdownOpen) {
+      document.addEventListener("mousedown", handleClickOutsideFlash);
+      return () => document.removeEventListener("mousedown", handleClickOutsideFlash);
+    }
+  }, [rotuloFlashDropdownOpen]);
 
   // Abrir todas as pastas quando os registros são carregados pela primeira vez
   useEffect(() => {
@@ -1604,6 +1642,104 @@ export default function RefugoForm() {
     remove(`draft-form-${linha}`);
 
     alert("Registro adicionado com sucesso!");
+  }
+
+  function alterarMarcaFlash(etapa, delta) {
+    setFlashMarcas((prev) => {
+      const atual = prev[etapa] || 0;
+      const novo = Math.max(0, atual + delta);
+      return { ...prev, [etapa]: novo };
+    });
+  }
+
+  function renderizarMarcas(count) {
+    if (count === 0) return null;
+    const grupos = Math.floor(count / 5);
+    const resto = count % 5;
+    const riscos = "|".repeat(resto);
+    const quadrados = "☒".repeat(grupos);
+    return (
+      <span className="font-mono text-amber-700 tracking-wider">
+        {quadrados}{riscos}
+      </span>
+    );
+  }
+
+  async function registrarFlash() {
+    const totalMarcas = Object.entries(flashMarcas).reduce((s, [, v]) => s + v, 0);
+    if (totalMarcas === 0) {
+      alert("Adicione pelo menos uma marca em alguma etapa antes de registrar.");
+      return;
+    }
+    const dataString = new Date().toLocaleString("pt-BR");
+    const rotulo = flashRotulo.trim() || "Sem Rótulo";
+    const registrosParaAdicionar = [];
+
+    let idBase = Date.now();
+    for (const [etapa, count] of Object.entries(flashMarcas)) {
+      if (count > 0) {
+        registrosParaAdicionar.push({
+          id: idBase++,
+          linha,
+          etapa,
+          numero: String(count),
+          rotuloLata: rotulo,
+          observacao: etapa,
+          data: dataString,
+          operador: userName,
+        });
+      }
+    }
+
+    if (supabase && isAuthenticated) {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) {
+          const { error: authError } = await supabase.auth.signInAnonymously();
+          if (authError) {
+            setRegistros([...registros, ...registrosParaAdicionar]);
+            alert("Erro de autenticação. Registros salvos apenas localmente.");
+            return;
+          }
+        }
+        const inserts = registrosParaAdicionar.map((r) => ({
+          linha,
+          etapa: r.etapa,
+          numero: r.numero,
+          rotulo_lata: r.rotuloLata,
+          observacao: r.observacao,
+          data: r.data,
+          operador: r.operador,
+        }));
+        const { error: registrosError } = await supabase.from("registros").insert(inserts);
+        if (registrosError) {
+          setRegistros((prev) => [...prev, ...registrosParaAdicionar]);
+          setFlashMarcas(Object.fromEntries(etapasFlash.map((e) => [e, 0])));
+          alert("Erro ao salvar no Supabase. Registros adicionados localmente.");
+          return;
+        }
+        for (const r of registrosParaAdicionar) {
+          await supabase.from("estragos").insert({
+            linha,
+            descricao: `${r.etapa}: ${r.observacao}`,
+            quantidade: parseFloat(r.numero) || 1,
+          });
+        }
+      } catch (err) {
+        setRegistros((prev) => [...prev, ...registrosParaAdicionar]);
+        setFlashMarcas(Object.fromEntries(etapasFlash.map((e) => [e, 0])));
+        alert("Erro ao sincronizar. Registros adicionados localmente.");
+        return;
+      }
+    } else {
+      setRegistros((prev) => [...prev, ...registrosParaAdicionar]);
+    }
+
+    const novasPastas = new Set(pastasAbertas);
+    novasPastas.add(rotulo);
+    setPastasAbertas(novasPastas);
+    setFlashMarcas(Object.fromEntries(etapasFlash.map((e) => [e, 0])));
+    alert(`${registrosParaAdicionar.length} registro(s) adicionado(s) com sucesso!`);
   }
 
   async function estornarRefugo(registroId) {
@@ -2283,6 +2419,16 @@ export default function RefugoForm() {
             </div>
           </div>
           <div className="flex items-center space-x-2 w-full sm:w-auto justify-end">
+            {linha === "Galão" && (
+              <Button
+                variant={modoFlash ? "default" : "outline"}
+                onClick={() => setModoFlash(!modoFlash)}
+                className={modoFlash ? "bg-amber-500 hover:bg-amber-600 text-white" : "border-emerald-200 text-emerald-700 hover:bg-emerald-50 hover:border-emerald-400 text-xs sm:text-sm"}
+              >
+                <Zap className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2" />
+                Flash
+              </Button>
+            )}
             {linha === "Híbrido" && (
               <Link
                 to={`/almoxarifado?linha=${encodeURIComponent(linha)}`}
@@ -3133,6 +3279,157 @@ export default function RefugoForm() {
           </div>
           {/* Formulário */}
           <div className="lg:col-span-2">
+            {linha === "Galão" && modoFlash ? (
+              <Card className="border-amber-200 bg-amber-50/30">
+                <CardHeader>
+                  <CardTitle className="text-amber-900 flex items-center gap-2">
+                    <Zap className="h-5 w-5" />
+                    Registro Flash
+                  </CardTitle>
+                  <CardDescription className="text-amber-700">
+                    Marque os estragos por etapa e registre em lote
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  <div className="space-y-2 relative">
+                    <Label className="text-amber-900">Rótulo Lata</Label>
+                    <div className="relative">
+                      <Input
+                        ref={flashRotuloInputRef}
+                        type="text"
+                        placeholder="Digite o rótulo ou selecione da lista"
+                        value={flashRotulo}
+                        onChange={(e) => {
+                          setFlashRotulo(e.target.value);
+                          if (!rotuloFlashDropdownOpen) setRotuloFlashDropdownOpen(true);
+                        }}
+                        onFocus={() => setRotuloFlashDropdownOpen(true)}
+                        className="border-amber-200 focus:border-amber-400 focus:ring-amber-200"
+                      />
+                      {rotuloFlashDropdownOpen && (
+                        <div
+                          ref={flashRotuloDropdownRef}
+                          className="absolute z-50 w-full mt-1 bg-white border border-amber-200 rounded-md shadow-lg max-h-60 overflow-auto"
+                          style={{ position: "absolute", top: "100%", left: 0, right: 0 }}
+                        >
+                          {(() => {
+                            const textoFiltro = flashRotulo?.trim() || "";
+                            const rotuloJaExiste = textoFiltro && rotulosFiltrados.some(
+                              (r) => r.toLowerCase() === textoFiltro.toLowerCase()
+                            );
+                            return (
+                              <>
+                                {rotulosLoading ? (
+                                  <div className="p-3 border-b border-amber-100">
+                                    <div className="px-3 py-2 text-sm text-amber-600">Buscando rótulos...</div>
+                                  </div>
+                                ) : rotulosFiltrados.length > 0 ? (
+                                  <div className="p-2 border-b border-amber-100">
+                                    <div className="text-xs font-semibold text-amber-700 mb-1">
+                                      {textoFiltro
+                                        ? `Rótulos encontrados (${rotulosFiltrados.length}):`
+                                        : `Rótulos salvos (${rotulosFiltrados.length}):`}
+                                    </div>
+                                    <div className="space-y-1">
+                                      {rotulosFiltrados.map((rotulo) => (
+                                        <button
+                                          key={rotulo}
+                                          type="button"
+                                          onClick={() => selecionarRotuloFlash(rotulo)}
+                                          className="w-full text-left px-3 py-2 text-sm rounded hover:bg-amber-50 transition-colors text-amber-900"
+                                        >
+                                          {rotulo}
+                                        </button>
+                                      ))}
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <div className="p-2 border-b border-amber-100">
+                                    <div className="px-3 py-2 text-sm text-gray-500">
+                                      {textoFiltro
+                                        ? `"${flashRotulo}" não encontrado`
+                                        : "Nenhum rótulo salvo ainda"}
+                                    </div>
+                                  </div>
+                                )}
+                                {textoFiltro && !rotulosLoading && !rotuloJaExiste && (
+                                  <div className="p-2">
+                                    <Button
+                                      type="button"
+                                      onClick={async () => {
+                                        const rotuloParaAdicionar = flashRotulo.trim();
+                                        if (rotuloParaAdicionar) {
+                                          await adicionarRotulo(rotuloParaAdicionar);
+                                          setFlashRotulo(rotuloParaAdicionar);
+                                          setRotuloFlashDropdownOpen(false);
+                                        }
+                                      }}
+                                      className="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 w-full flex items-center justify-center gap-1"
+                                      size="sm"
+                                    >
+                                      <Plus className="h-4 w-4" />
+                                      Adicionar novo rótulo: &quot;{flashRotulo}&quot;
+                                    </Button>
+                                  </div>
+                                )}
+                              </>
+                            );
+                          })()}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-amber-900">Etapas</Label>
+                    <div className="space-y-3 border border-amber-200 rounded-lg p-4 bg-white">
+                      {etapasFlash.map((etapa) => {
+                        const count = flashMarcas[etapa] || 0;
+                        return (
+                          <div
+                            key={etapa}
+                            className="flex items-center justify-between gap-3 py-2 border-b border-amber-100 last:border-0"
+                          >
+                            <div className="flex items-center gap-2 flex-1 min-w-0">
+                              <div className="flex items-center gap-1 flex-shrink-0">
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="icon"
+                                  className="h-8 w-8 border-amber-300 text-amber-700 hover:bg-amber-100"
+                                  onClick={() => alterarMarcaFlash(etapa, -1)}
+                                >
+                                  <Minus className="h-4 w-4" />
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="icon"
+                                  className="h-8 w-8 border-amber-300 text-amber-700 hover:bg-amber-100"
+                                  onClick={() => alterarMarcaFlash(etapa, 1)}
+                                >
+                                  <Plus className="h-4 w-4" />
+                                </Button>
+                              </div>
+                              <span className="text-sm text-amber-900 truncate">{etapa}</span>
+                              <span className="text-sm font-mono text-amber-600 ml-2 min-w-[4rem]">
+                                {renderizarMarcas(count)}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <Button
+                    onClick={registrarFlash}
+                    className="w-full bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-semibold"
+                    size="lg"
+                  >
+                    Registrar
+                  </Button>
+                </CardContent>
+              </Card>
+            ) : (
             <Card className="border-emerald-200">
               <CardHeader>
                 <CardTitle className="text-emerald-900">Novo Registro de Estrago</CardTitle>
@@ -3309,6 +3606,7 @@ export default function RefugoForm() {
                 </Button>
               </CardContent>
             </Card>
+            )}
 
             {/* Lista de Registros */}
             {registros.length > 0 && (() => {
@@ -3329,13 +3627,21 @@ export default function RefugoForm() {
                 return a.localeCompare(b);
               });
 
+              const totalEstragos = registros.reduce((sum, r) => sum + (Number(r.numero) || 0), 0);
+
               return (
                 <Card className="mt-6 border-emerald-200">
-                  <CardHeader>
-                    <CardTitle className="text-emerald-900">Registros Adicionados</CardTitle>
-                    <CardDescription className="text-emerald-700">
-                      {registros.length} registro(s) adicionado(s) neste relatório
-                    </CardDescription>
+                  <CardHeader className="flex flex-row items-start justify-between gap-4 pb-2">
+                    <div>
+                      <CardTitle className="text-emerald-900">Registros Adicionados</CardTitle>
+                      <CardDescription className="text-emerald-700">
+                        {registros.length} registro(s) adicionado(s) neste relatório
+                      </CardDescription>
+                    </div>
+                    <div className="text-right flex-shrink-0 rounded-lg bg-emerald-50 border border-emerald-200 px-4 py-2">
+                      <p className="text-xs font-medium text-emerald-700 uppercase tracking-wide">Total de Estragos</p>
+                      <p className="text-2xl font-bold text-emerald-900">{totalEstragos}</p>
+                    </div>
                   </CardHeader>
                   <CardContent>
                     <div className="space-y-4">
