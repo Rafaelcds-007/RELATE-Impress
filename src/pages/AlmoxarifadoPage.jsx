@@ -23,6 +23,7 @@ import {
 import { Warehouse, Printer, Loader2, ScanLine, MapPin, ArrowLeft, Trash2, Copy, Package, Box, Search, BarChart3, Clock, Plus, Pencil, Filter, Camera, Tag } from "lucide-react";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import imgHibrido from "@/imagem/hibrido.png";
+import { useAlert } from "@/contexts/AlertContext";
 
 function isMobileDevice() {
   if (typeof window === "undefined") return false;
@@ -34,6 +35,7 @@ function isMobileDevice() {
 export default function AlmoxarifadoPage() {
   const [params] = useSearchParams();
   const linha = decodeURIComponent(params.get("linha") || "Híbrido");
+  const { showAlert } = useAlert();
 
   const [almoxarifadoLabels, setAlmoxarifadoLabels] = useState([]);
   const [almoxarifadoLabelsLoading, setAlmoxarifadoLabelsLoading] = useState(false);
@@ -227,7 +229,7 @@ export default function AlmoxarifadoPage() {
       setRotulos(data || []);
     } catch (err) {
       console.error("Erro ao cadastrar rótulo:", err);
-      alert("Erro ao cadastrar. Verifique se o código já existe.");
+      showAlert("Erro ao cadastrar. Verifique se o código já existe.");
     } finally {
       setRotuloSaving(false);
     }
@@ -387,7 +389,7 @@ export default function AlmoxarifadoPage() {
       setAlmoxarifadoLabels(data || []);
     } catch (err) {
       console.error("Erro ao cadastrar label:", err);
-      alert("Erro ao cadastrar. Código de barras pode estar duplicado ou a tabela não existe.");
+      showAlert("Erro ao cadastrar. Código de barras pode estar duplicado ou a tabela não existe.");
     } finally {
       setAlmoxarifadoSaving(false);
     }
@@ -452,7 +454,7 @@ export default function AlmoxarifadoPage() {
     if (!loteId || isNaN(qtd) || qtd <= 0 || !supabase) return;
     const lote = almoxarifadoLabels.find((l) => l.id === loteId && (l.tipo === "lote" || !l.tipo));
     if (!lote || lote.saldo_caixa < qtd) {
-      alert("Quantidade maior que o saldo do lote ou lote não encontrado.");
+      showAlert("Quantidade maior que o saldo do lote ou lote não encontrado.");
       return;
     }
     setRamificarSaving(true);
@@ -488,7 +490,7 @@ export default function AlmoxarifadoPage() {
       if (caixaCriada) imprimirEtiqueta(caixaCriada);
     } catch (err) {
       console.error("Erro ao ramificar:", err);
-      alert("Erro ao criar etiqueta de caixa.");
+      showAlert("Erro ao criar etiqueta de caixa.");
     } finally {
       setRamificarSaving(false);
     }
@@ -501,7 +503,7 @@ export default function AlmoxarifadoPage() {
     if (!caixa || caixa.id !== caixaId || caixa.tipo !== "caixa") return;
     const loteId = caixa.lote_id;
     if (!loteId) {
-      alert("Caixa sem lote vinculado.");
+      showAlert("Caixa sem lote vinculado.");
       return;
     }
     setEstornando(true);
@@ -524,7 +526,7 @@ export default function AlmoxarifadoPage() {
       setAlmoxarifadoLabels(data || []);
     } catch (err) {
       console.error("Erro ao estornar:", err);
-      alert("Erro ao estornar.");
+      showAlert("Erro ao estornar.");
     } finally {
       setEstornando(false);
     }
@@ -540,7 +542,7 @@ export default function AlmoxarifadoPage() {
       if (bipagemResult?.id === labelId) setBipagemResult(undefined);
     } catch (err) {
       console.error("Erro ao deletar label:", err);
-      alert("Erro ao excluir. Verifique as políticas do Supabase.");
+      showAlert("Erro ao excluir. Verifique as políticas do Supabase.");
     } finally {
       setAlmoxarifadoDeletando(null);
     }
@@ -614,7 +616,7 @@ export default function AlmoxarifadoPage() {
     const printWindow = window.open("", "_blank");
     if (!printWindow) {
       navigator.clipboard?.writeText(zpl);
-      alert("Pop-up bloqueado. O código ZPL foi copiado. Cole no Bloco de Notas e imprima na Zebra.");
+      showAlert("Pop-up bloqueado. O código ZPL foi copiado. Cole no Bloco de Notas e imprima na Zebra.");
       return;
     }
     const now = new Date();
@@ -1179,7 +1181,7 @@ export default function AlmoxarifadoPage() {
                                 onClick={() => {
                                   const zpl = gerarZPL(lb);
                                   navigator.clipboard?.writeText(zpl);
-                                  alert("ZPL copiado!");
+                                  showAlert("ZPL copiado!");
                                 }}
                                 title="Copiar ZPL"
                               >

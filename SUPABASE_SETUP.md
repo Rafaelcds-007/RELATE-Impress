@@ -487,7 +487,6 @@ TO anon
 USING (true);
 
 -- Política DELETE (para remover PDFs duplicados - mesma data + mesma linha)
--- ⚠️ OBRIGATÓRIO para a limpeza automática de PDFs duplicados funcionar
 CREATE POLICY "Permitir deleção de relatórios"
 ON relatorios FOR DELETE
 TO authenticated
@@ -497,6 +496,23 @@ CREATE POLICY "Permitir deleção de relatórios por anon"
 ON relatorios FOR DELETE
 TO anon
 USING (true);
+
+-- Coluna e política para Backup (duplicados e meses anteriores vão para backup em vez de deletar)
+ALTER TABLE relatorios ADD COLUMN IF NOT EXISTS backup BOOLEAN DEFAULT FALSE;
+CREATE INDEX IF NOT EXISTS idx_relatorios_backup ON relatorios(backup);
+
+-- Política UPDATE (para marcar relatórios como backup)
+CREATE POLICY "Permitir atualização de relatórios"
+ON relatorios FOR UPDATE
+TO authenticated
+USING (true)
+WITH CHECK (true);
+
+CREATE POLICY "Permitir atualização de relatórios por anon"
+ON relatorios FOR UPDATE
+TO anon
+USING (true)
+WITH CHECK (true);
 ```
 
 **⚠️ IMPORTANTE: Configurar Storage Bucket no Supabase**
@@ -569,6 +585,12 @@ Para permitir que o TI restrinja quais linhas cada usuário pode acessar:
 ```sql
 -- Adicionar coluna linhas_permitidas (array de texto com os nomes das linhas)
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS linhas_permitidas TEXT[];
+
+-- Coluna linhas_pode_refugar: quais linhas o usuário pode apertar o botão "Refugar"
+-- Se null ou nunca configurado: permite refugar em todas (retrocompatibilidade)
+-- Se [] vazio: não pode refugar em nenhuma
+-- Se preenchido: só pode refugar nas linhas listadas (ex: ARRAY['16 Litros', 'Galão'])
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS linhas_pode_refugar TEXT[];
 
 -- Se null ou vazio: usuário vê todas as linhas (comportamento padrão)
 -- Se preenchido: usuário só vê e pode acessar as linhas listadas

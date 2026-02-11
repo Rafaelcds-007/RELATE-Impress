@@ -35,6 +35,7 @@ import {
 import { ArrowLeft, TrendingUp, Calendar, Filter, Factory, AlertCircle, Repeat, Download, Info } from "lucide-react";
 import ExcelJS from "exceljs";
 import brazilataBackImage from "../imagem/Brazilata.back.png";
+import { useAlert } from "@/contexts/AlertContext";
 
 // Lista de linhas de montagem
 const LINHAS_MONTAGEM = [
@@ -49,6 +50,7 @@ const LINHAS_MONTAGEM = [
 
 export default function AdminGraphs() {
   const navigate = useNavigate();
+  const { showAlert } = useAlert();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [filterMode, setFilterMode] = useState("all"); // "all", "refugos", "divergencias"
@@ -396,7 +398,7 @@ export default function AdminGraphs() {
 
     // Verificar se há dados para exportar
     if (dadosParaExportar.length === 0) {
-      alert("Não há dados para exportar no filtro selecionado.");
+      showAlert("Não há dados para exportar no filtro selecionado.");
       return;
     }
 
@@ -523,7 +525,7 @@ export default function AdminGraphs() {
         mensagemErro += `Detalhes técnicos:\n${error.stack}`;
       }
       
-      alert(mensagemErro);
+      showAlert(mensagemErro);
     }
   }
 

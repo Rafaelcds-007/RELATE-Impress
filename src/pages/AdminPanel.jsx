@@ -20,8 +20,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ArrowLeft, FileText, AlertTriangle, MessageCircle, BarChart3, Database, CheckCircle, FileUp, Download, Calendar, TrendingUp, History, Folder, Scale } from "lucide-react";
+import { ArrowLeft, FileText, AlertTriangle, MessageCircle, BarChart3, Database, CheckCircle, FileUp, Download, Calendar, TrendingUp, History, Folder, Scale, Archive } from "lucide-react";
 import brazilataBackImage from "../imagem/Brazilata.back.png";
+import { useAlert } from "@/contexts/AlertContext";
 
 const LINHAS = [
   "16 Litros",
@@ -38,6 +39,7 @@ const PDF_BUCKET = 'relatorios-pdf';
 
 export default function AdminPanel() {
   const navigate = useNavigate();
+  const { showAlert } = useAlert();
   const [registrosPorLinha, setRegistrosPorLinha] = useState({});
   const [totalDivergencias, setTotalDivergencias] = useState(0);
   const [divergencias, setDivergencias] = useState([]);
@@ -55,6 +57,8 @@ export default function AdminPanel() {
   const [uploading, setUploading] = useState(false);
   const [uploadLinha, setUploadLinha] = useState(LINHAS[0]);
   const [filtroLinhaRelatorios, setFiltroLinhaRelatorios] = useState("Todas");
+  const [relatoriosViewMode, setRelatoriosViewMode] = useState("main"); // 'main' | 'backup'
+  const [relatoriosBackup, setRelatoriosBackup] = useState([]);
   const [historicoChatDialogOpen, setHistoricoChatDialogOpen] = useState(false);
   const [historicoMensagens, setHistoricoMensagens] = useState([]);
   const [historicoLinha, setHistoricoLinha] = useState("todas");
@@ -267,11 +271,12 @@ export default function AdminPanel() {
       const { data, error } = await supabase
         .from("relatorios")
         .select("*")
+        .or("backup.is.null,backup.eq.false")
         .order("created_at", { ascending: false });
 
       if (error) {
         console.error("❌ Erro ao carregar relatórios:", error);
-        alert(`Erro ao carregar relatórios: ${error.message}`);
+        showAlert(`Erro ao carregar relatórios: ${error.message}`);
         return;
       }
 
@@ -282,27 +287,44 @@ export default function AdminPanel() {
         console.warn("Limpeza de meses anteriores:", err);
       }
 
-      // Limpar duplicados (mesma data + mesma linha): manter só o mais recente
+      // Mover duplicados para backup (mesma data + mesma linha): manter só o mais recente
       try {
         await removerPDFsDuplicadosTodasLinhas(supabase, PDF_BUCKET);
-        // Recarregar após limpeza
+        // Recarregar apenas relatórios principais (não backup)
         const { data: dataDepois } = await supabase
           .from("relatorios")
           .select("*")
+          .or("backup.is.null,backup.eq.false")
           .order("created_at", { ascending: false });
         if (dataDepois) {
           setRelatorios(dataDepois);
         } else {
-          setRelatorios(data || []);
+          setRelatorios(data ? data.filter((r) => !r.backup) : []);
         }
       } catch (cleanupErr) {
         console.warn("Limpeza de duplicados:", cleanupErr);
-        if (data) setRelatorios(data);
-        else setRelatorios([]);
+        const mainData = (data || []).filter((r) => !r.backup);
+        setRelatorios(mainData);
       }
     } catch (err) {
       console.error("❌ Erro inesperado ao carregar relatórios:", err);
-      alert(`Erro ao carregar relatórios: ${err.message}`);
+      showAlert(`Erro ao carregar relatórios: ${err.message}`);
+    }
+  };
+
+  const loadRelatoriosBackup = async () => {
+    if (!supabase) return;
+    try {
+      const { data, error } = await supabase
+        .from("relatorios")
+        .select("*")
+        .eq("backup", true)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      setRelatoriosBackup(data || []);
+    } catch (err) {
+      console.error("Erro ao carregar backup:", err);
+      setRelatoriosBackup([]);
     }
   };
 
@@ -313,7 +335,7 @@ export default function AdminPanel() {
 
     // Verificar se é PDF
     if (file.type !== "application/pdf") {
-      alert("Por favor, selecione um arquivo PDF.");
+      showAlert("Por favor, selecione um arquivo PDF.");
       return;
     }
 
@@ -336,9 +358,9 @@ export default function AdminPanel() {
         console.error("Erro ao fazer upload:", uploadError);
         // Erro comum: nome do bucket diferente
         if (uploadError.message?.includes("Bucket not found") || uploadError.message?.includes("not found")) {
-          alert(`❌ Erro: Bucket "${PDF_BUCKET}" não encontrado!\n\nVerifique:\n1. O bucket foi criado no Supabase Dashboard?\n2. O nome do bucket no código (constante PDF_BUCKET) está igual ao nome no Supabase?\n3. O nome é exatamente "relatorios-pdf" (minúsculas, com hífen)?`);
+          showAlert(`❌ Erro: Bucket "${PDF_BUCKET}" não encontrado!\n\nVerifique:\n1. O bucket foi criado no Supabase Dashboard?\n2. O nome do bucket no código (constante PDF_BUCKET) está igual ao nome no Supabase?\n3. O nome é exatamente "relatorios-pdf" (minúsculas, com hífen)?`);
         } else {
-          alert(`Erro ao fazer upload: ${uploadError.message}`);
+          showAlert(`Erro ao fazer upload: ${uploadError.message}`);
         }
         setUploading(false);
         return;
@@ -356,7 +378,7 @@ export default function AdminPanel() {
 
       if (insertError) {
         console.error("Erro ao salvar metadados:", insertError);
-        alert(`Erro ao salvar metadados: ${insertError.message}`);
+        showAlert(`Erro ao salvar metadados: ${insertError.message}`);
         setUploading(false);
         return;
       }
@@ -370,10 +392,10 @@ export default function AdminPanel() {
 
       // Recarregar lista de relatórios
       await loadRelatorios();
-      alert("PDF enviado com sucesso!");
+      showAlert("PDF enviado com sucesso!");
     } catch (err) {
       console.error("Erro ao fazer upload:", err);
-      alert(`Erro ao fazer upload: ${err.message}`);
+      showAlert(`Erro ao fazer upload: ${err.message}`);
     } finally {
       setUploading(false);
       // Limpar input
@@ -884,19 +906,41 @@ export default function AdminPanel() {
           onOpenChange={(open) => {
             setRelatoriosDialogOpen(open);
             if (open) {
-              // Carregar relatórios quando o dialog abrir
               loadRelatorios();
+              setRelatoriosViewMode("main");
             }
           }}
         >
           <DialogContent className="sm:max-w-4xl max-h-[85vh]">
             <DialogHeader>
-              <DialogTitle className="text-emerald-900">Relatórios PDF</DialogTitle>
-              <DialogDescription>
-                Gerencie e visualize os relatórios PDF organizados por pasta (linha) e por data
-              </DialogDescription>
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <DialogTitle className="text-emerald-900">Relatórios PDF</DialogTitle>
+                  <DialogDescription>
+                    Gerencie e visualize os relatórios PDF organizados por pasta (linha) e por data
+                  </DialogDescription>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="flex-shrink-0 border-emerald-300 text-emerald-700 hover:bg-emerald-50"
+                  onClick={() => {
+                    if (relatoriosViewMode === "main") {
+                      setRelatoriosViewMode("backup");
+                      loadRelatoriosBackup();
+                    } else {
+                      setRelatoriosViewMode("main");
+                    }
+                  }}
+                >
+                  <Archive className="h-4 w-4 mr-1.5" />
+                  {relatoriosViewMode === "main" ? "Backup" : "Voltar"}
+                </Button>
+              </div>
             </DialogHeader>
             
+            {relatoriosViewMode === "main" && (
+            <>
             {/* Filtro por linha + upload */}
             <div className="mb-4 space-y-3">
               <div className="flex flex-wrap items-center gap-2">
@@ -932,7 +976,7 @@ export default function AdminPanel() {
               </label>
             </div>
 
-            {/* Lista de PDFs (respeitando o filtro por linha) */}
+            {/* Lista de PDFs principais (respeitando o filtro por linha) */}
             {(() => {
               const filteredRelatorios = filtroLinhaRelatorios === "Todas"
                 ? relatorios
@@ -1023,11 +1067,11 @@ export default function AdminPanel() {
                                                     if (data?.publicUrl) {
                                                       window.open(data.publicUrl, "_blank");
                                                     } else {
-                                                      alert("Erro ao gerar URL do arquivo");
+                                                      showAlert("Erro ao gerar URL do arquivo");
                                                     }
                                                   } catch (err) {
                                                     console.error("Erro ao abrir PDF:", err);
-                                                    alert(`Erro ao abrir PDF: ${err.message}`);
+                                                    showAlert(`Erro ao abrir PDF: ${err.message}`);
                                                   }
                                                 }}
                                                 className="border-emerald-400 text-emerald-700 hover:bg-emerald-50 ml-4 flex-shrink-0"
@@ -1051,6 +1095,103 @@ export default function AdminPanel() {
             </ScrollArea>
           );
           })()}
+            </>
+            )}
+
+            {relatoriosViewMode === "backup" && (
+              <div className="space-y-4">
+                <p className="text-sm text-emerald-700">
+                  Relatórios movidos para backup (duplicados do mesmo dia ou de meses anteriores).
+                </p>
+                <ScrollArea className="h-[55vh] pr-4">
+                  {relatoriosBackup.length === 0 ? (
+                    <div className="text-center py-8 text-gray-500">
+                      <Archive className="h-12 w-12 mx-auto mb-4 text-gray-400" />
+                      <p className="font-medium">Nenhum relatório em backup</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-6">
+                      {[...LINHAS, "Geral"]
+                        .filter((linha) => {
+                          const lista = agruparPorLinha(relatoriosBackup)[linha];
+                          return lista && lista.length > 0;
+                        })
+                        .map((linha) => {
+                          const listaDaLinha = agruparPorLinha(relatoriosBackup)[linha];
+                          const porData = agruparPorData(listaDaLinha);
+                          return (
+                            <div key={linha} className="space-y-3">
+                              <div className="flex items-center space-x-2 pb-2 border-b-2 border-amber-400 bg-amber-50/50 rounded-t-lg px-3 py-2">
+                                <Folder className="h-5 w-5 text-amber-600" />
+                                <h3 className="font-bold text-lg text-amber-900">{linha}</h3>
+                                <Badge variant="outline" className="border-amber-400 text-amber-700 bg-white">
+                                  {listaDaLinha.length} {listaDaLinha.length === 1 ? "relatório" : "relatórios"}
+                                </Badge>
+                              </div>
+                              <div className="pl-2 space-y-4">
+                                {Object.entries(porData)
+                                  .sort((a, b) => {
+                                    const dateA = a[1][0]?.created_at ? new Date(a[1][0].created_at) : new Date(0);
+                                    const dateB = b[1][0]?.created_at ? new Date(b[1][0].created_at) : new Date(0);
+                                    return dateB - dateA;
+                                  })
+                                  .map(([dataFormatada, relatoriosData]) => (
+                                    <div key={`${linha}-${dataFormatada}`} className="space-y-2">
+                                      <div className="flex items-center space-x-2 text-sm text-amber-700">
+                                        <Calendar className="h-4 w-4" />
+                                        <span className="font-medium">{dataFormatada}</span>
+                                        <Badge variant="outline" className="border-amber-300 text-amber-600 text-xs">
+                                          {relatoriosData.length} {relatoriosData.length === 1 ? "relatório" : "relatórios"}
+                                        </Badge>
+                                      </div>
+                                      <div className="space-y-2 pl-5">
+                                        {relatoriosData
+                                          .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+                                          .map((relatorio) => (
+                                            <Card key={relatorio.id} className="border-amber-200 hover:border-amber-400">
+                                              <CardContent className="pt-4 pb-4">
+                                                <div className="flex items-center justify-between">
+                                                  <div className="flex-1 min-w-0">
+                                                    <div className="flex items-center space-x-2 mb-2">
+                                                      <FileText className="h-5 w-5 text-amber-600 flex-shrink-0" />
+                                                      <span className="font-semibold text-amber-900 truncate">{relatorio.nome}</span>
+                                                    </div>
+                                                    <div className="text-xs text-amber-600 ml-7">{formatDate(relatorio.created_at)}</div>
+                                                  </div>
+                                                  <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    onClick={() => {
+                                                      try {
+                                                        const { data } = supabase.storage.from(PDF_BUCKET).getPublicUrl(relatorio.caminho);
+                                                        if (data?.publicUrl) window.open(data.publicUrl, "_blank");
+                                                        else showAlert("Erro ao gerar URL do arquivo");
+                                                      } catch (err) {
+                                                        console.error("Erro ao abrir PDF:", err);
+                                                        showAlert(`Erro ao abrir PDF: ${err.message}`);
+                                                      }
+                                                    }}
+                                                    className="border-amber-400 text-amber-700 hover:bg-amber-50 ml-4 flex-shrink-0"
+                                                  >
+                                                    <Download className="h-4 w-4 mr-2" />
+                                                    Abrir
+                                                  </Button>
+                                                </div>
+                                              </CardContent>
+                                            </Card>
+                                          ))}
+                                      </div>
+                                    </div>
+                                  ))}
+                              </div>
+                            </div>
+                          );
+                        })}
+                    </div>
+                  )}
+                </ScrollArea>
+              </div>
+            )}
           </DialogContent>
         </Dialog>
 

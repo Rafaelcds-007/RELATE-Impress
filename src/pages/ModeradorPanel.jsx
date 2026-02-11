@@ -24,6 +24,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { ArrowLeft, AlertTriangle, CheckCircle, ChevronLeft, ChevronRight, Trophy, Star, Wrench, Crown, Factory, Calendar, Filter, UserPlus, LogIn } from "lucide-react";
 import bcrypt from "bcryptjs";
 import brazilataBackImage from "../imagem/Brasilatapixel.png";
+import { useAlert } from "@/contexts/AlertContext";
 
 const ADMIN_PASSWORD = "admin123";
 
@@ -38,6 +39,7 @@ const LINHAS = [
 
 export default function ModeradorPanel() {
   const navigate = useNavigate();
+  const { showAlert } = useAlert();
   const [moderadorLogado, setModeradorLogado] = useState(null);
   const [moderadores, setModeradores] = useState([]);
   const [loginModeradorId, setLoginModeradorId] = useState("");
@@ -481,7 +483,7 @@ export default function ModeradorPanel() {
         .eq("id", currentMission.id);
 
       if (error) {
-        alert(`Erro ao marcar divergência como resolvida: ${error.message}`);
+        showAlert(`Erro ao marcar divergência como resolvida: ${error.message}`);
         return;
       }
 
@@ -514,7 +516,7 @@ export default function ModeradorPanel() {
       console.log("✅ Divergência marcada como resolvida localmente (Realtime vai confirmar)");
     } catch (err) {
       console.error("Erro ao resolver divergência:", err);
-      alert(`Erro: ${err.message}`);
+      showAlert(`Erro: ${err.message}`);
     }
   };
 

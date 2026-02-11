@@ -16,8 +16,7 @@ function agruparPorDataELinha(registros) {
 
 /**
  * Remove PDFs duplicados: mesma data + mesma linha.
- * Mantém apenas o mais recente (horário mais novo), apaga os demais.
- * Limpa para TODAS as datas, não só hoje.
+ * Mantém apenas o mais recente, apaga os demais (não vai para backup).
  */
 export async function removerPDFsDuplicadosAntigos(supabase, linha, PDF_BUCKET = "relatorios-pdf") {
   if (!supabase) return;
@@ -26,6 +25,7 @@ export async function removerPDFsDuplicadosAntigos(supabase, linha, PDF_BUCKET =
     .from("relatorios")
     .select("id, caminho, created_at, linha")
     .eq("linha", linha)
+    .or("backup.is.null,backup.eq.false")
     .order("created_at", { ascending: false });
 
   if (fetchError || !todos || todos.length <= 1) return;
@@ -34,7 +34,7 @@ export async function removerPDFsDuplicadosAntigos(supabase, linha, PDF_BUCKET =
 
   for (const [, regs] of grupos) {
     if (regs.length <= 1) continue;
-    // Manter o mais novo (primeiro), apagar os demais
+    regs.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
     for (let i = 1; i < regs.length; i++) {
       const r = regs[i];
       await supabase.from("relatorios").delete().eq("id", r.id);
@@ -44,14 +44,14 @@ export async function removerPDFsDuplicadosAntigos(supabase, linha, PDF_BUCKET =
 }
 
 /**
- * Remove PDFs de meses anteriores.
- * Roda quando é dia 2 ou posterior: apaga PDFs que não são do mês atual.
+ * Move PDFs de meses anteriores para backup.
+ * Roda quando é dia 2 ou posterior: move para backup PDFs que não são do mês atual.
  */
 export async function removerPDFsMesesAnteriores(supabase, PDF_BUCKET = "relatorios-pdf") {
   if (!supabase) return;
 
   const hoje = new Date();
-  if (hoje.getDate() < 2) return; // Só roda a partir do dia 2
+  if (hoje.getDate() < 2) return;
 
   const mesAtual = hoje.getMonth();
   const anoAtual = hoje.getFullYear();
@@ -59,26 +59,26 @@ export async function removerPDFsMesesAnteriores(supabase, PDF_BUCKET = "relator
   const { data: todos, error: fetchError } = await supabase
     .from("relatorios")
     .select("id, caminho, created_at")
+    .or("backup.is.null,backup.eq.false")
     .order("created_at", { ascending: false });
 
   if (fetchError || !todos || todos.length === 0) return;
 
-  const paraApagar = todos.filter((r) => {
+  const paraBackup = todos.filter((r) => {
     const d = new Date(r.created_at);
     const ano = d.getFullYear();
     const mes = d.getMonth();
     return ano < anoAtual || (ano === anoAtual && mes < mesAtual);
   });
 
-  for (const r of paraApagar) {
-    await supabase.from("relatorios").delete().eq("id", r.id);
-    await supabase.storage.from(PDF_BUCKET).remove([r.caminho]);
+  for (const r of paraBackup) {
+    await supabase.from("relatorios").update({ backup: true }).eq("id", r.id);
   }
 }
 
 /**
  * Remove PDFs duplicados para TODAS as linhas.
- * Útil ao carregar a lista no Admin - limpa duplicados existentes.
+ * Mantém apenas o mais recente (mesmo dia/mês/ano), apaga os demais.
  */
 export async function removerPDFsDuplicadosTodasLinhas(supabase, PDF_BUCKET = "relatorios-pdf") {
   if (!supabase) return;
@@ -86,6 +86,7 @@ export async function removerPDFsDuplicadosTodasLinhas(supabase, PDF_BUCKET = "r
   const { data: todos, error: fetchError } = await supabase
     .from("relatorios")
     .select("id, caminho, created_at, linha")
+    .or("backup.is.null,backup.eq.false")
     .order("created_at", { ascending: false });
 
   if (fetchError || !todos || todos.length <= 1) return;
@@ -94,6 +95,7 @@ export async function removerPDFsDuplicadosTodasLinhas(supabase, PDF_BUCKET = "r
 
   for (const [, regs] of grupos) {
     if (regs.length <= 1) continue;
+    regs.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
     for (let i = 1; i < regs.length; i++) {
       const r = regs[i];
       await supabase.from("relatorios").delete().eq("id", r.id);

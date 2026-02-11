@@ -78,6 +78,7 @@ export default function TiPanel() {
   const [usuariosLoading, setUsuariosLoading] = useState(false);
   const [usuarioSelecionado, setUsuarioSelecionado] = useState(null);
   const [linhasPermitidas, setLinhasPermitidas] = useState([]);
+  const [linhasPodeRefugar, setLinhasPodeRefugar] = useState([]);
   const [permissoesSaving, setPermissoesSaving] = useState(false);
   const [permissoesError, setPermissoesError] = useState("");
   const [permissoesSuccess, setPermissoesSuccess] = useState(false);
@@ -99,8 +100,11 @@ export default function TiPanel() {
     if (usuarioSelecionado) {
       const permitidas = usuarioSelecionado.linhas_permitidas || [];
       setLinhasPermitidas(Array.isArray(permitidas) ? [...permitidas] : []);
+      const podeRefugar = usuarioSelecionado.linhas_pode_refugar || [];
+      setLinhasPodeRefugar(Array.isArray(podeRefugar) ? [...podeRefugar] : []);
     } else {
       setLinhasPermitidas([]);
+      setLinhasPodeRefugar([]);
     }
   }, [usuarioSelecionado]);
 
@@ -108,13 +112,22 @@ export default function TiPanel() {
     if (!supabase) return;
     setUsuariosLoading(true);
     try {
-      const { data, error } = await supabase
+      let { data, error } = await supabase
         .from("profiles")
-        .select("id, apelido, nome_completo, ativo, linhas_permitidas")
+        .select("id, apelido, nome_completo, ativo, linhas_permitidas, linhas_pode_refugar")
         .order("apelido");
 
+      // Se falhar (ex: coluna linhas_pode_refugar não existe), tenta sem ela
+      if (error && (error.message?.includes("linhas_pode_refugar") || error.code === "42703")) {
+        const res = await supabase
+          .from("profiles")
+          .select("id, apelido, nome_completo, ativo, linhas_permitidas")
+          .order("apelido");
+        data = res.data;
+        error = res.error;
+      }
       if (error) throw error;
-      setUsuarios(data || []);
+      setUsuarios((data || []).map((u) => ({ ...u, linhas_pode_refugar: u.linhas_pode_refugar ?? [] })));
     } catch (err) {
       console.error("Erro ao carregar usuários:", err);
       setUsuarios([]);
@@ -222,6 +235,14 @@ export default function TiPanel() {
     );
   }
 
+  function toggleLinhaPodeRefugar(nomeLinha) {
+    setLinhasPodeRefugar((prev) =>
+      prev.includes(nomeLinha)
+        ? prev.filter((l) => l !== nomeLinha)
+        : [...prev, nomeLinha]
+    );
+  }
+
   async function salvarPermissoes() {
     if (!usuarioSelecionado || !supabase) return;
 
@@ -232,17 +253,24 @@ export default function TiPanel() {
     try {
       const { error } = await supabase
         .from("profiles")
-        .update({ linhas_permitidas: linhasPermitidas })
+        .update({
+          linhas_permitidas: linhasPermitidas,
+          linhas_pode_refugar: linhasPodeRefugar,
+        })
         .eq("id", usuarioSelecionado.id);
 
       if (error) throw error;
 
       setPermissoesSuccess(true);
-      setUsuarioSelecionado((u) => ({ ...u, linhas_permitidas: linhasPermitidas }));
+      setUsuarioSelecionado((u) => ({
+        ...u,
+        linhas_permitidas: linhasPermitidas,
+        linhas_pode_refugar: linhasPodeRefugar,
+      }));
       setUsuarios((prev) =>
         prev.map((u) =>
           u.id === usuarioSelecionado.id
-            ? { ...u, linhas_permitidas: linhasPermitidas }
+            ? { ...u, linhas_permitidas: linhasPermitidas, linhas_pode_refugar: linhasPodeRefugar }
             : u
         )
       );
@@ -487,6 +515,34 @@ export default function TiPanel() {
                           <p className="text-green-800 text-sm">Permissões salvas com sucesso!</p>
                         </div>
                       )}
+
+                      <div className="border-t border-emerald-200 pt-4 mt-4">
+                        <Label className="text-emerald-900 block mb-2">Linhas onde pode Refugar</Label>
+                        <p className="text-xs text-emerald-600 mb-3">
+                          Marque as linhas em que este usuário pode apertar o botão &quot;Refugar&quot; nos registros.
+                        </p>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                          {LINHAS.map((linha) => (
+                            <label
+                              key={`refugar-${linha.id}`}
+                              className={`flex items-center gap-2 p-3 rounded-lg border cursor-pointer transition-colors ${
+                                linhasPodeRefugar.includes(linha.name)
+                                  ? "border-orange-400 bg-orange-50"
+                                  : "border-emerald-200 bg-white hover:bg-orange-50/50"
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={linhasPodeRefugar.includes(linha.name)}
+                                onChange={() => toggleLinhaPodeRefugar(linha.name)}
+                                className="rounded border-orange-300 text-orange-600 focus:ring-orange-400"
+                              />
+                              <img src={linha.image} alt={linha.name} className="w-8 h-8 object-cover rounded" />
+                              <span className="text-sm font-medium text-emerald-900">{linha.name}</span>
+                            </label>
+                          ))}
+                        </div>
+                      </div>
 
                       <Button
                         onClick={salvarPermissoes}

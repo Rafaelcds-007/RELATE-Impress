@@ -51,8 +51,10 @@ import imgMontagem1320 from "@/imagem/Montagem 1_4 -1320.jpg";
 import imgAerossol from "@/imagem/aerossol.png";
 import imgHibrido from "@/imagem/hibrido.png";
 import imgGalao from "@/imagem/galão.png";
+import { useAlert } from "@/contexts/AlertContext";
 
 export default function RefugoForm() {
+  const { showAlert } = useAlert();
   const [params] = useSearchParams();
   const navigate = useNavigate();
   // ⚠️ IMPORTANTE: Decodifica a URL para converter "16%20Litros" em "16 Litros"
@@ -136,6 +138,7 @@ export default function RefugoForm() {
     "Forno",
     "Transportadora",
     "Palheteira",
+    "Pestanheira",
     "Máquina de Pacote",
     "Final de Linha",
   ];
@@ -179,11 +182,14 @@ export default function RefugoForm() {
   const rotuloInputRef = useRef(null);
   const rotuloDropdownRef = useRef(null);
   const [pastasAbertas, setPastasAbertas] = useState(new Set());
+  const [linhasPodeRefugar, setLinhasPodeRefugar] = useState(null); // null = carregando/permite todos; [] = nenhuma; [...] = específicas
   const [modoFlash, setModoFlash] = useState(false);
   const etapasFlash = [
     "RF recravadeira anel amassamento",
     "RF recravadeira fundo amassamento",
     "orelha amassamento",
+    "orelha torta",
+    "orelha vazamento",
     "alça amassamento",
     "falha na expanção",
   ];
@@ -421,6 +427,33 @@ export default function RefugoForm() {
 
     loadRegistros();
   }, [linha, isAuthenticated]);
+
+  // Carregar permissão Refugar do perfil do usuário (apelido = userName)
+  useEffect(() => {
+    if (!supabase || !isAuthenticated || !userName || userName === "Operador") {
+      setLinhasPodeRefugar(null);
+      return;
+    }
+    async function carregarPermissaoRefugar() {
+      try {
+        const { data, error } = await supabase
+          .from("profiles")
+          .select("linhas_pode_refugar")
+          .eq("apelido", userName)
+          .maybeSingle();
+        if (error || !data) {
+          setLinhasPodeRefugar(null); // mantém compatibilidade: permite todos
+          return;
+        }
+        const arr = data.linhas_pode_refugar;
+        // null/undefined = nunca configurado, permite todos (retrocompat)
+        setLinhasPodeRefugar(arr == null ? null : Array.isArray(arr) ? arr : []);
+      } catch {
+        setLinhasPodeRefugar(null);
+      }
+    }
+    carregarPermissaoRefugar();
+  }, [supabase, isAuthenticated, userName]);
 
   // ========================================
   // CARREGAR RÓTULOS DO SUPABASE (sempre do backend)
@@ -680,7 +713,7 @@ export default function RefugoForm() {
 
         if (error) {
           console.error("❌ Erro ao autenticar:", error);
-          alert(`Erro de autenticação: ${error.message}. Verifique a configuração do Supabase.`);
+          showAlert(`Erro de autenticação: ${error.message}. Verifique a configuração do Supabase.`);
           return;
         }
 
@@ -690,7 +723,7 @@ export default function RefugoForm() {
         }
       } catch (err) {
         console.error("❌ Erro inesperado na autenticação:", err);
-        alert(`Erro ao autenticar: ${err.message}`);
+        showAlert(`Erro ao autenticar: ${err.message}`);
       }
     }
 
@@ -1286,7 +1319,7 @@ export default function RefugoForm() {
 
     // Se o Supabase não estiver configurado, não faz nada
     if (!supabase || !isAuthenticated) {
-      alert("⚠️ Supabase não configurado. Configure as variáveis de ambiente.");
+      showAlert("⚠️ Supabase não configurado. Configure as variáveis de ambiente.");
       return;
     }
 
@@ -1368,7 +1401,7 @@ export default function RefugoForm() {
           errorCode === "PGRST301" || // Network error
           errorCode === "PGRST302"    // Connection timeout
         ) {
-          alert("❌ Erro de conexão com o Supabase!\n\nVerifique:\n- Se o Supabase está configurado corretamente\n- Sua conexão com a internet\n- As variáveis de ambiente VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY\n\nAbra o Console (F12) para mais detalhes.");
+          showAlert("❌ Erro de conexão com o Supabase!\n\nVerifique:\n- Se o Supabase está configurado corretamente\n- Sua conexão com a internet\n- As variáveis de ambiente VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY\n\nAbra o Console (F12) para mais detalhes.");
         }
         // Erros de schema/tabela
         else if (
@@ -1379,11 +1412,11 @@ export default function RefugoForm() {
           errorCode === "42703" || // Undefined column
           errorCode === "42P01"    // Undefined table
         ) {
-          alert(`❌ Erro de estrutura da tabela!\n\n${error.message}\n\nExecute o SQL do arquivo SQL_ROTULOS_FIX.sql no Supabase SQL Editor para corrigir.`);
+          showAlert(`❌ Erro de estrutura da tabela!\n\n${error.message}\n\nExecute o SQL do arquivo SQL_ROTULOS_FIX.sql no Supabase SQL Editor para corrigir.`);
         }
         // Outros erros
         else {
-          alert(`❌ Erro ao salvar rótulo: ${error.message}\n\nCódigo: ${error.code || "N/A"}\n\nAbra o Console (F12) para mais detalhes.`);
+          showAlert(`❌ Erro ao salvar rótulo: ${error.message}\n\nCódigo: ${error.code || "N/A"}\n\nAbra o Console (F12) para mais detalhes.`);
         }
         return;
       }
@@ -1446,9 +1479,9 @@ export default function RefugoForm() {
         errName.includes("network") ||
         errName.includes("typeerror")
       ) {
-        alert("❌ Erro de conexão!\n\nNão foi possível conectar ao Supabase.\nVerifique sua conexão com a internet e as configurações do Supabase.\n\nAbra o Console (F12) para mais detalhes.");
+        showAlert("❌ Erro de conexão!\n\nNão foi possível conectar ao Supabase.\nVerifique sua conexão com a internet e as configurações do Supabase.\n\nAbra o Console (F12) para mais detalhes.");
       } else {
-        alert(`❌ Erro inesperado: ${err.message}\n\nAbra o Console (F12) para mais detalhes.`);
+        showAlert(`❌ Erro inesperado: ${err.message}\n\nAbra o Console (F12) para mais detalhes.`);
       }
     }
   }
@@ -1514,7 +1547,11 @@ export default function RefugoForm() {
 
   async function enviar() {
     if (!form.numero || !form.observacao) {
-      alert("Por favor, preencha todos os campos obrigatórios.");
+      showAlert("Por favor, preencha todos os campos obrigatórios.");
+      return;
+    }
+    if (linha === "Galão" && !form.rotuloLata?.trim()) {
+      showAlert("O rótulo tem que ser inserido.");
       return;
     }
 
@@ -1541,7 +1578,7 @@ export default function RefugoForm() {
           if (authError) {
             console.error("❌ Erro ao reautenticar:", authError);
             setRegistros([...registros, novoRegistroLocal]);
-            alert("Erro de autenticação. Registro salvo apenas localmente.");
+            showAlert("Erro de autenticação. Registro salvo apenas localmente.");
             return;
           }
         }
@@ -1587,7 +1624,7 @@ export default function RefugoForm() {
           
           // Ainda adiciona localmente mesmo se der erro
           setRegistros([...registros, novoRegistroLocal]);
-          alert(errorMsg + "\n\nRegistro adicionado localmente, mas não foi sincronizado.");
+          showAlert(errorMsg + "\n\nRegistro adicionado localmente, mas não foi sincronizado.");
         } else {
           console.log("✅ Registro salvo na tabela 'registros' com sucesso:", insertedData);
           // O Realtime vai adicionar o registro à lista automaticamente
@@ -1616,7 +1653,7 @@ export default function RefugoForm() {
         console.error("❌ Erro inesperado ao salvar registro:", err);
         // Fallback: adiciona localmente
         setRegistros([...registros, novoRegistroLocal]);
-        alert("Registro adicionado localmente, mas não foi sincronizado. Verifique a conexão.");
+        showAlert("Registro adicionado localmente, mas não foi sincronizado. Verifique a conexão.");
       }
     } else {
       // Se não tiver Supabase configurado, funciona apenas localmente
@@ -1641,7 +1678,7 @@ export default function RefugoForm() {
     // Limpa o rascunho do formulário após adicionar ao relatório
     remove(`draft-form-${linha}`);
 
-    alert("Registro adicionado com sucesso!");
+    showAlert("Registro adicionado com sucesso!");
   }
 
   function alterarMarcaFlash(etapa, delta) {
@@ -1668,23 +1705,27 @@ export default function RefugoForm() {
   async function registrarFlash() {
     const totalMarcas = Object.entries(flashMarcas).reduce((s, [, v]) => s + v, 0);
     if (totalMarcas === 0) {
-      alert("Adicione pelo menos uma marca em alguma etapa antes de registrar.");
+      showAlert("Adicione pelo menos uma marca em alguma etapa antes de registrar.");
+      return;
+    }
+    if (!flashRotulo?.trim()) {
+      showAlert("O rótulo tem que ser inserido.");
       return;
     }
     const dataString = new Date().toLocaleString("pt-BR");
-    const rotulo = flashRotulo.trim() || "Sem Rótulo";
+    const rotulo = flashRotulo.trim();
     const registrosParaAdicionar = [];
 
     let idBase = Date.now();
-    for (const [etapa, count] of Object.entries(flashMarcas)) {
+    for (const [etapaReal, count] of Object.entries(flashMarcas)) {
       if (count > 0) {
         registrosParaAdicionar.push({
           id: idBase++,
           linha,
-          etapa,
+          etapa: "Flash",
           numero: String(count),
           rotuloLata: rotulo,
-          observacao: etapa,
+          observacao: etapaReal,
           data: dataString,
           operador: userName,
         });
@@ -1698,13 +1739,13 @@ export default function RefugoForm() {
           const { error: authError } = await supabase.auth.signInAnonymously();
           if (authError) {
             setRegistros([...registros, ...registrosParaAdicionar]);
-            alert("Erro de autenticação. Registros salvos apenas localmente.");
+            showAlert("Erro de autenticação. Registros salvos apenas localmente.");
             return;
           }
         }
         const inserts = registrosParaAdicionar.map((r) => ({
           linha,
-          etapa: r.etapa,
+          etapa: "Flash",
           numero: r.numero,
           rotulo_lata: r.rotuloLata,
           observacao: r.observacao,
@@ -1715,20 +1756,20 @@ export default function RefugoForm() {
         if (registrosError) {
           setRegistros((prev) => [...prev, ...registrosParaAdicionar]);
           setFlashMarcas(Object.fromEntries(etapasFlash.map((e) => [e, 0])));
-          alert("Erro ao salvar no Supabase. Registros adicionados localmente.");
+          showAlert("Erro ao salvar no Supabase. Registros adicionados localmente.");
           return;
         }
         for (const r of registrosParaAdicionar) {
           await supabase.from("estragos").insert({
             linha,
-            descricao: `${r.etapa}: ${r.observacao}`,
+            descricao: `Flash: ${r.observacao}`,
             quantidade: parseFloat(r.numero) || 1,
           });
         }
       } catch (err) {
         setRegistros((prev) => [...prev, ...registrosParaAdicionar]);
         setFlashMarcas(Object.fromEntries(etapasFlash.map((e) => [e, 0])));
-        alert("Erro ao sincronizar. Registros adicionados localmente.");
+        showAlert("Erro ao sincronizar. Registros adicionados localmente.");
         return;
       }
     } else {
@@ -1739,7 +1780,7 @@ export default function RefugoForm() {
     novasPastas.add(rotulo);
     setPastasAbertas(novasPastas);
     setFlashMarcas(Object.fromEntries(etapasFlash.map((e) => [e, 0])));
-    alert(`${registrosParaAdicionar.length} registro(s) adicionado(s) com sucesso!`);
+    showAlert(`${registrosParaAdicionar.length} registro(s) adicionado(s) com sucesso!`);
   }
 
   async function estornarRefugo(registroId) {
@@ -1761,7 +1802,7 @@ export default function RefugoForm() {
           console.error("❌ Erro ao deletar registro do Supabase:", error);
           // Remove localmente mesmo se der erro
           setRegistros((prev) => prev.filter((reg) => reg.id !== registroId));
-          alert("Registro removido localmente, mas não foi sincronizado. Verifique a conexão.");
+          showAlert("Registro removido localmente, mas não foi sincronizado. Verifique a conexão.");
         } else {
           console.log("✅ Registro deletado do Supabase com sucesso");
           // Não remove localmente aqui, o Realtime vai remover
@@ -1820,7 +1861,7 @@ export default function RefugoForm() {
 
   async function registrarDivergencia() {
     if (!divergenciaInput.trim()) {
-      alert("Por favor, digite a divergência antes de registrar.");
+      showAlert("Por favor, digite a divergência antes de registrar.");
       return;
     }
 
@@ -1842,7 +1883,7 @@ export default function RefugoForm() {
 
         if (error) {
           console.error("❌ Erro ao salvar divergência no Supabase:", error);
-          alert("Erro ao salvar divergência. Verifique a conexão e tente novamente.");
+          showAlert("Erro ao salvar divergência. Verifique a conexão e tente novamente.");
           return;
         }
 
@@ -1853,11 +1894,11 @@ export default function RefugoForm() {
         setDivergenciaInput("");
       } catch (err) {
         console.error("❌ Erro inesperado ao salvar divergência:", err);
-        alert("Erro ao salvar divergência. Tente novamente.");
+        showAlert("Erro ao salvar divergência. Tente novamente.");
       }
     } else {
       // Se não tiver Supabase configurado
-      alert("⚠️ Supabase não configurado. Configure as variáveis de ambiente para usar divergências.");
+      showAlert("⚠️ Supabase não configurado. Configure as variáveis de ambiente para usar divergências.");
       setDivergenciaInput("");
     }
   }
@@ -1866,7 +1907,7 @@ export default function RefugoForm() {
     console.log("✅ Marcando divergência como resolvida, ID:", divergenciaId);
 
     if (!supabase) {
-      alert("⚠️ Supabase não configurado. Configure as variáveis de ambiente.");
+      showAlert("⚠️ Supabase não configurado. Configure as variáveis de ambiente.");
       return;
     }
 
@@ -1879,7 +1920,7 @@ export default function RefugoForm() {
     
     if (!divergenciaParaResolver) {
       console.error("❌ Divergência não encontrada localmente com ID:", divergenciaId);
-      alert("Erro: Divergência não encontrada.");
+      showAlert("Erro: Divergência não encontrada.");
       return;
     }
 
@@ -1897,7 +1938,7 @@ export default function RefugoForm() {
           console.error("❌ Erro ao reautenticar:", authError);
           // Reverte a remoção local se a autenticação falhar
           setDivergencias((prev) => [...prev, divergenciaParaResolver]);
-          alert("Erro de autenticação. Tente novamente.");
+          showAlert("Erro de autenticação. Tente novamente.");
           return;
         }
       }
@@ -1936,7 +1977,7 @@ export default function RefugoForm() {
         console.error("❌ Erro ao atualizar divergência no Supabase:", error);
         // Reverte a remoção local se o UPDATE falhar
         setDivergencias((prev) => [...prev, divergenciaParaResolver]);
-        alert(`Erro ao marcar divergência como resolvida: ${error.message}`);
+        showAlert(`Erro ao marcar divergência como resolvida: ${error.message}`);
         return;
       }
 
@@ -1947,7 +1988,7 @@ export default function RefugoForm() {
       console.error("❌ Erro inesperado ao marcar divergência como resolvida:", err);
       // Reverte a remoção local se houver erro
       setDivergencias((prev) => [...prev, divergenciaParaResolver]);
-      alert(`Erro ao marcar divergência como resolvida: ${err.message}`);
+      showAlert(`Erro ao marcar divergência como resolvida: ${err.message}`);
     }
   }
 
@@ -1957,12 +1998,12 @@ export default function RefugoForm() {
 
     // Verifica autenticação antes de enviar
     if (!supabase) {
-      alert("⚠️ Supabase não configurado!\n\nPara o chat funcionar, configure as variáveis de ambiente no Vercel:\n\n1. Acesse o painel do Vercel\n2. Vá em Settings → Environment Variables\n3. Adicione:\n   - VITE_SUPABASE_URL\n   - VITE_SUPABASE_ANON_KEY\n4. Faça um redeploy\n\nConsulte VERCEL_SETUP.md para mais detalhes.");
+      showAlert("⚠️ Supabase não configurado!\n\nPara o chat funcionar, configure as variáveis de ambiente no Vercel:\n\n1. Acesse o painel do Vercel\n2. Vá em Settings → Environment Variables\n3. Adicione:\n   - VITE_SUPABASE_URL\n   - VITE_SUPABASE_ANON_KEY\n4. Faça um redeploy\n\nConsulte VERCEL_SETUP.md para mais detalhes.");
       return;
     }
 
     if (!isAuthenticated) {
-      alert("Usuário não autenticado. Aguarde alguns instantes e tente novamente.");
+      showAlert("Usuário não autenticado. Aguarde alguns instantes e tente novamente.");
       return;
     }
 
@@ -1973,7 +2014,7 @@ export default function RefugoForm() {
       const { error: authError } = await supabase.auth.signInAnonymously();
       if (authError) {
         console.error("❌ Erro ao reautenticar:", authError);
-        alert(`Erro de autenticação: ${authError.message}`);
+        showAlert(`Erro de autenticação: ${authError.message}`);
         return;
       }
     }
@@ -2011,7 +2052,7 @@ export default function RefugoForm() {
           errorMsg = `Erro: ${error.message}`;
         }
         
-        alert(errorMsg);
+        showAlert(errorMsg);
         return;
       }
 
@@ -2025,18 +2066,18 @@ export default function RefugoForm() {
       setTimeout(() => scrollToBottom(), 300);
     } catch (err) {
       console.error("❌ Erro inesperado:", err);
-      alert(`Erro inesperado: ${err.message}`);
+      showAlert(`Erro inesperado: ${err.message}`);
     }
   }
 
   async function salvarEdicaoMensagem(messageId) {
     if (!editingMessageText.trim()) {
-      alert("A mensagem não pode estar vazia.");
+      showAlert("A mensagem não pode estar vazia.");
       return;
     }
 
     if (!supabase || !isAuthenticated) {
-      alert("Erro: Supabase não configurado ou usuário não autenticado.");
+      showAlert("Erro: Supabase não configurado ou usuário não autenticado.");
       return;
     }
 
@@ -2048,13 +2089,13 @@ export default function RefugoForm() {
         const { error: authError } = await supabase.auth.signInAnonymously();
         if (authError) {
           console.error("❌ Erro ao reautenticar:", authError);
-          alert("Erro de autenticação. Tente novamente.");
+          showAlert("Erro de autenticação. Tente novamente.");
           return;
         }
         // Busca a sessão novamente após autenticação
         const { data: { session: newSession } } = await supabase.auth.getSession();
         if (!newSession) {
-          alert("Erro ao obter sessão após autenticação.");
+          showAlert("Erro ao obter sessão após autenticação.");
           return;
         }
         session = newSession;
@@ -2102,13 +2143,13 @@ export default function RefugoForm() {
           errorMsg = `Erro: ${error.message}`;
         }
         
-        alert(errorMsg);
+        showAlert(errorMsg);
         return;
       }
 
       if (!updatedData || updatedData.length === 0) {
         console.warn("⚠️ Nenhuma mensagem foi atualizada. Verifique se você é o autor da mensagem.");
-        alert("Erro: Não foi possível editar a mensagem. Verifique se você é o autor.");
+        showAlert("Erro: Não foi possível editar a mensagem. Verifique se você é o autor.");
         return;
       }
 
@@ -2128,7 +2169,7 @@ export default function RefugoForm() {
       setEditingMessageText("");
     } catch (err) {
       console.error("❌ Erro inesperado ao editar mensagem:", err);
-      alert(`Erro ao editar mensagem: ${err.message}`);
+      showAlert(`Erro ao editar mensagem: ${err.message}`);
     }
   }
 
@@ -2169,7 +2210,7 @@ export default function RefugoForm() {
 
   async function gerarPDF() {
     if (registros.length === 0) {
-      alert("Não há registros para gerar o PDF.");
+      showAlert("Não há registros para gerar o PDF.");
       return;
     }
 
@@ -2323,7 +2364,7 @@ export default function RefugoForm() {
           const { error: authErr } = await supabase.auth.signInAnonymously();
           if (authErr) {
             console.error("Erro ao autenticar para envio do PDF:", authErr);
-            alert("PDF gerado e salvo no seu computador. Não foi possível enviar para o Admin: sessão inválida.");
+            showAlert("PDF gerado e salvo no seu computador. Não foi possível enviar para o Admin: sessão inválida.");
             return;
           }
           session = (await supabase.auth.getSession()).data?.session;
@@ -2344,7 +2385,7 @@ export default function RefugoForm() {
 
         if (uploadError) {
           console.error("Erro ao fazer upload do PDF:", uploadError);
-          alert(`PDF gerado e salvo no seu computador. Não foi possível enviar para o Admin.\n\nErro: ${uploadError.message}\n\nVerifique no Supabase: bucket "${PDF_BUCKET}" existe e permite INSERT.`);
+          showAlert(`PDF gerado e salvo no seu computador. Não foi possível enviar para o Admin.\n\nErro: ${uploadError.message}\n\nVerifique no Supabase: bucket "${PDF_BUCKET}" existe e permite INSERT.`);
           return;
         }
 
@@ -2359,7 +2400,7 @@ export default function RefugoForm() {
 
         if (insertError) {
           console.error("Erro ao salvar metadados do PDF:", insertError);
-          alert(`PDF gerado e salvo no seu computador. Não foi possível listar no Admin.\n\nErro: ${insertError.message}\n\nVerifique no Supabase: tabela "relatorios" com colunas nome, caminho, linha e política INSERT para o usuário.`);
+          showAlert(`PDF gerado e salvo no seu computador. Não foi possível listar no Admin.\n\nErro: ${insertError.message}\n\nVerifique no Supabase: tabela "relatorios" com colunas nome, caminho, linha e política INSERT para o usuário.`);
           return;
         }
 
@@ -2370,13 +2411,13 @@ export default function RefugoForm() {
           console.warn("Não foi possível remover PDFs duplicados:", err);
         }
 
-        alert("PDF gerado com sucesso! O relatório foi enviado e já aparece na área \"Relatórios PDF\" do painel do Admin.");
+        showAlert("PDF gerado com sucesso! O relatório foi enviado e já aparece na área \"Relatórios PDF\" do painel do Admin.");
       } catch (err) {
         console.error("Erro ao fazer upload automático do PDF:", err);
-        alert(`PDF gerado e salvo no seu computador. Erro ao enviar para o Admin: ${err?.message || err}`);
+        showAlert(`PDF gerado e salvo no seu computador. Erro ao enviar para o Admin: ${err?.message || err}`);
       }
     } else {
-      alert("PDF gerado e salvo no seu computador. Supabase não está configurado; o relatório não será listado no Admin.");
+      showAlert("PDF gerado e salvo no seu computador. Supabase não está configurado; o relatório não será listado no Admin.");
     }
   }
 
@@ -3706,7 +3747,13 @@ export default function RefugoForm() {
                                     <div className="flex items-start justify-between gap-4">
                                       <div className="flex-1">
                                         <div className="flex items-center space-x-2 mb-2 flex-wrap gap-1">
-                                          <Badge className={registro.refugado ? "bg-red-100 text-red-900 border-red-300" : "bg-emerald-100 text-emerald-900 border-emerald-300"}>{registro.etapa}</Badge>
+                                          <Badge className={
+                                            registro.refugado
+                                              ? "bg-red-100 text-red-900 border-red-300"
+                                              : registro.etapa === "Flash"
+                                                ? "bg-amber-500 text-white border-amber-600"
+                                                : "bg-emerald-100 text-emerald-900 border-emerald-300"
+                                          }>{registro.etapa}</Badge>
                                           <span className={`text-sm ${registro.refugado ? "text-red-700" : "text-emerald-700"}`}>
                                             Nº {registro.numero}
                                           </span>
@@ -3720,21 +3767,23 @@ export default function RefugoForm() {
                                               </span>
                                             );
                                           })()}
-                                          {/* Botão de Marcar como Refugado */}
-                                          <Button
-                                            onClick={() => marcarComoRefugado(registro.id)}
-                                            variant="ghost"
-                                            size="sm"
-                                            className={`h-7 px-2 text-xs font-medium ${
-                                              registro.refugado
-                                                ? "text-green-600 hover:text-green-700 hover:bg-green-50"
-                                                : "text-orange-600 hover:text-orange-700 hover:bg-orange-50"
-                                            }`}
-                                            title={registro.refugado ? "Desmarcar como refugado" : "Marcar como refugado"}
-                                          >
-                                            <Ban className="h-3 w-3 mr-1" />
-                                            {registro.refugado ? "Desmarcar" : "Refugar"}
-                                          </Button>
+                                          {/* Botão de Marcar como Refugado - só mostra se usuário tiver permissão */}
+                                          {(linhasPodeRefugar === null || (Array.isArray(linhasPodeRefugar) && linhasPodeRefugar.includes(linha))) && (
+                                            <Button
+                                              onClick={() => marcarComoRefugado(registro.id)}
+                                              variant="ghost"
+                                              size="sm"
+                                              className={`h-7 px-2 text-xs font-medium ${
+                                                registro.refugado
+                                                  ? "text-green-600 hover:text-green-700 hover:bg-green-50"
+                                                  : "text-orange-600 hover:text-orange-700 hover:bg-orange-50"
+                                              }`}
+                                              title={registro.refugado ? "Desmarcar como refugado" : "Marcar como refugado"}
+                                            >
+                                              <Ban className="h-3 w-3 mr-1" />
+                                              {registro.refugado ? "Desmarcar" : "Refugar"}
+                                            </Button>
+                                          )}
                                         </div>
                                         <p className={`text-sm mb-2 ${registro.refugado ? "text-red-900" : "text-emerald-900"}`}>{registro.observacao}</p>
                                         <p className={`text-xs ${registro.refugado ? "text-red-600" : "text-emerald-600"}`}>{registro.data}</p>

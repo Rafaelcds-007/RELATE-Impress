@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { AlertProvider } from "../src/contexts/AlertContext";
 import Login from "../src/pages/Login";
 import Cadastro from "../src/pages/Cadastro";
 import ResetPin from "../src/pages/ResetPin";
@@ -12,6 +13,7 @@ import TiPanel from "../src/pages/TiPanel";
 
 export default function App() {
   return (
+    <AlertProvider>
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Navigate to="/login" replace />} />
@@ -27,5 +29,6 @@ export default function App() {
         <Route path="/ti" element={<TiPanel />} />
       </Routes>
     </BrowserRouter>
+    </AlertProvider>
   );
 }
