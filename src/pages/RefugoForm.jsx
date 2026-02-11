@@ -362,6 +362,25 @@ export default function RefugoForm() {
       setChatInput(savedChatInput);
     }
 
+    // Restaurar rascunho do modo Flash (Galão)
+    if (linha === "Galão") {
+      const flashKey = `draft-flash-${linha}`;
+      const savedFlash = loadWithExpiry(flashKey);
+      if (savedFlash) {
+        if (savedFlash.rotulo != null) setFlashRotulo(savedFlash.rotulo);
+        if (savedFlash.marcas && typeof savedFlash.marcas === "object") {
+          const base = Object.fromEntries(etapasFlash.map((e) => [e, 0]));
+          const merged = { ...base };
+          for (const k of etapasFlash) {
+            if (savedFlash.marcas[k] != null && savedFlash.marcas[k] > 0) {
+              merged[k] = savedFlash.marcas[k];
+            }
+          }
+          setFlashMarcas(merged);
+        }
+      }
+    }
+
     // NÃO restaurar divergências do localStorage quando Supabase está disponível
     // localStorage só é usado como fallback offline (nunca como fonte principal)
 
@@ -660,6 +679,23 @@ export default function RefugoForm() {
       remove(registrosKey);
     }
   }, [registros, linha]);
+
+  // ========================================
+  // SISTEMA DE RASCUNHO - Salvar Flash (Galão) automaticamente
+  // ========================================
+  useEffect(() => {
+    if (linha !== "Galão") return;
+    const flashKey = `draft-flash-${linha}`;
+    const temConteudo = flashRotulo?.trim() || Object.values(flashMarcas).some((v) => v > 0);
+    if (temConteudo) {
+      saveWithExpiry(flashKey, {
+        rotulo: flashRotulo,
+        marcas: flashMarcas,
+      });
+    } else {
+      remove(flashKey);
+    }
+  }, [flashRotulo, flashMarcas, linha]);
 
   // ========================================
   // SISTEMA DE RASCUNHO - Salvar texto do chat automaticamente
@@ -1780,6 +1816,7 @@ export default function RefugoForm() {
     novasPastas.add(rotulo);
     setPastasAbertas(novasPastas);
     setFlashMarcas(Object.fromEntries(etapasFlash.map((e) => [e, 0])));
+    remove(`draft-flash-${linha}`);
     showAlert(`${registrosParaAdicionar.length} registro(s) adicionado(s) com sucesso!`);
   }
 
