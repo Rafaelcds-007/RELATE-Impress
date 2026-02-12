@@ -292,6 +292,41 @@ ALTER COLUMN linha SET NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_rotulos_linha ON rotulos(linha);
 ```
 
+### Tabela `observacoes` (Observações para Registro de Refugo)
+
+Crie a tabela para armazenar observações salvas (gaveta), permitindo seleção rápida ao registrar estragos:
+
+```sql
+CREATE TABLE IF NOT EXISTS observacoes (
+  id BIGSERIAL PRIMARY KEY,
+  linha TEXT NOT NULL,
+  nome TEXT NOT NULL,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  UNIQUE(linha, nome)
+);
+
+ALTER PUBLICATION supabase_realtime ADD TABLE observacoes;
+
+CREATE INDEX IF NOT EXISTS idx_observacoes_linha ON observacoes(linha);
+CREATE INDEX IF NOT EXISTS idx_observacoes_nome ON observacoes(nome);
+```
+
+**RLS para a tabela `observacoes`:**
+
+```sql
+ALTER TABLE observacoes ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Permitir leitura de observacoes"
+ON observacoes FOR SELECT TO authenticated USING (true);
+CREATE POLICY "Permitir leitura observacoes anon"
+ON observacoes FOR SELECT TO anon USING (true);
+
+CREATE POLICY "Permitir insercao de observacoes"
+ON observacoes FOR INSERT TO authenticated WITH CHECK (true);
+CREATE POLICY "Permitir insercao observacoes anon"
+ON observacoes FOR INSERT TO anon WITH CHECK (true);
+```
+
 ### Tabela `almoxarifado_rotulos` (Rótulos/Descrições do Item - Almoxarifado)
 
 Crie a tabela para cadastro de rótulos (código do item como E092, C976) com suas descrições:

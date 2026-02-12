@@ -197,6 +197,12 @@ export default function RefugoForm() {
   const [rotuloFlashDropdownOpen, setRotuloFlashDropdownOpen] = useState(false);
   const flashRotuloInputRef = useRef(null);
   const flashRotuloDropdownRef = useRef(null);
+  const [observacoesSalvas, setObservacoesSalvas] = useState([]);
+  const [observacoesFiltradas, setObservacoesFiltradas] = useState([]);
+  const [observacoesLoading, setObservacoesLoading] = useState(false);
+  const [observacaoDropdownOpen, setObservacaoDropdownOpen] = useState(false);
+  const observacaoInputRef = useRef(null);
+  const observacaoDropdownRef = useRef(null);
   const [flashMarcas, setFlashMarcas] = useState(() =>
     Object.fromEntries(etapasFlash.map((e) => [e, 0]))
   );
@@ -524,6 +530,95 @@ export default function RefugoForm() {
 
     loadRotulos();
   }, [linha, supabase, isAuthenticated]);
+
+  // ========================================
+  // CARREGAR OBSERVAÇÕES SALVAS (gaveta)
+  // ========================================
+  useEffect(() => {
+    if (!linha || !supabase || !isAuthenticated) return;
+
+    async function loadObservacoes() {
+      try {
+        const { data, error } = await supabase
+          .from("observacoes")
+          .select("id, nome, linha")
+          .eq("linha", linha)
+          .order("nome", { ascending: true });
+
+        if (error) {
+          console.error("Erro ao carregar observações do Supabase:", error);
+          setObservacoesSalvas([]);
+          return;
+        }
+
+        if (data && data.length > 0) {
+          const nomes = data.map((r) => r.nome);
+          setObservacoesSalvas(nomes);
+          setObservacoesFiltradas(nomes);
+        } else {
+          setObservacoesSalvas([]);
+          setObservacoesFiltradas([]);
+        }
+      } catch (err) {
+        console.error("Erro ao carregar observações:", err);
+        setObservacoesSalvas([]);
+      }
+    }
+
+    loadObservacoes();
+  }, [linha, supabase, isAuthenticated]);
+
+  // ========================================
+  // BUSCAR OBSERVAÇÕES COM ILIKE (conforme o usuário digita)
+  // ========================================
+  useEffect(() => {
+    if (!linha || !supabase || !isAuthenticated) {
+      setObservacoesFiltradas([]);
+      setObservacoesLoading(false);
+      return;
+    }
+
+    const textoDigitado = form.observacao?.trim() || "";
+
+    if (!textoDigitado) {
+      setObservacoesFiltradas(observacoesSalvas);
+      setObservacoesLoading(false);
+      return;
+    }
+
+    setObservacoesLoading(true);
+    const timeoutId = setTimeout(async () => {
+      try {
+        const { data, error } = await supabase
+          .from("observacoes")
+          .select("id, nome")
+          .eq("linha", linha)
+          .ilike("nome", `%${textoDigitado}%`)
+          .order("created_at", { ascending: false });
+
+        if (error) {
+          setObservacoesFiltradas([]);
+          setObservacoesLoading(false);
+          return;
+        }
+
+        if (data && data.length > 0) {
+          setObservacoesFiltradas(data.map((r) => r.nome));
+        } else {
+          setObservacoesFiltradas([]);
+        }
+        setObservacoesLoading(false);
+      } catch (err) {
+        setObservacoesFiltradas([]);
+        setObservacoesLoading(false);
+      }
+    }, 300);
+
+    return () => {
+      clearTimeout(timeoutId);
+      setObservacoesLoading(false);
+    };
+  }, [form.observacao, linha, supabase, isAuthenticated, observacoesSalvas]);
 
   // ========================================
   // BUSCAR RÓTULOS NO BACKEND COM ILIKE (conforme o usuário digita)
@@ -1533,6 +1628,52 @@ export default function RefugoForm() {
     setRotuloFlashDropdownOpen(false);
   }
 
+  function selecionarObservacao(obs) {
+    handleChange("observacao", obs);
+    setObservacaoDropdownOpen(false);
+  }
+
+  async function adicionarObservacao(obsParaAdicionar = null) {
+    const novaObs = (obsParaAdicionar || form.observacao).trim();
+    if (!novaObs) return;
+    if (!supabase || !isAuthenticated) return;
+
+    try {
+      const { data: existente } = await supabase
+        .from("observacoes")
+        .select("id, nome")
+        .eq("nome", novaObs)
+        .eq("linha", linha)
+        .maybeSingle();
+
+      if (existente) {
+        handleChange("observacao", novaObs);
+        setObservacaoDropdownOpen(false);
+        return;
+      }
+
+      await supabase.from("observacoes").upsert(
+        { nome: novaObs.trim(), linha },
+        { onConflict: "linha,nome" }
+      );
+
+      const { data } = await supabase
+        .from("observacoes")
+        .select("id, nome")
+        .eq("linha", linha)
+        .order("nome", { ascending: true });
+      if (data) {
+        const nomes = data.map((r) => r.nome);
+        setObservacoesSalvas(nomes);
+        setObservacoesFiltradas(nomes);
+      }
+      handleChange("observacao", novaObs);
+      setObservacaoDropdownOpen(false);
+    } catch (err) {
+      console.error("Erro ao salvar observação:", err);
+    }
+  }
+
   // Fechar dropdown ao clicar fora
   useEffect(() => {
     function handleClickOutside(event) {
@@ -1571,6 +1712,23 @@ export default function RefugoForm() {
       return () => document.removeEventListener("mousedown", handleClickOutsideFlash);
     }
   }, [rotuloFlashDropdownOpen]);
+
+  useEffect(() => {
+    function handleClickOutsideObs(event) {
+      if (
+        observacaoDropdownRef.current &&
+        !observacaoDropdownRef.current.contains(event.target) &&
+        observacaoInputRef.current &&
+        !observacaoInputRef.current.contains(event.target)
+      ) {
+        setObservacaoDropdownOpen(false);
+      }
+    }
+    if (observacaoDropdownOpen) {
+      document.addEventListener("mousedown", handleClickOutsideObs);
+      return () => document.removeEventListener("mousedown", handleClickOutsideObs);
+    }
+  }, [observacaoDropdownOpen]);
 
   // Abrir todas as pastas quando os registros são carregados pela primeira vez
   useEffect(() => {
@@ -3667,16 +3825,87 @@ export default function RefugoForm() {
                   </div>
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-2 relative">
                   <Label htmlFor="observacao" className="text-emerald-900">Observação *</Label>
-                  <Input
-                    id="observacao"
-                    type="text"
-                    placeholder="Descreva o estrago observado"
-                    value={form.observacao}
-                    onChange={(e) => handleChange("observacao", e.target.value)}
-                    className="border-emerald-200 focus:border-emerald-400 focus:ring-emerald-200"
-                  />
+                  <div className="relative">
+                    <Input
+                      ref={observacaoInputRef}
+                      id="observacao"
+                      type="text"
+                      placeholder="Descreva o estrago observado"
+                      value={form.observacao}
+                      onChange={(e) => {
+                        handleChange("observacao", e.target.value);
+                        if (!observacaoDropdownOpen) setObservacaoDropdownOpen(true);
+                      }}
+                      onFocus={() => setObservacaoDropdownOpen(true)}
+                      className="border-emerald-200 focus:border-emerald-400 focus:ring-emerald-200"
+                    />
+                    {observacaoDropdownOpen && (
+                      <div
+                        ref={observacaoDropdownRef}
+                        className="absolute z-50 w-full mt-1 bg-white border border-emerald-200 rounded-md shadow-lg max-h-60 overflow-auto"
+                        style={{ position: "absolute", top: "100%", left: 0, right: 0 }}
+                      >
+                        {(() => {
+                          const textoFiltro = form.observacao?.trim() || "";
+                          const obsJaExiste = textoFiltro && observacoesFiltradas.some((o) => o.toLowerCase() === textoFiltro.toLowerCase());
+                          return (
+                            <>
+                              {observacoesLoading ? (
+                                <div className="p-3 border-b border-emerald-100">
+                                  <div className="px-3 py-2 text-sm text-emerald-600">Buscando observações...</div>
+                                </div>
+                              ) : observacoesFiltradas.length > 0 ? (
+                                <div className="p-2 border-b border-emerald-100">
+                                  <div className="text-xs font-semibold text-emerald-700 mb-1">
+                                    {textoFiltro ? `Observações encontradas (${observacoesFiltradas.length}):` : `Observações salvas (${observacoesFiltradas.length}):`}
+                                  </div>
+                                  <div className="space-y-1">
+                                    {observacoesFiltradas.map((obs) => (
+                                      <button
+                                        key={obs}
+                                        type="button"
+                                        onClick={() => selecionarObservacao(obs)}
+                                        className="w-full text-left px-3 py-2 text-sm rounded hover:bg-emerald-50 transition-colors text-emerald-900"
+                                      >
+                                        {obs}
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
+                              ) : (
+                                <div className="p-2 border-b border-emerald-100">
+                                  <div className="px-3 py-2 text-sm text-gray-500">
+                                    {textoFiltro ? `"${form.observacao}" não encontrada` : "Nenhuma observação salva ainda"}
+                                  </div>
+                                </div>
+                              )}
+                              {textoFiltro && !observacoesLoading && !obsJaExiste && (
+                                <div className="p-2">
+                                  <div className="flex items-center gap-2">
+                                    <div className="flex-1 text-sm text-gray-600 px-2 py-2 bg-gray-50 rounded border border-gray-200">
+                                      {observacoesFiltradas.length === 0 ? `"${form.observacao}" não encontrada` : `Adicionar nova observação: "${form.observacao}"`}
+                                    </div>
+                                    <Button
+                                      type="button"
+                                      onClick={() => adicionarObservacao(form.observacao.trim())}
+                                      disabled={obsJaExiste}
+                                      className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed"
+                                      size="sm"
+                                    >
+                                      <Plus className="h-4 w-4" />
+                                      <span>Adicionar</span>
+                                    </Button>
+                                  </div>
+                                </div>
+                              )}
+                            </>
+                          );
+                        })()}
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 <Button onClick={enviar} className="w-full bg-gradient-to-r from-emerald-600 to-amber-500 hover:from-emerald-700 hover:to-amber-600 text-white font-semibold shadow-lg hover:shadow-xl transition-all duration-200 hover:-translate-y-0.5" size="lg">
@@ -3726,7 +3955,10 @@ export default function RefugoForm() {
                       {rotulosOrdenados.map((rotulo) => {
                         const registrosDoRotulo = registrosAgrupados[rotulo];
                         const isAberta = pastasAbertas.has(rotulo);
-                        const totalRegistros = registrosDoRotulo.length;
+                        const totalLatasEstragadas = registrosDoRotulo.reduce(
+                          (sum, r) => sum + (Number(r.numero) || 0),
+                          0
+                        );
 
                         return (
                           <div
@@ -3756,7 +3988,7 @@ export default function RefugoForm() {
                                 <Folder className="h-5 w-5 text-emerald-700" />
                                 <span className="font-semibold text-emerald-900">{rotulo}</span>
                                 <Badge className="bg-emerald-200 text-emerald-900 border-emerald-300">
-                                  {totalRegistros} {totalRegistros === 1 ? "registro" : "registros"}
+                                  {totalLatasEstragadas} {totalLatasEstragadas === 1 ? "lata estragada" : "latas estragadas"}
                                 </Badge>
                               </div>
                             </button>

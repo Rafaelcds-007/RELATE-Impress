@@ -22,6 +22,10 @@ import {
   CheckCircle2,
   XCircle,
   Shield,
+  FileText,
+  Database,
+  Workflow,
+  UserCircle,
 } from "lucide-react";
 import img16Litros from "../imagem/16litros.png";
 import img18Litros from "../imagem/18litros.png";
@@ -302,7 +306,7 @@ export default function TiPanel() {
                 <Settings className="h-6 w-6" />
                 Painel TI
               </h1>
-              <p className="text-sm text-emerald-600">Reset de PIN e Permissões de Usuário</p>
+              <p className="text-sm text-emerald-600">Reset de PIN, Permissões e Documentação</p>
             </div>
           </div>
           <Button variant="outline" onClick={handleSair} className="border-emerald-200">
@@ -328,6 +332,14 @@ export default function TiPanel() {
           >
             <Shield className="h-4 w-4 mr-2" />
             Permissões de Usuário
+          </Button>
+          <Button
+            variant={abaAtiva === "documentacao" ? "default" : "outline"}
+            onClick={() => setAbaAtiva("documentacao")}
+            className={abaAtiva === "documentacao" ? "bg-emerald-600 hover:bg-emerald-700" : "border-emerald-200"}
+          >
+            <FileText className="h-4 w-4 mr-2" />
+            Documentação
           </Button>
         </div>
 
@@ -557,6 +569,229 @@ export default function TiPanel() {
               )}
             </CardContent>
           </Card>
+        )}
+
+        {/* Documentação do Sistema */}
+        {abaAtiva === "documentacao" && (
+          <div className="space-y-6">
+            <Card className="border-emerald-200">
+              <CardHeader>
+                <CardTitle className="text-emerald-900 flex items-center gap-2">
+                  <FileText className="h-5 w-5" />
+                  DOCUMENTAÇÃO FUNCIONAL – RELATE
+                </CardTitle>
+                <CardDescription>
+                  Controle de Estragos e Gestão Operacional
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-10">
+                {/* 1. Introdução */}
+                <section>
+                  <h3 className="text-lg font-semibold text-emerald-900 mb-2">1. Introdução</h3>
+                  <p className="text-sm text-emerald-800 mb-3">
+                    O RELATE é um sistema corporativo de Controle de Estragos desenvolvido para garantir rastreabilidade, padronização e análise estratégica de ocorrências nas linhas de montagem.
+                  </p>
+                  <p className="text-sm text-emerald-800 font-medium mb-1">Seu objetivo é:</p>
+                  <ul className="text-sm text-emerald-800 space-y-1 list-disc list-inside">
+                    <li>Digitalizar registros operacionais</li>
+                    <li>Reduzir perdas por falta de rastreabilidade</li>
+                    <li>Fornecer indicadores gerenciais em tempo real</li>
+                    <li>Garantir conformidade com LGPD</li>
+                    <li>Melhorar a comunicação entre áreas produtivas</li>
+                  </ul>
+                </section>
+
+                {/* 2. Escopo do Sistema */}
+                <section>
+                  <h3 className="text-lg font-semibold text-emerald-900 mb-2">2. Escopo do Sistema</h3>
+                  <p className="text-sm text-emerald-800 mb-2">O sistema atende as seguintes linhas produtivas:</p>
+                  <ul className="text-sm text-emerald-800 space-y-1 list-disc list-inside mb-3">
+                    <li>16 Litros</li>
+                    <li>18 Litros</li>
+                    <li>1/4</li>
+                    <li>Aerossol</li>
+                    <li>Híbrido</li>
+                    <li>Galão</li>
+                  </ul>
+                  <p className="text-sm text-emerald-800 font-medium mb-1">Abrange:</p>
+                  <ul className="text-sm text-emerald-800 space-y-1 list-disc list-inside">
+                    <li>Registro de refugos</li>
+                    <li>Registro e resolução de divergências</li>
+                    <li>Comunicação interna por linha</li>
+                    <li>Geração de relatórios</li>
+                    <li>Análise gráfica e exportação de dados</li>
+                  </ul>
+                </section>
+
+                {/* 3. Governança e Perfis de Acesso */}
+                <section>
+                  <h3 className="text-lg font-semibold text-emerald-900 mb-2">3. Governança e Perfis de Acesso</h3>
+                  <h4 className="text-sm font-medium text-emerald-800 mb-2">Atores do Sistema</h4>
+                  <ul className="text-sm text-emerald-800 space-y-1 list-disc list-inside mb-3">
+                    <li>Operador</li>
+                    <li>Moderador</li>
+                    <li>Administrador</li>
+                    <li>TI</li>
+                    <li>Sistema (Infraestrutura)</li>
+                  </ul>
+                  <p className="text-sm text-emerald-800">
+                    <strong>Princípio Aplicado:</strong> Princípio do menor privilégio — cada perfil possui apenas os acessos estritamente necessários.
+                  </p>
+                </section>
+
+                {/* 4. Casos de Uso Estratégicos */}
+                <section>
+                  <h3 className="text-lg font-semibold text-emerald-900 mb-4">4. Casos de Uso Estratégicos</h3>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3">
+                      <p className="font-medium text-emerald-900 text-sm mb-2">Operador</p>
+                      <ul className="text-xs text-emerald-800 space-y-1 list-disc list-inside">
+                        <li>Autenticação segura via PIN</li>
+                        <li>Registro de refugo</li>
+                        <li>Registro de divergência</li>
+                        <li>Comunicação operacional</li>
+                        <li>Consulta de histórico</li>
+                      </ul>
+                    </div>
+                    <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3">
+                      <p className="font-medium text-emerald-900 text-sm mb-2">Moderador</p>
+                      <ul className="text-xs text-emerald-800 space-y-1 list-disc list-inside">
+                        <li>Tratamento e encerramento de divergências</li>
+                        <li>Monitoramento de métricas da linha</li>
+                      </ul>
+                    </div>
+                    <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3">
+                      <p className="font-medium text-emerald-900 text-sm mb-2">Administrador</p>
+                      <ul className="text-xs text-emerald-800 space-y-1 list-disc list-inside">
+                        <li>Dashboard gerencial consolidado</li>
+                        <li>Exportação de dados (Excel)</li>
+                        <li>Gestão de relatórios (PDF)</li>
+                        <li>Gestão de usuários</li>
+                        <li>Monitoramento de indicadores</li>
+                      </ul>
+                    </div>
+                    <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3">
+                      <p className="font-medium text-emerald-900 text-sm mb-2">TI</p>
+                      <ul className="text-xs text-emerald-800 space-y-1 list-disc list-inside">
+                        <li>Reset de credenciais</li>
+                        <li>Auditoria de acessos</li>
+                        <li>Desativação de usuários</li>
+                        <li>Governança de segurança</li>
+                      </ul>
+                    </div>
+                  </div>
+                </section>
+
+                {/* 5. Fluxos Operacionais Críticos */}
+                <section>
+                  <h3 className="text-lg font-semibold text-emerald-900 mb-4 flex items-center gap-2">
+                    <Workflow className="h-5 w-5" />
+                    5. Fluxos Operacionais Críticos
+                  </h3>
+                  <div className="space-y-4">
+                    <div className="rounded-lg border border-emerald-300 bg-emerald-50/70 p-4">
+                      <p className="font-semibold text-emerald-900 text-sm mb-3">Registro de Refugo</p>
+                      <ul className="text-sm text-emerald-800 space-y-1 list-disc list-inside">
+                        <li>Autenticação validada via hash Bcrypt</li>
+                        <li>Registro salvo na base de dados</li>
+                        <li>Atualização automática em dashboard (tempo real)</li>
+                        <li>Backup automatizado diário</li>
+                      </ul>
+                    </div>
+                    <div className="rounded-lg border border-red-200 bg-red-50/50 p-4">
+                      <p className="font-semibold text-red-900 text-sm mb-3">Reset Controlado de PIN</p>
+                      <ul className="text-sm text-red-800 space-y-1 list-disc list-inside">
+                        <li>Acesso exclusivo da área de TI</li>
+                        <li>Geração de PIN temporário</li>
+                        <li>Obrigatoriedade de redefinição no primeiro login</li>
+                        <li>Registro de auditoria</li>
+                      </ul>
+                    </div>
+                  </div>
+                </section>
+
+                {/* 6. Arquitetura Tecnológica */}
+                <section>
+                  <h3 className="text-lg font-semibold text-emerald-900 mb-4 flex items-center gap-2">
+                    <Database className="h-5 w-5" />
+                    6. Arquitetura Tecnológica
+                  </h3>
+                  <p className="text-sm text-emerald-800 mb-3">Arquitetura moderna, baseada em modelo serverless:</p>
+                  <div className="rounded-lg border border-emerald-200 bg-white p-4 space-y-4 mb-3">
+                    <div className="text-center font-mono text-sm text-emerald-800 space-y-1">
+                      <p>Usuários</p>
+                      <p>↓</p>
+                      <p>Frontend (React – hospedado na Vercel)</p>
+                      <p>↓</p>
+                      <p>Backend (Supabase)</p>
+                      <p>↓</p>
+                      <p>Banco de Dados PostgreSQL</p>
+                    </div>
+                  </div>
+                  <p className="text-sm text-emerald-800 font-medium mb-2">Componentes de segurança:</p>
+                  <div className="flex flex-wrap gap-2">
+                    <span className="px-2 py-1 rounded bg-emerald-100 text-emerald-800 text-xs">Autenticação anônima controlada</span>
+                    <span className="px-2 py-1 rounded bg-emerald-100 text-emerald-800 text-xs">Hash Bcrypt para credenciais</span>
+                    <span className="px-2 py-1 rounded bg-emerald-100 text-emerald-800 text-xs">Row Level Security (RLS)</span>
+                    <span className="px-2 py-1 rounded bg-emerald-100 text-emerald-800 text-xs">Realtime</span>
+                    <span className="px-2 py-1 rounded bg-emerald-100 text-emerald-800 text-xs">Backup automatizado</span>
+                  </div>
+                </section>
+
+                {/* 7. Segurança da Informação e LGPD */}
+                <section>
+                  <h3 className="text-lg font-semibold text-emerald-900 mb-4 flex items-center gap-2">
+                    <Shield className="h-5 w-5" />
+                    7. Segurança da Informação e LGPD
+                  </h3>
+                  <p className="text-sm text-emerald-800 mb-3">
+                    O sistema foi projetado sob o conceito de <strong>Privacy by Design</strong>.
+                  </p>
+                  <p className="text-sm text-emerald-800 font-medium mb-1">Medidas Técnicas Implementadas:</p>
+                  <ul className="text-sm text-emerald-800 space-y-1 list-disc list-inside mb-4">
+                    <li>PIN armazenado apenas em hash irreversível</li>
+                    <li>Isolamento de dados via RLS</li>
+                    <li>Controle de acesso por função</li>
+                    <li>Registro de consentimento</li>
+                    <li>Minimização de coleta de dados</li>
+                  </ul>
+                  <p className="text-sm text-emerald-800 font-medium mb-1">Dados NÃO Coletados:</p>
+                  <ul className="text-sm text-emerald-800 space-y-1 list-disc list-inside">
+                    <li>CPF</li>
+                    <li>Email pessoal</li>
+                    <li>Telefone</li>
+                    <li>Endereço</li>
+                  </ul>
+                </section>
+
+                {/* 8. Continuidade Operacional */}
+                <section>
+                  <h3 className="text-lg font-semibold text-emerald-900 mb-2">8. Continuidade Operacional</h3>
+                  <ul className="text-sm text-emerald-800 space-y-1 list-disc list-inside">
+                    <li>Backup automatizado diário</li>
+                    <li>Estrutura escalável em nuvem</li>
+                    <li>Possibilidade de replicação para múltiplas unidades</li>
+                    <li>Separação lógica por unidade</li>
+                  </ul>
+                </section>
+
+                {/* 9. Estratégia de Escalabilidade Nacional */}
+                <section>
+                  <h3 className="text-lg font-semibold text-emerald-900 mb-2">9. Estratégia de Escalabilidade Nacional</h3>
+                  <p className="text-sm text-emerald-800 mb-2">O modelo atual permite:</p>
+                  <ul className="text-sm text-emerald-800 space-y-1 list-disc list-inside mb-3">
+                    <li>Expansão para múltiplas fábricas</li>
+                    <li>Criação de dashboards específicos por área</li>
+                    <li>Segmentação por unidade</li>
+                    <li>Consolidação de dados corporativos</li>
+                  </ul>
+                  <p className="text-sm text-emerald-800">
+                    Infraestrutura suporta crescimento horizontal sem necessidade de reescrita do sistema.
+                  </p>
+                </section>
+              </CardContent>
+            </Card>
+          </div>
         )}
       </div>
     </div>
