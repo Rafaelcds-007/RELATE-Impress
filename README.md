@@ -2,6 +2,8 @@
 
 Sistema completo desenvolvido com React, shadcn/ui e Tailwind CSS para monitorar e registrar estragos na linha de montagem, gerando relatórios em PDF com chat integrado. Backend em Supabase com sincronização em tempo real.
 
+**Site em produção:** [https://relate-impress.vercel.app](https://relate-impress.vercel.app)
+
 ### Preview
 
 | Tela inicial | Login |
