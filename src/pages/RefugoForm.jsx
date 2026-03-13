@@ -25,32 +25,34 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
-import { Factory, ArrowLeft, Download, MessageCircle, Send, X, Trash2, Info, CheckCircle2, AlertCircle, Plus, Minus, Folder, ChevronDown, ChevronRight, Check, BookOpen, Edit2, Save, Ban, History, Warehouse, Loader2, Zap } from "lucide-react";
+import { Factory, ArrowLeft, Download, MessageCircle, Send, X, Trash2, Info, CheckCircle2, AlertCircle, Plus, Minus, Folder, ChevronDown, ChevronRight, Check, BookOpen, Edit2, Save, Ban, History, Warehouse, Loader2, Zap, ScanLine } from "lucide-react";
 import jsPDF from "jspdf";
-import brasilataImage from "@/imagem/brazilata.png.png";
-import imagem177 from "@/imagem/177.jpg";
-import imagem178 from "@/imagem/178.jpg";
-import imagem180 from "@/imagem/180.jpg";
-import imagem208 from "@/imagem/208.jpg";
-import imagem210 from "@/imagem/210.jpg";
-import imgHibrido290 from "@/imagem/hibrido-290.png";
-import imgHibrido295 from "@/imagem/hibrido-295.png";
-import imgHibrido300 from "@/imagem/hibrido-300.png";
-import imgHibrido320 from "@/imagem/hibrido-320.png";
-import img16Litros from "@/imagem/16litros.png";
-import img18Litros from "@/imagem/18litros.png";
-import img14 from "@/imagem/14.png";
-import imgMontagem1012 from "@/imagem/Montagem 1_4 -1012.jpg";
-import imgMontagem1030 from "@/imagem/Montagem 1_4 -1030.jpg";
-import imgMontagem1056 from "@/imagem/Montagem 1_4 -1056.jpg";
-import imgMontagem996 from "@/imagem/Montagem 1_4 -996.jpg";
-import imgMontagem1128 from "@/imagem/Montagem 1_4 -1128.jpg";
-import imgMontagem1162 from "@/imagem/Montagem 1_4 -1162.jpg";
-import imgMontagem1188 from "@/imagem/Montagem 1_4 -1188.jpg";
-import imgMontagem1320 from "@/imagem/Montagem 1_4 -1320.jpg";
-import imgAerossol from "@/imagem/aerossol.png";
-import imgHibrido from "@/imagem/hibrido.png";
-import imgGalao from "@/imagem/galão.png";
+import brasilataImage from "@/imagem/Relate.back.png";
+// Imagens de embalagem removidas — usando placeholder até ter os arquivos em src/imagem
+const PLACEHOLDER_IMG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Crect fill='%23eee' width='200' height='200'/%3E%3Ctext fill='%23999' x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' font-size='12'%3ESem imagem%3C/text%3E%3C/svg%3E";
+const img16Litros = PLACEHOLDER_IMG;
+const img18Litros = PLACEHOLDER_IMG;
+const img14 = PLACEHOLDER_IMG;
+const imgAerossol = PLACEHOLDER_IMG;
+const imgHibrido = PLACEHOLDER_IMG;
+const imgGalao = PLACEHOLDER_IMG;
+const imagem177 = PLACEHOLDER_IMG;
+const imagem178 = PLACEHOLDER_IMG;
+const imagem180 = PLACEHOLDER_IMG;
+const imagem208 = PLACEHOLDER_IMG;
+const imagem210 = PLACEHOLDER_IMG;
+const imgHibrido290 = PLACEHOLDER_IMG;
+const imgHibrido295 = PLACEHOLDER_IMG;
+const imgHibrido300 = PLACEHOLDER_IMG;
+const imgHibrido320 = PLACEHOLDER_IMG;
+const imgMontagem1012 = PLACEHOLDER_IMG;
+const imgMontagem1030 = PLACEHOLDER_IMG;
+const imgMontagem1056 = PLACEHOLDER_IMG;
+const imgMontagem996 = PLACEHOLDER_IMG;
+const imgMontagem1128 = PLACEHOLDER_IMG;
+const imgMontagem1162 = PLACEHOLDER_IMG;
+const imgMontagem1188 = PLACEHOLDER_IMG;
+const imgMontagem1320 = PLACEHOLDER_IMG;
 import { useAlert } from "@/contexts/AlertContext";
 
 export default function RefugoForm() {
@@ -71,83 +73,25 @@ export default function RefugoForm() {
     return null;
   }
 
-  const etapasDefault = [
-    "Máquina de Solda",
-    "Recravadeira",
-    "Final de Linha",
-    "Pestanha",
-    "Tesoura",
-    "Pulmão",
-    "Transportadora",
-    "Teste",
-    "Expansora",
-    "Qualidade",
+  // Mesmas etapas para todas as linhas (PLA, ABS, TPU, PETG)
+  const etapas = [
+    "Modelagem",
+    "Fatiamento",
+    "Configuração",
+    "Nivelamento",
+    "Primeira Camada",
+    "Extrusão",
+    "Mecânica",
+    "Impressão",
+    "Resfriamento",
+    "Pós-processo",
+    "Material",
   ];
-  const etapas18Litros = [
-    "Máquina de Solda",
-    "Recravadeira",
-    "Palheteira",
-    "Final de Linha",
-    "Pestanha",
-    "Tesoura",
-    "Pulmão",
-    "Transportadora",
-    "Teste",
-    "Expansora",
-    "Qualidade",
-  ];
-  const etapasHibrido = [
-    "Injetora",
-    "Máquina de Alça",
-    "Recravadeira",
-    "Teste",
-    "Final de Linha",
-    "Qualidade",
-  ];
-  const etapas14 = [
-    "Tesoura",
-    "Máquina de Solda",
-    "Expansora",
-    "Recravadeira",
-    "Teste",
-    "Lito",
-    "Qualidade",
-    "Palheteira",
-    "Final de Linha",
-    "Empilhador",
-  ];
-  const etapasGalao = [
-    "Tesoura",
-    "Máquina de Solda",
-    "Expansora",
-    "Recravadeira",
-    "Orelha",
-    "Teste",
-    "Alça",
-    "Transportadora",
-    "Palheteira",
-    "Pestanheira",
-    "Final de Linha",
-  ];
-  const etapasAerossol = [
-    "Tesoura",
-    "Recravadeiras",
-    "Expansora",
-    "Teste",
-    "Banheira",
-    "Forno",
-    "Transportadora",
-    "Palheteira",
-    "Pestanheira",
-    "Máquina de Pacote",
-    "Final de Linha",
-  ];
-  const etapas = linha === "Híbrido" ? etapasHibrido
-    : linha === "1/4" ? etapas14
-    : linha === "Galão" ? etapasGalao
-    : linha === "Aerossol" ? etapasAerossol
-    : linha === "18 Litros" ? etapas18Litros
-    : etapasDefault;
+
+  // Converte valor do campo numero (aceita vírgula ou ponto como decimal) para número
+  const parseNumero = (v) => parseFloat(String(v || "").replace(",", ".")) || 0;
+  // Formata número para exibição com vírgula como decimal (pt-BR) e sem separador de milhares
+  const formatNumeroBr = (n) => (Number(n) || 0).toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: 10, useGrouping: false });
 
   const [form, setForm] = useState({
     etapa: etapas[0],
@@ -206,16 +150,20 @@ export default function RefugoForm() {
   const [flashMarcas, setFlashMarcas] = useState(() =>
     Object.fromEntries(etapasFlash.map((e) => [e, 0]))
   );
+  const [bipagem16LTipo, setBipagem16LTipo] = useState("Anel");
+  const [bipagem16LCodigo, setBipagem16LCodigo] = useState("");
+  const [bipagem16LLoading, setBipagem16LLoading] = useState(false);
+  const bipagem16LInputRef = useRef(null);
 
   // Função para gerar cor única baseada no nome do usuário
   function getUserColor(senderName) {
     const colors = [
       "bg-blue-500",
-      "bg-green-500",
+      "bg-blue-500",
       "bg-purple-500",
       "bg-pink-500",
       "bg-indigo-500",
-      "bg-yellow-500",
+      "bg-violet-500",
       "bg-red-500",
       "bg-teal-500",
       "bg-orange-500",
@@ -241,11 +189,11 @@ export default function RefugoForm() {
     const bgColor = getUserColor(operadorNome);
     const colorMap = {
       "bg-blue-500": { text: "text-blue-700", bg: "bg-blue-100" },
-      "bg-green-500": { text: "text-green-700", bg: "bg-green-100" },
+      "bg-blue-500": { text: "text-blue-700", bg: "bg-blue-100" },
       "bg-purple-500": { text: "text-purple-700", bg: "bg-purple-100" },
       "bg-pink-500": { text: "text-pink-700", bg: "bg-pink-100" },
       "bg-indigo-500": { text: "text-indigo-700", bg: "bg-indigo-100" },
-      "bg-yellow-500": { text: "text-yellow-700", bg: "bg-yellow-100" },
+      "bg-violet-500": { text: "text-violet-700", bg: "bg-violet-100" },
       "bg-red-500": { text: "text-red-700", bg: "bg-red-100" },
       "bg-teal-500": { text: "text-teal-700", bg: "bg-teal-100" },
       "bg-orange-500": { text: "text-orange-700", bg: "bg-orange-100" },
@@ -1745,7 +1693,7 @@ export default function RefugoForm() {
       return;
     }
     if (linha === "Galão" && !form.rotuloLata?.trim()) {
-      showAlert("O rótulo tem que ser inserido.");
+      showAlert("O nome do projeto tem que ser inserido.");
       return;
     }
 
@@ -1828,7 +1776,7 @@ export default function RefugoForm() {
         const estragoParaBanco = {
           linha,
           descricao: `${form.etapa}: ${form.observacao}`,
-          quantidade: parseFloat(form.numero) || 1,
+          quantidade: parseNumero(form.numero) || 1,
         };
 
         const { error: estragosError } = await supabase
@@ -1890,7 +1838,7 @@ export default function RefugoForm() {
     const riscos = "|".repeat(resto);
     const quadrados = "☒".repeat(grupos);
     return (
-      <span className="font-mono text-amber-700 tracking-wider">
+      <span className="font-mono text-violet-700 tracking-wider">
         {quadrados}{riscos}
       </span>
     );
@@ -1903,7 +1851,7 @@ export default function RefugoForm() {
       return;
     }
     if (!flashRotulo?.trim()) {
-      showAlert("O rótulo tem que ser inserido.");
+      showAlert("O nome do projeto tem que ser inserido.");
       return;
     }
     const dataString = new Date().toLocaleString("pt-BR");
@@ -1957,7 +1905,7 @@ export default function RefugoForm() {
           await supabase.from("estragos").insert({
             linha,
             descricao: `Flash: ${r.observacao}`,
-            quantidade: parseFloat(r.numero) || 1,
+            quantidade: parseNumero(r.numero) || 1,
           });
         }
       } catch (err) {
@@ -2187,6 +2135,36 @@ export default function RefugoForm() {
     }
   }
 
+  async function registrarBipagem16L() {
+    if (!bipagem16LCodigo?.trim()) return;
+    if (!supabase || !linha || linha !== "16 Litros") return;
+
+    setBipagem16LLoading(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) await supabase.auth.signInAnonymously();
+
+      const { error } = await supabase.from("bipagem_componentes").insert({
+        linha: "16 Litros",
+        tipo_componente: bipagem16LTipo,
+        codigo_etiqueta: bipagem16LCodigo.trim(),
+        usuario: userName || "Operador",
+      });
+
+      if (error) {
+        showAlert(`Erro ao registrar bipagem: ${error.message}`);
+        return;
+      }
+      showAlert(`Componente ${bipagem16LTipo} registrado com sucesso!`);
+      setBipagem16LCodigo("");
+      bipagem16LInputRef.current?.focus();
+    } catch (err) {
+      showAlert(`Erro: ${err?.message || err}`);
+    } finally {
+      setBipagem16LLoading(false);
+    }
+  }
+
   async function enviarMensagem() {
     if (!chatInput.trim()) return;
     if (!linha) return;
@@ -2377,7 +2355,7 @@ export default function RefugoForm() {
       const etapa = r.etapa;
       const rotulo = r.rotuloLata || "Sem rótulo";
       // Converte o campo "numero" para número e soma (usa 0 se não for um número válido)
-      const numeroLatas = Number(r.numero) || 0;
+      const numeroLatas = parseNumero(r.numero);
 
       if (!resumoMap[rotulo]) {
         resumoMap[rotulo] = {
@@ -2415,12 +2393,9 @@ export default function RefugoForm() {
     let y = 20;
 
     // ===== LOGO =====
-    // Logo posicionada no canto superior direito, mantendo proporções corretas
+    // Logo posicionada no canto superior direito, dimensões reduzidas
     try {
-      // Posição: x no canto direito (largura da página - largura da logo - margem), y no topo
-      // Dimensões ajustadas: largura reduzida e altura proporcional para não distorcer
-      // A logo é mais larga que alta, então mantendo proporção aproximada de 4:1
-      doc.addImage(brasilataImage, "PNG", pageWidth - 125, 0.5, 40, 35);
+      doc.addImage(brasilataImage, "PNG", pageWidth - 75, 2, 22, 19);
     } catch (error) {
       console.warn("Erro ao carregar logo:", error);
       // Continua sem o logo se houver erro
@@ -2445,10 +2420,10 @@ export default function RefugoForm() {
     y += 10;
 
     // ===== TOTAL GERAL =====
-    const totalGeral = registros.reduce((sum, r) => sum + (Number(r.numero) || 0), 0);
+    const totalGeral = registros.reduce((sum, r) => sum + parseNumero(r.numero), 0);
     doc.setFontSize(13);
     doc.setFont(undefined, "bold");
-    doc.text(`Total de Latas Estragadas: ${totalGeral}`, 20, y);
+    doc.text(`Total de Latas Estragadas: ${formatNumeroBr(totalGeral)} kg`, 20, y);
     y += 8;
 
     doc.line(20, y, pageWidth - 20, y);
@@ -2457,7 +2432,7 @@ export default function RefugoForm() {
     // ===== RESUMO =====
     doc.setFontSize(13);
     doc.setFont(undefined, "bold");
-    doc.text("Resumo de Estragos (por Rótulo e Etapa)", 20, y);
+    doc.text("Resumo de Estragos (por Projeto e Etapa)", 20, y);
     y += 8;
 
     const resumo = gerarResumo(registros);
@@ -2473,12 +2448,12 @@ export default function RefugoForm() {
       }
 
       doc.setFont(undefined, "bold");
-      doc.text(`${item.rotulo} — Total: ${item.total}`, 20, y);
+      doc.text(`${item.rotulo} — Total: ${formatNumeroBr(item.total)} kg`, 20, y);
       y += 6;
 
       doc.setFont(undefined, "normal");
       Object.entries(item.etapas).forEach(([etapa, total]) => {
-        doc.text(`• ${etapa}: ${total}`, 25, y);
+        doc.text(`• ${etapa}: ${formatNumeroBr(total)} kg`, 25, y);
         y += 5;
       });
 
@@ -2508,8 +2483,8 @@ export default function RefugoForm() {
       doc.setFont(undefined, "normal");
       doc.setFontSize(10);
       doc.text(`Etapa: ${r.etapa}`, 25, y); y += 5;
-      doc.text(`Número: ${r.numero}`, 25, y); y += 5;
-      doc.text(`Rótulo: ${r.rotuloLata || "-"}`, 25, y); y += 5;
+      doc.text(`Número (kg): ${r.numero}`, 25, y); y += 5;
+      doc.text(`Nome do Projeto: ${r.rotuloLata || "-"}`, 25, y); y += 5;
       doc.text(`Observação: ${r.observacao}`, 25, y); y += 5;
       doc.text(`Data/Hora: ${r.data}`, 25, y); y += 8;
 
@@ -2617,14 +2592,14 @@ export default function RefugoForm() {
   }
 
   return (
-    <div className="min-h-screen bg-emerald-50">
+    <div className="min-h-screen bg-blue-50">
       {/* Header */}
-      <header className="container mx-auto px-3 sm:px-4 py-4 sm:py-6 border-b border-emerald-200 bg-white/90 backdrop-blur-sm sticky top-0 z-10">
+      <header className="container mx-auto px-3 sm:px-4 py-4 sm:py-6 border-b border-blue-200 bg-white/90 backdrop-blur-sm sticky top-0 z-10">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4">
           <div className="flex items-center gap-4 sm:gap-6">
             <Link
               to="/login"
-              className="flex items-center space-x-1 sm:space-x-2 text-emerald-700 hover:text-emerald-900 transition-colors text-sm sm:text-base"
+              className="flex items-center space-x-1 sm:space-x-2 text-blue-700 hover:text-blue-900 transition-colors text-sm sm:text-base"
             >
               <ArrowLeft className="h-4 w-4 sm:h-5 sm:w-5" />
               <span>Voltar</span>
@@ -2645,12 +2620,12 @@ export default function RefugoForm() {
                 return imgLinha ? (
                   <img src={imgLinha} alt={`Linha ${linha}`} className="h-6 w-6 sm:h-8 sm:w-8 object-cover rounded flex-shrink-0" />
                 ) : (
-                  <Factory className="h-6 w-6 sm:h-8 sm:w-8 text-emerald-600 flex-shrink-0" />
+                  <Factory className="h-6 w-6 sm:h-8 sm:w-8 text-blue-600 flex-shrink-0" />
                 );
               })()}
               <div className="min-w-0">
-                <h1 className="text-base sm:text-lg md:text-xl font-bold text-emerald-900 truncate">Registro de Estragos</h1>
-                <p className="text-xs sm:text-sm text-emerald-700 truncate">Linha: {linha}</p>
+                <h1 className="text-base sm:text-lg md:text-xl font-bold text-blue-900 truncate">Registro de Estragos</h1>
+                <p className="text-xs sm:text-sm text-blue-700 truncate">Linha: {linha}</p>
               </div>
             </div>
           </div>
@@ -2659,7 +2634,7 @@ export default function RefugoForm() {
               <Button
                 variant={modoFlash ? "default" : "outline"}
                 onClick={() => setModoFlash(!modoFlash)}
-                className={modoFlash ? "bg-amber-500 hover:bg-amber-600 text-white" : "border-emerald-200 text-emerald-700 hover:bg-emerald-50 hover:border-emerald-400 text-xs sm:text-sm"}
+                className={modoFlash ? "bg-violet-500 hover:bg-violet-600 text-white" : "border-blue-200 text-blue-700 hover:bg-blue-50 hover:border-blue-400 text-xs sm:text-sm"}
               >
                 <Zap className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2" />
                 Flash
@@ -2668,7 +2643,7 @@ export default function RefugoForm() {
             {linha === "Híbrido" && (
               <Link
                 to={`/almoxarifado?linha=${encodeURIComponent(linha)}`}
-                className="inline-flex items-center justify-center rounded-md border border-emerald-200 bg-background px-3 py-2 text-xs sm:text-sm font-medium text-emerald-700 hover:bg-emerald-50 hover:border-emerald-400"
+                className="inline-flex items-center justify-center rounded-md border border-blue-200 bg-background px-3 py-2 text-xs sm:text-sm font-medium text-blue-700 hover:bg-blue-50 hover:border-blue-400"
               >
                 <Warehouse className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2" />
                 <span className="hidden sm:inline">Almoxarifado</span>
@@ -2678,14 +2653,14 @@ export default function RefugoForm() {
             <Button 
               onClick={() => setManualOpen(true)} 
               variant="outline" 
-              className="border-emerald-200 text-emerald-700 hover:bg-emerald-50 hover:border-emerald-400 text-xs sm:text-sm"
+              className="border-blue-200 text-blue-700 hover:bg-blue-50 hover:border-blue-400 text-xs sm:text-sm"
             >
               <BookOpen className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2" />
               <span className="hidden sm:inline">Manual</span>
               <span className="sm:hidden">Manual</span>
             </Button>
             {registros.length > 0 && (
-              <Button onClick={gerarPDF} variant="outline" className="border-emerald-200 text-emerald-700 hover:bg-emerald-50 hover:border-emerald-400 text-xs sm:text-sm">
+              <Button onClick={gerarPDF} variant="outline" className="border-blue-200 text-blue-700 hover:bg-blue-50 hover:border-blue-400 text-xs sm:text-sm">
                 <Download className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2" />
                 <span className="hidden sm:inline">Gerar PDF</span>
                 <span className="sm:hidden">PDF</span>
@@ -2702,11 +2677,11 @@ export default function RefugoForm() {
           {/* Chat e Divergências - Coluna Esquerda */}
           <div className="lg:col-span-1 space-y-4 sm:space-y-6">
             {/* Chat - Card Fixo à Esquerda */}
-            <Card className="border-emerald-200 h-[600px] flex flex-col">
+            <Card className="border-blue-200 h-[600px] flex flex-col">
               <CardHeader>
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex-1">
-                    <CardTitle className="text-emerald-900 flex items-center space-x-2">
+                    <CardTitle className="text-blue-900 flex items-center space-x-2">
                       <MessageCircle className="h-5 w-5" />
                       <span>Chat de Comunicação</span>
                       {newMessageCount > 0 && (
@@ -2715,11 +2690,11 @@ export default function RefugoForm() {
                         </Badge>
                       )}
                     </CardTitle>
-                    <CardDescription className="text-emerald-700">
+                    <CardDescription className="text-blue-700">
                       Comunique-se com a equipe enquanto preenche o relatório
                       {userName && (
-                        <span className="block mt-1 text-xs font-medium text-emerald-700">
-                          Você está logado como: <span className="text-emerald-900 font-semibold">{userName}</span>
+                        <span className="block mt-1 text-xs font-medium text-blue-700">
+                          Você está logado como: <span className="text-blue-900 font-semibold">{userName}</span>
                         </span>
                       )}
                     </CardDescription>
@@ -2750,7 +2725,7 @@ export default function RefugoForm() {
                         }
                       }
                     }}
-                    className="border-emerald-400/50 bg-emerald-500/20 text-emerald-700 hover:bg-emerald-500/30 hover:text-emerald-900 text-xs flex items-center gap-1.5"
+                    className="border-blue-400/50 bg-blue-500/20 text-blue-700 hover:bg-blue-500/30 hover:text-blue-900 text-xs flex items-center gap-1.5"
                     title="Ver histórico de mensagens"
                   >
                     <History className="h-3.5 w-3.5" />
@@ -2785,12 +2760,12 @@ export default function RefugoForm() {
                             <div
                               className={`rounded-lg p-3 relative group ${
                                 isOwnMessage
-                                  ? "bg-gradient-to-r from-emerald-600 to-amber-500 text-white"
-                                  : `bg-emerald-50 border-l-4 ${userColor.replace("bg-", "border-")}`
+                                  ? "bg-gradient-to-r from-blue-600 to-violet-500 text-white"
+                                  : `bg-blue-50 border-l-4 ${userColor.replace("bg-", "border-")}`
                               }`}
                             >
                               {!isOwnMessage && (
-                                <p className="text-sm font-medium mb-1 text-emerald-900">
+                                <p className="text-sm font-medium mb-1 text-blue-900">
                                   {msg.sender}
                                 </p>
                               )}
@@ -2836,11 +2811,11 @@ export default function RefugoForm() {
                                 </div>
                               ) : (
                                 <>
-                                  <p className={`text-sm ${isOwnMessage ? "text-white" : "text-emerald-900"}`}>
+                                  <p className={`text-sm ${isOwnMessage ? "text-white" : "text-blue-900"}`}>
                                     {msg.message}
                                   </p>
                                   <div className="flex items-center justify-between mt-1">
-                                    <p className={`text-xs ${isOwnMessage ? "text-white/80" : "text-emerald-700"}`}>
+                                    <p className={`text-xs ${isOwnMessage ? "text-white/80" : "text-blue-700"}`}>
                                       {formatMessageDateTime(msg.created_at, msg.time)}
                                       {msg.edited_at && (
                                         <span className="ml-1 italic">(edit)</span>
@@ -2857,7 +2832,7 @@ export default function RefugoForm() {
                                         className={`opacity-0 group-hover:opacity-100 transition-opacity h-6 w-6 p-0 ${
                                           isOwnMessage 
                                             ? "hover:bg-white/20 text-white" 
-                                            : "hover:bg-emerald-100 text-emerald-700"
+                                            : "hover:bg-blue-100 text-blue-700"
                                         }`}
                                         title="Editar mensagem"
                                       >
@@ -2883,7 +2858,7 @@ export default function RefugoForm() {
                     <div ref={messagesEndRef} />
                   </div>
                 </ScrollArea>
-                <Separator className="bg-emerald-200 mb-4" />
+                <Separator className="bg-blue-200 mb-4" />
                 <div className="flex space-x-2">
                   <Input
                     placeholder="Digite sua mensagem..."
@@ -2894,17 +2869,66 @@ export default function RefugoForm() {
                         enviarMensagem();
                       }
                     }}
-                    className="border-emerald-200 focus:border-emerald-400 focus:ring-emerald-200"
+                    className="border-blue-200 focus:border-blue-400 focus:ring-blue-200"
                   />
-                  <Button onClick={enviarMensagem} size="icon" className="bg-gradient-to-r from-emerald-600 to-amber-500 hover:from-emerald-700 hover:to-amber-600 text-white">
+                  <Button onClick={enviarMensagem} size="icon" className="bg-gradient-to-r from-blue-600 to-violet-500 hover:from-blue-700 hover:to-violet-600 text-white">
                     <Send className="h-4 w-4" />
                   </Button>
                 </div>
               </CardContent>
             </Card>
 
+            {/* Card de Bipagem de Componentes - apenas na linha 16 Litros */}
+            {linha === "16 Litros" && (
+              <Card className="border-2 border-violet-300 bg-gradient-to-br from-violet-50 to-blue-50 shadow-lg">
+                <CardHeader className="pb-2">
+                  <CardTitle className="flex items-center gap-2 text-violet-800 text-sm">
+                    <ScanLine className="h-4 w-4 text-violet-600" />
+                    Bipagem de Componentes
+                  </CardTitle>
+                  <CardDescription className="text-violet-700 text-xs">
+                    Registre o componente em uso (Anel, Fundo, Tampa 170). Aparece no painel do Moderador Componente.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="space-y-2">
+                    <Select value={bipagem16LTipo} onValueChange={setBipagem16LTipo}>
+                      <SelectTrigger className="border-violet-200 bg-white">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Anel">Anel</SelectItem>
+                        <SelectItem value="Fundo">Fundo</SelectItem>
+                        <SelectItem value="Tampa 170">Tampa 170</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <div className="flex gap-2">
+                      <Input
+                        ref={bipagem16LInputRef}
+                        placeholder="Escaneie ou digite o código..."
+                        value={bipagem16LCodigo}
+                        onChange={(e) => setBipagem16LCodigo(e.target.value)}
+                        onKeyDown={(e) => e.key === "Enter" && registrarBipagem16L()}
+                        className="border-violet-200 focus:border-violet-400 flex-1"
+                      />
+                      <Button
+                        onClick={registrarBipagem16L}
+                        disabled={bipagem16LLoading || !bipagem16LCodigo?.trim()}
+                        className="bg-violet-600 hover:bg-violet-700 text-white shrink-0"
+                      >
+                        {bipagem16LLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Registrar"}
+                      </Button>
+                    </div>
+                    <p className="text-xs text-violet-600">
+                      Posicione o cursor no campo e escaneie com a maquininha ou digite o código
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
             {/* Card de Divergências - Fixo abaixo do Chat */}
-            <Card className="border-2 border-red-300 bg-gradient-to-br from-red-50 via-amber-50 to-emerald-50 shadow-lg">
+            <Card className="border-2 border-red-300 bg-gradient-to-br from-red-50 via-violet-50 to-blue-50 shadow-lg">
               <CardHeader className="pb-3">
                 <CardTitle className="flex items-center gap-2 text-red-700">
                   <AlertCircle className="h-5 w-5 text-red-600 animate-pulse" />
@@ -2929,7 +2953,7 @@ export default function RefugoForm() {
                   />
                   <Button
                     onClick={registrarDivergencia}
-                    className="w-full bg-gradient-to-r from-red-500 to-amber-500 hover:from-red-600 hover:to-amber-600 text-white font-semibold shadow-md hover:shadow-lg transition-all"
+                    className="w-full bg-gradient-to-r from-red-500 to-violet-500 hover:from-red-600 hover:to-violet-600 text-white font-semibold shadow-md hover:shadow-lg transition-all"
                     size="sm"
                   >
                     Registrar Divergência
@@ -2952,21 +2976,21 @@ export default function RefugoForm() {
                                 <Badge className="bg-red-500 text-white border-red-600 text-xs">
                                   Pendente
                                 </Badge>
-                                <span className="text-xs text-emerald-700">
+                                <span className="text-xs text-blue-700">
                                   {div.responsavel}
                                 </span>
                               </div>
-                              <p className="text-sm mb-1 text-emerald-900 font-medium">
+                              <p className="text-sm mb-1 text-blue-900 font-medium">
                                 {div.texto}
                               </p>
-                              <p className="text-xs text-emerald-600">
+                              <p className="text-xs text-blue-600">
                                 {div.data}
                               </p>
                             </div>
                             <Button
                               onClick={() => marcarDivergenciaComoFeita(div.id)}
                               size="sm"
-                              className="bg-green-500 hover:bg-green-600 text-white flex-shrink-0"
+                              className="bg-blue-500 hover:bg-blue-600 text-white flex-shrink-0"
                               title="Marcar como resolvida"
                             >
                               <Check className="h-4 w-4" />
@@ -2978,7 +3002,7 @@ export default function RefugoForm() {
                 )}
 
                 {divergencias.filter((div) => div.status === "pendente").length === 0 && (
-                  <p className="text-xs text-center text-emerald-600 py-4">
+                  <p className="text-xs text-center text-blue-600 py-4">
                     Nenhuma divergência pendente
                   </p>
                 )}
@@ -2989,11 +3013,11 @@ export default function RefugoForm() {
             <Dialog open={manualOpen} onOpenChange={setManualOpen}>
               <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
-                  <DialogTitle className="text-emerald-900 flex items-center gap-2 text-xl">
-                    <BookOpen className="h-6 w-6 text-emerald-600" />
+                  <DialogTitle className="text-blue-900 flex items-center gap-2 text-xl">
+                    <BookOpen className="h-6 w-6 text-blue-600" />
                     Manual de Montagem de Paletes - {linha}
                   </DialogTitle>
-                  <DialogDescription className="text-emerald-700">
+                  <DialogDescription className="text-blue-700">
                     Especificações técnicas para diferentes tipos de paletes
                   </DialogDescription>
                 </DialogHeader>
@@ -3001,24 +3025,24 @@ export default function RefugoForm() {
                   {linha === "16 Litros" ? (
                     <>
                       {/* Palete 177 latas - 16 Litros */}
-                      <Card className="border-emerald-200">
+                      <Card className="border-blue-200">
                         <CardHeader>
-                          <CardTitle className="text-emerald-900">Palete com 177 latas</CardTitle>
+                          <CardTitle className="text-blue-900">Palete com 177 latas</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
                           <div className="grid md:grid-cols-2 gap-4">
                             <div className="space-y-2">
                               <div className="flex items-center gap-2">
-                                <span className="font-semibold text-emerald-900">Configuração:</span>
+                                <span className="font-semibold text-blue-900">Configuração:</span>
                               </div>
-                              <ul className="space-y-1 text-sm text-emerald-700 list-disc list-inside">
+                              <ul className="space-y-1 text-sm text-blue-700 list-disc list-inside">
                                 <li>Primeira camada com os anéis para cima</li>
                                 <li>O resto com o anel para baixo</li>
                                 <li>6 camadas</li>
                                 <li>Pac com 3 latas na última camada</li>
                               </ul>
                             </div>
-                            <div className="flex items-center justify-center bg-emerald-50 rounded-lg p-4">
+                            <div className="flex items-center justify-center bg-blue-50 rounded-lg p-4">
                               <img 
                                 src={imagem177} 
                                 alt="Palete 177 latas" 
@@ -3030,24 +3054,24 @@ export default function RefugoForm() {
                       </Card>
 
                       {/* Palete 178 latas - 16 Litros */}
-                      <Card className="border-emerald-200">
+                      <Card className="border-blue-200">
                         <CardHeader>
-                          <CardTitle className="text-emerald-900">Palete com 178 latas</CardTitle>
+                          <CardTitle className="text-blue-900">Palete com 178 latas</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
                           <div className="grid md:grid-cols-2 gap-4">
                             <div className="space-y-2">
                               <div className="flex items-center gap-2">
-                                <span className="font-semibold text-emerald-900">Configuração:</span>
+                                <span className="font-semibold text-blue-900">Configuração:</span>
                               </div>
-                              <ul className="space-y-1 text-sm text-emerald-700 list-disc list-inside">
+                              <ul className="space-y-1 text-sm text-blue-700 list-disc list-inside">
                                 <li>Primeira camada com os anéis para cima</li>
                                 <li>O resto com o anel para baixo</li>
                                 <li>6 camadas</li>
                                 <li>Pac com 4 latas na última camada no meio</li>
                               </ul>
                             </div>
-                            <div className="flex items-center justify-center bg-emerald-50 rounded-lg p-4">
+                            <div className="flex items-center justify-center bg-blue-50 rounded-lg p-4">
                               <img 
                                 src={imagem178} 
                                 alt="Palete 178 latas" 
@@ -3059,24 +3083,24 @@ export default function RefugoForm() {
                       </Card>
 
                       {/* Palete 180 latas - 16 Litros */}
-                      <Card className="border-emerald-200">
+                      <Card className="border-blue-200">
                         <CardHeader>
-                          <CardTitle className="text-emerald-900">Palete com 180 latas</CardTitle>
+                          <CardTitle className="text-blue-900">Palete com 180 latas</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
                           <div className="grid md:grid-cols-2 gap-4">
                             <div className="space-y-2">
                               <div className="flex items-center gap-2">
-                                <span className="font-semibold text-emerald-900">Configuração:</span>
+                                <span className="font-semibold text-blue-900">Configuração:</span>
                               </div>
-                              <ul className="space-y-1 text-sm text-emerald-700 list-disc list-inside">
+                              <ul className="space-y-1 text-sm text-blue-700 list-disc list-inside">
                                 <li>Primeira camada com os anéis para cima</li>
                                 <li>O resto com o anel para baixo</li>
                                 <li>6 camadas</li>
                                 <li>Sem tampa</li>
                               </ul>
                             </div>
-                            <div className="flex items-center justify-center bg-emerald-50 rounded-lg p-4">
+                            <div className="flex items-center justify-center bg-blue-50 rounded-lg p-4">
                               <img 
                                 src={imagem180} 
                                 alt="Palete 180 latas" 
@@ -3088,17 +3112,17 @@ export default function RefugoForm() {
                       </Card>
 
                       {/* Palete 208 latas - 16 Litros */}
-                      <Card className="border-emerald-200">
+                      <Card className="border-blue-200">
                         <CardHeader>
-                          <CardTitle className="text-emerald-900">Palete com 208 latas</CardTitle>
+                          <CardTitle className="text-blue-900">Palete com 208 latas</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
                           <div className="grid md:grid-cols-2 gap-4">
                             <div className="space-y-2">
                               <div className="flex items-center gap-2">
-                                <span className="font-semibold text-emerald-900">Configuração:</span>
+                                <span className="font-semibold text-blue-900">Configuração:</span>
                               </div>
-                              <ul className="space-y-1 text-sm text-emerald-700 list-disc list-inside">
+                              <ul className="space-y-1 text-sm text-blue-700 list-disc list-inside">
                                 <li>Anéis para cima</li>
                                 <li>Na última camada anel para baixo</li>
                                 <li>Papelão na quinta camada</li>
@@ -3106,7 +3130,7 @@ export default function RefugoForm() {
                                 <li>Pac com 4 latas na quinta camada</li>
                               </ul>
                             </div>
-                            <div className="flex items-center justify-center bg-emerald-50 rounded-lg p-4">
+                            <div className="flex items-center justify-center bg-blue-50 rounded-lg p-4">
                               <img 
                                 src={imagem208} 
                                 alt="Palete 208 latas" 
@@ -3118,24 +3142,24 @@ export default function RefugoForm() {
                       </Card>
 
                       {/* Palete 210 latas - 16 Litros */}
-                      <Card className="border-emerald-200">
+                      <Card className="border-blue-200">
                         <CardHeader>
-                          <CardTitle className="text-emerald-900">Palete com 210 latas</CardTitle>
+                          <CardTitle className="text-blue-900">Palete com 210 latas</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
                           <div className="grid md:grid-cols-2 gap-4">
                             <div className="space-y-2">
                               <div className="flex items-center gap-2">
-                                <span className="font-semibold text-emerald-900">Configuração:</span>
+                                <span className="font-semibold text-blue-900">Configuração:</span>
                               </div>
-                              <ul className="space-y-1 text-sm text-emerald-700 list-disc list-inside">
+                              <ul className="space-y-1 text-sm text-blue-700 list-disc list-inside">
                                 <li>Primeira camada com os anéis para cima</li>
                                 <li>O resto com o anel para baixo</li>
                                 <li>7 camadas</li>
                                 <li>Sem tampa</li>
                               </ul>
                             </div>
-                            <div className="flex items-center justify-center bg-emerald-50 rounded-lg p-4">
+                            <div className="flex items-center justify-center bg-blue-50 rounded-lg p-4">
                               <img 
                                 src={imagem210} 
                                 alt="Palete 210 latas" 
@@ -3149,23 +3173,23 @@ export default function RefugoForm() {
                   ) : linha === "Híbrido" ? (
                     <>
                       {/* 290 latas - Híbrido */}
-                      <Card className="border-emerald-200">
+                      <Card className="border-blue-200">
                         <CardHeader>
-                          <CardTitle className="text-emerald-900">290 latas</CardTitle>
+                          <CardTitle className="text-blue-900">290 latas</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
                           <div className="grid md:grid-cols-2 gap-4">
                             <div className="space-y-2">
                               <div className="flex items-center gap-2">
-                                <span className="font-semibold text-emerald-900">Configuração:</span>
+                                <span className="font-semibold text-blue-900">Configuração:</span>
                               </div>
-                              <ul className="space-y-1 text-sm text-emerald-700 list-disc list-inside">
+                              <ul className="space-y-1 text-sm text-blue-700 list-disc list-inside">
                                 <li>290 latas</li>
                                 <li>6 camadas</li>
                                 <li>Dois pacotes Bi/plus de 145 tampas</li>
                               </ul>
                             </div>
-                            <div className="flex items-center justify-center bg-emerald-50 rounded-lg p-4">
+                            <div className="flex items-center justify-center bg-blue-50 rounded-lg p-4">
                               <img 
                                 src={imgHibrido290} 
                                 alt="290 latas - Híbrido" 
@@ -3177,23 +3201,23 @@ export default function RefugoForm() {
                       </Card>
 
                       {/* 295 latas - Híbrido */}
-                      <Card className="border-emerald-200">
+                      <Card className="border-blue-200">
                         <CardHeader>
-                          <CardTitle className="text-emerald-900">295 latas</CardTitle>
+                          <CardTitle className="text-blue-900">295 latas</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
                           <div className="grid md:grid-cols-2 gap-4">
                             <div className="space-y-2">
                               <div className="flex items-center gap-2">
-                                <span className="font-semibold text-emerald-900">Configuração:</span>
+                                <span className="font-semibold text-blue-900">Configuração:</span>
                               </div>
-                              <ul className="space-y-1 text-sm text-emerald-700 list-disc list-inside">
+                              <ul className="space-y-1 text-sm text-blue-700 list-disc list-inside">
                                 <li>295 latas</li>
                                 <li>6 camadas</li>
                                 <li>Um pacote Plus de 295 tampas</li>
                               </ul>
                             </div>
-                            <div className="flex items-center justify-center bg-emerald-50 rounded-lg p-4">
+                            <div className="flex items-center justify-center bg-blue-50 rounded-lg p-4">
                               <img 
                                 src={imgHibrido295} 
                                 alt="295 latas - Híbrido" 
@@ -3205,23 +3229,23 @@ export default function RefugoForm() {
                       </Card>
 
                       {/* 300 latas - Híbrido */}
-                      <Card className="border-emerald-200">
+                      <Card className="border-blue-200">
                         <CardHeader>
-                          <CardTitle className="text-emerald-900">300 latas</CardTitle>
+                          <CardTitle className="text-blue-900">300 latas</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
                           <div className="grid md:grid-cols-2 gap-4">
                             <div className="space-y-2">
                               <div className="flex items-center gap-2">
-                                <span className="font-semibold text-emerald-900">Configuração:</span>
+                                <span className="font-semibold text-blue-900">Configuração:</span>
                               </div>
-                              <ul className="space-y-1 text-sm text-emerald-700 list-disc list-inside">
+                              <ul className="space-y-1 text-sm text-blue-700 list-disc list-inside">
                                 <li>300 latas</li>
                                 <li>6 camadas</li>
                                 <li>Dois pacotes de 150 tampas</li>
                               </ul>
                             </div>
-                            <div className="flex items-center justify-center bg-emerald-50 rounded-lg p-4">
+                            <div className="flex items-center justify-center bg-blue-50 rounded-lg p-4">
                               <img 
                                 src={imgHibrido300} 
                                 alt="300 latas - Híbrido" 
@@ -3233,23 +3257,23 @@ export default function RefugoForm() {
                       </Card>
 
                       {/* 320 latas - Híbrido */}
-                      <Card className="border-emerald-200">
+                      <Card className="border-blue-200">
                         <CardHeader>
-                          <CardTitle className="text-emerald-900">320 latas</CardTitle>
+                          <CardTitle className="text-blue-900">320 latas</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
                           <div className="grid md:grid-cols-2 gap-4">
                             <div className="space-y-2">
                               <div className="flex items-center gap-2">
-                                <span className="font-semibold text-emerald-900">Configuração:</span>
+                                <span className="font-semibold text-blue-900">Configuração:</span>
                               </div>
-                              <ul className="space-y-1 text-sm text-emerald-700 list-disc list-inside">
+                              <ul className="space-y-1 text-sm text-blue-700 list-disc list-inside">
                                 <li>320 latas</li>
                                 <li>6 camadas</li>
                                 <li>Sem tampa</li>
                               </ul>
                             </div>
-                            <div className="flex items-center justify-center bg-emerald-50 rounded-lg p-4">
+                            <div className="flex items-center justify-center bg-blue-50 rounded-lg p-4">
                               <img 
                                 src={imgHibrido320} 
                                 alt="320 latas - Híbrido" 
@@ -3263,19 +3287,19 @@ export default function RefugoForm() {
                   ) : linha === "1/4" ? (
                     <>
                       {/* Palete 1188 latas - 1/4 */}
-                      <Card className="border-emerald-200">
+                      <Card className="border-blue-200">
                         <CardHeader>
-                          <CardTitle className="text-emerald-900">Palete com 1188 latas</CardTitle>
+                          <CardTitle className="text-blue-900">Palete com 1188 latas</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
                           <div className="grid md:grid-cols-2 gap-4">
                             <div className="space-y-2">
-                              <ul className="space-y-1 text-sm text-emerald-700 list-disc list-inside">
+                              <ul className="space-y-1 text-sm text-blue-700 list-disc list-inside">
                                 <li>9 camadas</li>
                                 <li>SEM tampa</li>
                               </ul>
                             </div>
-                            <div className="flex items-center justify-center bg-emerald-50 rounded-lg p-4">
+                            <div className="flex items-center justify-center bg-blue-50 rounded-lg p-4">
                               <img src={imgMontagem1188} alt="Palete 1188 latas" className="max-w-full h-auto max-h-64 rounded-lg shadow-md" />
                             </div>
                           </div>
@@ -3283,20 +3307,20 @@ export default function RefugoForm() {
                       </Card>
 
                       {/* Palete 1128 latas - 1/4 */}
-                      <Card className="border-emerald-200">
+                      <Card className="border-blue-200">
                         <CardHeader>
-                          <CardTitle className="text-emerald-900">Palete com 1128 latas</CardTitle>
+                          <CardTitle className="text-blue-900">Palete com 1128 latas</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
                           <div className="grid md:grid-cols-2 gap-4">
                             <div className="space-y-2">
-                              <ul className="space-y-1 text-sm text-emerald-700 list-disc list-inside">
+                              <ul className="space-y-1 text-sm text-blue-700 list-disc list-inside">
                                 <li>9 camadas</li>
                                 <li>5 pacotes de tampas - verificar se é convencional ou não</li>
                                 <li>Pacote de tampa escrito 226 tampas Biplus</li>
                               </ul>
                             </div>
-                            <div className="flex items-center justify-center bg-emerald-50 rounded-lg p-4">
+                            <div className="flex items-center justify-center bg-blue-50 rounded-lg p-4">
                               <img src={imgMontagem1128} alt="Palete 1128 latas" className="max-w-full h-auto max-h-64 rounded-lg shadow-md" />
                             </div>
                           </div>
@@ -3304,21 +3328,21 @@ export default function RefugoForm() {
                       </Card>
 
                       {/* Palete 1162 latas - 1/4 */}
-                      <Card className="border-emerald-200">
+                      <Card className="border-blue-200">
                         <CardHeader>
-                          <CardTitle className="text-emerald-900">Palete com 1162 latas</CardTitle>
+                          <CardTitle className="text-blue-900">Palete com 1162 latas</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
                           <div className="grid md:grid-cols-2 gap-4">
                             <div className="space-y-2">
-                              <ul className="space-y-1 text-sm text-emerald-700 list-disc list-inside">
+                              <ul className="space-y-1 text-sm text-blue-700 list-disc list-inside">
                                 <li>9 camadas</li>
                                 <li>2 pacotes de tampa</li>
                                 <li>Pacote de 581 tampas</li>
                                 <li>EP/GF ou EP/NA</li>
                               </ul>
                             </div>
-                            <div className="flex items-center justify-center bg-emerald-50 rounded-lg p-4">
+                            <div className="flex items-center justify-center bg-blue-50 rounded-lg p-4">
                               <img src={imgMontagem1162} alt="Palete 1162 latas" className="max-w-full h-auto max-h-64 rounded-lg shadow-md" />
                             </div>
                           </div>
@@ -3326,21 +3350,21 @@ export default function RefugoForm() {
                       </Card>
 
                       {/* Palete 1030 latas - 1/4 */}
-                      <Card className="border-emerald-200">
+                      <Card className="border-blue-200">
                         <CardHeader>
-                          <CardTitle className="text-emerald-900">Palete com 1030 latas</CardTitle>
+                          <CardTitle className="text-blue-900">Palete com 1030 latas</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
                           <div className="grid md:grid-cols-2 gap-4">
                             <div className="space-y-2">
-                              <ul className="space-y-1 text-sm text-emerald-700 list-disc list-inside">
+                              <ul className="space-y-1 text-sm text-blue-700 list-disc list-inside">
                                 <li>8 camadas</li>
                                 <li>2 pacotes de tampa</li>
                                 <li>Pacote com 515 tampas</li>
                                 <li>Verificar se é EP/GF ou EP/NA</li>
                               </ul>
                             </div>
-                            <div className="flex items-center justify-center bg-emerald-50 rounded-lg p-4">
+                            <div className="flex items-center justify-center bg-blue-50 rounded-lg p-4">
                               <img src={imgMontagem1030} alt="Palete 1030 latas" className="max-w-full h-auto max-h-64 rounded-lg shadow-md" />
                             </div>
                           </div>
@@ -3348,20 +3372,20 @@ export default function RefugoForm() {
                       </Card>
 
                       {/* Palete 996 latas - 1/4 */}
-                      <Card className="border-emerald-200">
+                      <Card className="border-blue-200">
                         <CardHeader>
-                          <CardTitle className="text-emerald-900">Palete com 996 latas</CardTitle>
+                          <CardTitle className="text-blue-900">Palete com 996 latas</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
                           <div className="grid md:grid-cols-2 gap-4">
                             <div className="space-y-2">
-                              <ul className="space-y-1 text-sm text-emerald-700 list-disc list-inside">
+                              <ul className="space-y-1 text-sm text-blue-700 list-disc list-inside">
                                 <li>8 camadas</li>
                                 <li>5 pacotes de tampa - verificar se é convencional ou não</li>
                                 <li>Pacote de tampa com 200 tampas</li>
                               </ul>
                             </div>
-                            <div className="flex items-center justify-center bg-emerald-50 rounded-lg p-4">
+                            <div className="flex items-center justify-center bg-blue-50 rounded-lg p-4">
                               <img src={imgMontagem996} alt="Palete 996 latas" className="max-w-full h-auto max-h-64 rounded-lg shadow-md" />
                             </div>
                           </div>
@@ -3369,19 +3393,19 @@ export default function RefugoForm() {
                       </Card>
 
                       {/* Palete 1056 latas - 1/4 */}
-                      <Card className="border-emerald-200">
+                      <Card className="border-blue-200">
                         <CardHeader>
-                          <CardTitle className="text-emerald-900">Palete com 1056 latas</CardTitle>
+                          <CardTitle className="text-blue-900">Palete com 1056 latas</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
                           <div className="grid md:grid-cols-2 gap-4">
                             <div className="space-y-2">
-                              <ul className="space-y-1 text-sm text-emerald-700 list-disc list-inside">
+                              <ul className="space-y-1 text-sm text-blue-700 list-disc list-inside">
                                 <li>8 camadas</li>
                                 <li>SEM tampa</li>
                               </ul>
                             </div>
-                            <div className="flex items-center justify-center bg-emerald-50 rounded-lg p-4">
+                            <div className="flex items-center justify-center bg-blue-50 rounded-lg p-4">
                               <img src={imgMontagem1056} alt="Palete 1056 latas" className="max-w-full h-auto max-h-64 rounded-lg shadow-md" />
                             </div>
                           </div>
@@ -3389,20 +3413,20 @@ export default function RefugoForm() {
                       </Card>
 
                       {/* Palete 1320 latas - 1/4 */}
-                      <Card className="border-emerald-200">
+                      <Card className="border-blue-200">
                         <CardHeader>
-                          <CardTitle className="text-emerald-900">Palete com 1320 latas</CardTitle>
+                          <CardTitle className="text-blue-900">Palete com 1320 latas</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
                           <div className="grid md:grid-cols-2 gap-4">
                             <div className="space-y-2">
-                              <ul className="space-y-1 text-sm text-emerald-700 list-disc list-inside">
+                              <ul className="space-y-1 text-sm text-blue-700 list-disc list-inside">
                                 <li>10 camadas</li>
                                 <li>SEM tampa</li>
                                 <li>Suvinil lata TOP</li>
                               </ul>
                             </div>
-                            <div className="flex items-center justify-center bg-emerald-50 rounded-lg p-4">
+                            <div className="flex items-center justify-center bg-blue-50 rounded-lg p-4">
                               <img src={imgMontagem1320} alt="Palete 1320 latas" className="max-w-full h-auto max-h-64 rounded-lg shadow-md" />
                             </div>
                           </div>
@@ -3410,19 +3434,19 @@ export default function RefugoForm() {
                       </Card>
 
                       {/* Palete 1012 latas - 1/4 */}
-                      <Card className="border-emerald-200">
+                      <Card className="border-blue-200">
                         <CardHeader>
-                          <CardTitle className="text-emerald-900">Palete com 1012 latas</CardTitle>
+                          <CardTitle className="text-blue-900">Palete com 1012 latas</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
                           <div className="grid md:grid-cols-2 gap-4">
                             <div className="space-y-2">
-                              <ul className="space-y-1 text-sm text-emerald-700 list-disc list-inside">
+                              <ul className="space-y-1 text-sm text-blue-700 list-disc list-inside">
                                 <li>9 camadas</li>
                                 <li>6 tampas convencional</li>
                               </ul>
                             </div>
-                            <div className="flex items-center justify-center bg-emerald-50 rounded-lg p-4">
+                            <div className="flex items-center justify-center bg-blue-50 rounded-lg p-4">
                               <img src={imgMontagem1012} alt="Palete 1012 latas" className="max-w-full h-auto max-h-64 rounded-lg shadow-md" />
                             </div>
                           </div>
@@ -3430,9 +3454,9 @@ export default function RefugoForm() {
                       </Card>
                     </>
                   ) : (
-                    <Card className="border-emerald-200">
+                    <Card className="border-blue-200">
                       <CardContent className="py-8">
-                        <div className="text-center text-emerald-700">
+                        <div className="text-center text-blue-700">
                           <p className="text-lg font-semibold mb-2">Manual em desenvolvimento</p>
                           <p className="text-sm">O manual para a linha "{linha}" será adicionado em breve.</p>
                         </div>
@@ -3458,7 +3482,7 @@ export default function RefugoForm() {
                 </DialogTrigger>
                 <DialogContent className="max-w-md max-h-[80vh] overflow-y-auto">
                   <DialogHeader>
-                    <DialogTitle className="flex items-center gap-2 text-emerald-900">
+                    <DialogTitle className="flex items-center gap-2 text-blue-900">
                       <div className="flex items-center justify-center w-6 h-6 rounded-full bg-blue-500 text-white">
                         <Info className="h-4 w-4" />
                       </div>
@@ -3467,43 +3491,43 @@ export default function RefugoForm() {
                   </DialogHeader>
                   <div className="space-y-4 mt-4">
                     <div className="space-y-2">
-                      <h4 className="font-semibold text-sm text-emerald-900">Como Funciona</h4>
+                      <h4 className="font-semibold text-sm text-blue-900">Como Funciona</h4>
                       <div className="space-y-2 pl-2">
                         <div className="space-y-1">
-                          <h5 className="font-semibold text-xs text-emerald-900">1. Preencha o Formulário</h5>
-                          <p className="text-xs text-emerald-700">
+                          <h5 className="font-semibold text-xs text-blue-900">1. Preencha o Formulário</h5>
+                          <p className="text-xs text-blue-700">
                             Selecione a etapa, informe o número e adicione observações sobre o estrago.
                           </p>
                         </div>
-                        <Separator className="bg-emerald-200" />
+                        <Separator className="bg-blue-200" />
                         <div className="space-y-1">
-                          <h5 className="font-semibold text-xs text-emerald-900">2. Registre o Estrago</h5>
-                          <p className="text-xs text-emerald-700">
+                          <h5 className="font-semibold text-xs text-blue-900">2. Registre o Estrago</h5>
+                          <p className="text-xs text-blue-700">
                             Clique em "Registrar Estrago" para adicionar ao relatório.
                           </p>
                         </div>
-                        <Separator className="bg-emerald-200" />
+                        <Separator className="bg-blue-200" />
                         <div className="space-y-1">
-                          <h5 className="font-semibold text-xs text-emerald-900">3. Use o Chat</h5>
-                          <p className="text-xs text-emerald-700">
+                          <h5 className="font-semibold text-xs text-blue-900">3. Use o Chat</h5>
+                          <p className="text-xs text-blue-700">
                             Comunique-se com a equipe através do chat integrado para melhor coordenação.
                           </p>
                         </div>
-                        <Separator className="bg-emerald-200" />
+                        <Separator className="bg-blue-200" />
                         <div className="space-y-1">
-                          <h5 className="font-semibold text-xs text-emerald-900">4. Gere o PDF</h5>
-                          <p className="text-xs text-emerald-700">
+                          <h5 className="font-semibold text-xs text-blue-900">4. Gere o PDF</h5>
+                          <p className="text-xs text-blue-700">
                             Após adicionar registros, clique em "Gerar PDF" para criar o relatório completo.
                           </p>
                         </div>
                       </div>
                     </div>
-                    <Separator className="bg-emerald-200" />
+                    <Separator className="bg-blue-200" />
                     <div className="space-y-2">
-                      <h4 className="font-semibold text-sm text-emerald-900 flex items-center gap-2">
+                      <h4 className="font-semibold text-sm text-blue-900 flex items-center gap-2">
                         <span>💡</span> Dica
                       </h4>
-                      <p className="text-xs text-emerald-700 pl-6">
+                      <p className="text-xs text-blue-700 pl-6">
                         O relatório em PDF será gerado automaticamente com todos os registros adicionados, 
                         incluindo data, hora e detalhes de cada estrago registrado.
                       </p>
@@ -3516,36 +3540,36 @@ export default function RefugoForm() {
           {/* Formulário */}
           <div className="lg:col-span-2">
             {linha === "Galão" && modoFlash ? (
-              <Card className="border-amber-200 bg-amber-50/30">
+              <Card className="border-violet-200 bg-violet-50/30">
                 <CardHeader>
-                  <CardTitle className="text-amber-900 flex items-center gap-2">
+                  <CardTitle className="text-violet-900 flex items-center gap-2">
                     <Zap className="h-5 w-5" />
                     Registro Flash
                   </CardTitle>
-                  <CardDescription className="text-amber-700">
+                  <CardDescription className="text-violet-700">
                     Marque os estragos por etapa e registre em lote
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-6">
                   <div className="space-y-2 relative">
-                    <Label className="text-amber-900">Rótulo Lata</Label>
+                    <Label className="text-violet-900">Nome do Projeto</Label>
                     <div className="relative">
                       <Input
                         ref={flashRotuloInputRef}
                         type="text"
-                        placeholder="Digite o rótulo ou selecione da lista"
+                        placeholder="Digite o nome do projeto ou selecione da lista"
                         value={flashRotulo}
                         onChange={(e) => {
                           setFlashRotulo(e.target.value);
                           if (!rotuloFlashDropdownOpen) setRotuloFlashDropdownOpen(true);
                         }}
                         onFocus={() => setRotuloFlashDropdownOpen(true)}
-                        className="border-amber-200 focus:border-amber-400 focus:ring-amber-200"
+                        className="border-violet-200 focus:border-violet-400 focus:ring-violet-200"
                       />
                       {rotuloFlashDropdownOpen && (
                         <div
                           ref={flashRotuloDropdownRef}
-                          className="absolute z-50 w-full mt-1 bg-white border border-amber-200 rounded-md shadow-lg max-h-60 overflow-auto"
+                          className="absolute z-50 w-full mt-1 bg-white border border-violet-200 rounded-md shadow-lg max-h-60 overflow-auto"
                           style={{ position: "absolute", top: "100%", left: 0, right: 0 }}
                         >
                           {(() => {
@@ -3556,12 +3580,12 @@ export default function RefugoForm() {
                             return (
                               <>
                                 {rotulosLoading ? (
-                                  <div className="p-3 border-b border-amber-100">
-                                    <div className="px-3 py-2 text-sm text-amber-600">Buscando rótulos...</div>
+                                  <div className="p-3 border-b border-violet-100">
+                                    <div className="px-3 py-2 text-sm text-violet-600">Buscando projetos...</div>
                                   </div>
                                 ) : rotulosFiltrados.length > 0 ? (
-                                  <div className="p-2 border-b border-amber-100">
-                                    <div className="text-xs font-semibold text-amber-700 mb-1">
+                                  <div className="p-2 border-b border-violet-100">
+                                    <div className="text-xs font-semibold text-violet-700 mb-1">
                                       {textoFiltro
                                         ? `Rótulos encontrados (${rotulosFiltrados.length}):`
                                         : `Rótulos salvos (${rotulosFiltrados.length}):`}
@@ -3572,7 +3596,7 @@ export default function RefugoForm() {
                                           key={rotulo}
                                           type="button"
                                           onClick={() => selecionarRotuloFlash(rotulo)}
-                                          className="w-full text-left px-3 py-2 text-sm rounded hover:bg-amber-50 transition-colors text-amber-900"
+                                          className="w-full text-left px-3 py-2 text-sm rounded hover:bg-violet-50 transition-colors text-violet-900"
                                         >
                                           {rotulo}
                                         </button>
@@ -3580,7 +3604,7 @@ export default function RefugoForm() {
                                     </div>
                                   </div>
                                 ) : (
-                                  <div className="p-2 border-b border-amber-100">
+                                  <div className="p-2 border-b border-violet-100">
                                     <div className="px-3 py-2 text-sm text-gray-500">
                                       {textoFiltro
                                         ? `"${flashRotulo}" não encontrado`
@@ -3600,7 +3624,7 @@ export default function RefugoForm() {
                                           setRotuloFlashDropdownOpen(false);
                                         }
                                       }}
-                                      className="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 w-full flex items-center justify-center gap-1"
+                                      className="bg-violet-600 hover:bg-violet-700 text-white px-4 py-2 w-full flex items-center justify-center gap-1"
                                       size="sm"
                                     >
                                       <Plus className="h-4 w-4" />
@@ -3616,14 +3640,14 @@ export default function RefugoForm() {
                     </div>
                   </div>
                   <div className="space-y-2">
-                    <Label className="text-amber-900">Etapas</Label>
-                    <div className="space-y-3 border border-amber-200 rounded-lg p-4 bg-white">
+                    <Label className="text-violet-900">Etapas</Label>
+                    <div className="space-y-3 border border-violet-200 rounded-lg p-4 bg-white">
                       {etapasFlash.map((etapa) => {
                         const count = flashMarcas[etapa] || 0;
                         return (
                           <div
                             key={etapa}
-                            className="flex items-center justify-between gap-3 py-2 border-b border-amber-100 last:border-0"
+                            className="flex items-center justify-between gap-3 py-2 border-b border-violet-100 last:border-0"
                           >
                             <div className="flex items-center gap-2 flex-1 min-w-0">
                               <div className="flex items-center gap-1 flex-shrink-0">
@@ -3631,7 +3655,7 @@ export default function RefugoForm() {
                                   type="button"
                                   variant="outline"
                                   size="icon"
-                                  className="h-8 w-8 border-amber-300 text-amber-700 hover:bg-amber-100"
+                                  className="h-8 w-8 border-violet-300 text-violet-700 hover:bg-violet-100"
                                   onClick={() => alterarMarcaFlash(etapa, -1)}
                                 >
                                   <Minus className="h-4 w-4" />
@@ -3640,14 +3664,14 @@ export default function RefugoForm() {
                                   type="button"
                                   variant="outline"
                                   size="icon"
-                                  className="h-8 w-8 border-amber-300 text-amber-700 hover:bg-amber-100"
+                                  className="h-8 w-8 border-violet-300 text-violet-700 hover:bg-violet-100"
                                   onClick={() => alterarMarcaFlash(etapa, 1)}
                                 >
                                   <Plus className="h-4 w-4" />
                                 </Button>
                               </div>
-                              <span className="text-sm text-amber-900 truncate">{etapa}</span>
-                              <span className="text-sm font-mono text-amber-600 ml-2 min-w-[4rem]">
+                              <span className="text-sm text-violet-900 truncate">{etapa}</span>
+                              <span className="text-sm font-mono text-violet-600 ml-2 min-w-[4rem]">
                                 {renderizarMarcas(count)}
                               </span>
                             </div>
@@ -3658,7 +3682,7 @@ export default function RefugoForm() {
                   </div>
                   <Button
                     onClick={registrarFlash}
-                    className="w-full bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-semibold"
+                    className="w-full bg-gradient-to-r from-violet-500 to-orange-500 hover:from-violet-600 hover:to-orange-600 text-white font-semibold"
                     size="lg"
                   >
                     Registrar
@@ -3666,16 +3690,16 @@ export default function RefugoForm() {
                 </CardContent>
               </Card>
             ) : (
-            <Card className="border-emerald-200">
+            <Card className="border-blue-200">
               <CardHeader>
-                <CardTitle className="text-emerald-900">Novo Registro de Estrago</CardTitle>
-                <CardDescription className="text-emerald-700">
+                <CardTitle className="text-blue-900">Novo Registro de Estrago</CardTitle>
+                <CardDescription className="text-blue-700">
                   Preencha os dados abaixo para registrar um estrago na linha de montagem
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
                 <div className="space-y-2">
-                  <Label htmlFor="etapa" className="text-emerald-900">Etapa onde ocorreu o estrago</Label>
+                  <Label htmlFor="etapa" className="text-blue-900">Etapa onde ocorreu o estrago</Label>
                   <Select
                     value={form.etapa}
                     onValueChange={(value) => handleChange("etapa", value)}
@@ -3694,28 +3718,33 @@ export default function RefugoForm() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="numero" className="text-emerald-900">Número *</Label>
+                  <Label htmlFor="numero" className="text-blue-900">Número (kg) *</Label>
                   <Input
                     id="numero"
                     type="text"
-                    placeholder="Digite o número do estrago"
+                    placeholder="Digite a quantidade em kg"
                     value={form.numero}
                     onChange={(e) => {
-                      const apenasNumeros = e.target.value.replace(/\D/g, "");
-                      handleChange("numero", apenasNumeros);
+                      let v = e.target.value.replace(/[^\d,.]/g, "");
+                      const sep = v.match(/[,.]/);
+                      if (sep) {
+                        const i = v.indexOf(sep[0]);
+                        v = v.slice(0, i + 1) + v.slice(i + 1).replace(/[,.]/g, "");
+                      }
+                      handleChange("numero", v);
                     }}
-                    className="border-emerald-200 focus:border-emerald-400 focus:ring-emerald-200"
+                    className="border-blue-200 focus:border-blue-400 focus:ring-blue-200"
                   />
                 </div>
 
                 <div className="space-y-2 relative">
-                  <Label htmlFor="rotuloLata" className="text-emerald-900">Rótulo Lata</Label>
+                  <Label htmlFor="rotuloLata" className="text-blue-900">Nome do Projeto</Label>
                   <div className="relative">
                     <Input
                       ref={rotuloInputRef}
                       id="rotuloLata"
                       type="text"
-                      placeholder="Digite o rótulo da lata estragada"
+                      placeholder="Digite o nome do projeto"
                       value={form.rotuloLata}
                       onChange={(e) => {
                         handleChange("rotuloLata", e.target.value);
@@ -3725,12 +3754,12 @@ export default function RefugoForm() {
                         }
                       }}
                       onFocus={() => setRotuloDropdownOpen(true)}
-                      className="border-emerald-200 focus:border-emerald-400 focus:ring-emerald-200"
+                      className="border-blue-200 focus:border-blue-400 focus:ring-blue-200"
                     />
                     {rotuloDropdownOpen && (
                       <div
                         ref={rotuloDropdownRef}
-                        className="absolute z-50 w-full mt-1 bg-white border border-emerald-200 rounded-md shadow-lg max-h-60 overflow-auto"
+                        className="absolute z-50 w-full mt-1 bg-white border border-blue-200 rounded-md shadow-lg max-h-60 overflow-auto"
                         style={{ position: 'absolute', top: '100%', left: 0, right: 0 }}
                       >
                         {(() => {
@@ -3750,17 +3779,17 @@ export default function RefugoForm() {
                           return (
                             <>
                               {rotulosLoading ? (
-                                <div className="p-3 border-b border-emerald-100">
-                                  <div className="px-3 py-2 text-sm text-emerald-600">
-                                    Buscando rótulos...
+                                <div className="p-3 border-b border-blue-100">
+                                  <div className="px-3 py-2 text-sm text-blue-600">
+                                    Buscando projetos...
                                   </div>
                                 </div>
                               ) : rotulosFiltrados.length > 0 ? (
-                                <div className="p-2 border-b border-emerald-100">
-                                  <div className="text-xs font-semibold text-emerald-700 mb-1">
+                                <div className="p-2 border-b border-blue-100">
+                                  <div className="text-xs font-semibold text-blue-700 mb-1">
                                     {textoFiltro 
-                                      ? `Rótulos encontrados (${rotulosFiltrados.length}):`
-                                      : `Rótulos salvos (${rotulosFiltrados.length}):`
+                                      ? `Projetos encontrados (${rotulosFiltrados.length}):`
+                                      : `Projetos salvos (${rotulosFiltrados.length}):`
                                     }
                                   </div>
                                   <div className="space-y-1">
@@ -3769,7 +3798,7 @@ export default function RefugoForm() {
                                         key={rotulo}
                                         type="button"
                                         onClick={() => selecionarRotulo(rotulo)}
-                                        className="w-full text-left px-3 py-2 text-sm rounded hover:bg-emerald-50 transition-colors text-emerald-900"
+                                        className="w-full text-left px-3 py-2 text-sm rounded hover:bg-blue-50 transition-colors text-blue-900"
                                       >
                                         {rotulo}
                                       </button>
@@ -3777,11 +3806,11 @@ export default function RefugoForm() {
                                   </div>
                                 </div>
                               ) : (
-                                <div className="p-2 border-b border-emerald-100">
+                                <div className="p-2 border-b border-blue-100">
                                   <div className="px-3 py-2 text-sm text-gray-500">
                                     {textoFiltro 
                                       ? `"${form.rotuloLata}" não encontrado`
-                                      : "Nenhum rótulo salvo ainda"
+                                      : "Nenhum projeto salvo ainda"
                                     }
                                   </div>
                                 </div>
@@ -3794,7 +3823,7 @@ export default function RefugoForm() {
                                     <div className="flex-1 text-sm text-gray-600 px-2 py-2 bg-gray-50 rounded border border-gray-200">
                                       {rotulosFiltrados.length === 0 
                                         ? `"${form.rotuloLata}" não encontrado`
-                                        : `Adicionar novo rótulo: "${form.rotuloLata}"`
+                                        : `Adicionar novo projeto: "${form.rotuloLata}"`
                                       }
                                     </div>
                                     <Button
@@ -3807,7 +3836,7 @@ export default function RefugoForm() {
                                         }
                                       }}
                                       disabled={rotuloJaExiste}
-                                      className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed"
+                                      className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed"
                                       size="sm"
                                     >
                                       <Plus className="h-4 w-4" />
@@ -3826,7 +3855,7 @@ export default function RefugoForm() {
                 </div>
 
                 <div className="space-y-2 relative">
-                  <Label htmlFor="observacao" className="text-emerald-900">Observação *</Label>
+                  <Label htmlFor="observacao" className="text-blue-900">Observação *</Label>
                   <div className="relative">
                     <Input
                       ref={observacaoInputRef}
@@ -3839,12 +3868,12 @@ export default function RefugoForm() {
                         if (!observacaoDropdownOpen) setObservacaoDropdownOpen(true);
                       }}
                       onFocus={() => setObservacaoDropdownOpen(true)}
-                      className="border-emerald-200 focus:border-emerald-400 focus:ring-emerald-200"
+                      className="border-blue-200 focus:border-blue-400 focus:ring-blue-200"
                     />
                     {observacaoDropdownOpen && (
                       <div
                         ref={observacaoDropdownRef}
-                        className="absolute z-50 w-full mt-1 bg-white border border-emerald-200 rounded-md shadow-lg max-h-60 overflow-auto"
+                        className="absolute z-50 w-full mt-1 bg-white border border-blue-200 rounded-md shadow-lg max-h-60 overflow-auto"
                         style={{ position: "absolute", top: "100%", left: 0, right: 0 }}
                       >
                         {(() => {
@@ -3853,12 +3882,12 @@ export default function RefugoForm() {
                           return (
                             <>
                               {observacoesLoading ? (
-                                <div className="p-3 border-b border-emerald-100">
-                                  <div className="px-3 py-2 text-sm text-emerald-600">Buscando observações...</div>
+                                <div className="p-3 border-b border-blue-100">
+                                  <div className="px-3 py-2 text-sm text-blue-600">Buscando observações...</div>
                                 </div>
                               ) : observacoesFiltradas.length > 0 ? (
-                                <div className="p-2 border-b border-emerald-100">
-                                  <div className="text-xs font-semibold text-emerald-700 mb-1">
+                                <div className="p-2 border-b border-blue-100">
+                                  <div className="text-xs font-semibold text-blue-700 mb-1">
                                     {textoFiltro ? `Observações encontradas (${observacoesFiltradas.length}):` : `Observações salvas (${observacoesFiltradas.length}):`}
                                   </div>
                                   <div className="space-y-1">
@@ -3867,7 +3896,7 @@ export default function RefugoForm() {
                                         key={obs}
                                         type="button"
                                         onClick={() => selecionarObservacao(obs)}
-                                        className="w-full text-left px-3 py-2 text-sm rounded hover:bg-emerald-50 transition-colors text-emerald-900"
+                                        className="w-full text-left px-3 py-2 text-sm rounded hover:bg-blue-50 transition-colors text-blue-900"
                                       >
                                         {obs}
                                       </button>
@@ -3875,7 +3904,7 @@ export default function RefugoForm() {
                                   </div>
                                 </div>
                               ) : (
-                                <div className="p-2 border-b border-emerald-100">
+                                <div className="p-2 border-b border-blue-100">
                                   <div className="px-3 py-2 text-sm text-gray-500">
                                     {textoFiltro ? `"${form.observacao}" não encontrada` : "Nenhuma observação salva ainda"}
                                   </div>
@@ -3891,7 +3920,7 @@ export default function RefugoForm() {
                                       type="button"
                                       onClick={() => adicionarObservacao(form.observacao.trim())}
                                       disabled={obsJaExiste}
-                                      className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed"
+                                      className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed"
                                       size="sm"
                                     >
                                       <Plus className="h-4 w-4" />
@@ -3908,7 +3937,7 @@ export default function RefugoForm() {
                   </div>
                 </div>
 
-                <Button onClick={enviar} className="w-full bg-gradient-to-r from-emerald-600 to-amber-500 hover:from-emerald-700 hover:to-amber-600 text-white font-semibold shadow-lg hover:shadow-xl transition-all duration-200 hover:-translate-y-0.5" size="lg">
+                <Button onClick={enviar} className="w-full bg-gradient-to-r from-blue-600 to-violet-500 hover:from-blue-700 hover:to-violet-600 text-white font-semibold shadow-lg hover:shadow-xl transition-all duration-200 hover:-translate-y-0.5" size="lg">
                   Registrar Estrago
                 </Button>
               </CardContent>
@@ -3934,20 +3963,20 @@ export default function RefugoForm() {
                 return a.localeCompare(b);
               });
 
-              const totalEstragos = registros.reduce((sum, r) => sum + (Number(r.numero) || 0), 0);
+              const totalEstragos = registros.reduce((sum, r) => sum + parseNumero(r.numero), 0);
 
               return (
-                <Card className="mt-6 border-emerald-200">
+                <Card className="mt-6 border-blue-200">
                   <CardHeader className="flex flex-row items-start justify-between gap-4 pb-2">
                     <div>
-                      <CardTitle className="text-emerald-900">Registros Adicionados</CardTitle>
-                      <CardDescription className="text-emerald-700">
+                      <CardTitle className="text-blue-900">Registros Adicionados</CardTitle>
+                      <CardDescription className="text-blue-700">
                         {registros.length} registro(s) adicionado(s) neste relatório
                       </CardDescription>
                     </div>
-                    <div className="text-right flex-shrink-0 rounded-lg bg-emerald-50 border border-emerald-200 px-4 py-2">
-                      <p className="text-xs font-medium text-emerald-700 uppercase tracking-wide">Total de Estragos</p>
-                      <p className="text-2xl font-bold text-emerald-900">{totalEstragos}</p>
+                    <div className="text-right flex-shrink-0 rounded-lg bg-blue-50 border border-blue-200 px-4 py-2">
+                      <p className="text-xs font-medium text-blue-700 uppercase tracking-wide">Total de Estragos</p>
+                      <p className="text-2xl font-bold text-blue-900">{formatNumeroBr(totalEstragos)} kg</p>
                     </div>
                   </CardHeader>
                   <CardContent>
@@ -3956,14 +3985,14 @@ export default function RefugoForm() {
                         const registrosDoRotulo = registrosAgrupados[rotulo];
                         const isAberta = pastasAbertas.has(rotulo);
                         const totalLatasEstragadas = registrosDoRotulo.reduce(
-                          (sum, r) => sum + (Number(r.numero) || 0),
+                          (sum, r) => sum + parseNumero(r.numero),
                           0
                         );
 
                         return (
                           <div
                             key={rotulo}
-                            className="border border-emerald-200 rounded-lg overflow-hidden"
+                            className="border border-blue-200 rounded-lg overflow-hidden"
                           >
                             {/* Cabeçalho da Pasta */}
                             <button
@@ -3977,18 +4006,18 @@ export default function RefugoForm() {
                                 }
                                 setPastasAbertas(novasPastas);
                               }}
-                              className="w-full flex items-center justify-between p-4 bg-emerald-100 hover:bg-emerald-200 transition-colors text-left"
+                              className="w-full flex items-center justify-between p-4 bg-blue-100 hover:bg-blue-200 transition-colors text-left"
                             >
                               <div className="flex items-center gap-3">
                                 {isAberta ? (
-                                  <ChevronDown className="h-5 w-5 text-emerald-700" />
+                                  <ChevronDown className="h-5 w-5 text-blue-700" />
                                 ) : (
-                                  <ChevronRight className="h-5 w-5 text-emerald-700" />
+                                  <ChevronRight className="h-5 w-5 text-blue-700" />
                                 )}
-                                <Folder className="h-5 w-5 text-emerald-700" />
-                                <span className="font-semibold text-emerald-900">{rotulo}</span>
-                                <Badge className="bg-emerald-200 text-emerald-900 border-emerald-300">
-                                  {totalLatasEstragadas} {totalLatasEstragadas === 1 ? "lata estragada" : "latas estragadas"}
+                                <Folder className="h-5 w-5 text-blue-700" />
+                                <span className="font-semibold text-blue-900">{rotulo}</span>
+                                <Badge className="bg-blue-200 text-blue-900 border-blue-300">
+                                  {formatNumeroBr(totalLatasEstragadas)} kg de estrago
                                 </Badge>
                               </div>
                             </button>
@@ -4002,7 +4031,7 @@ export default function RefugoForm() {
                                     className={`border rounded-lg p-4 transition-colors relative ${
                                       registro.refugado
                                         ? "border-red-300 bg-red-50 opacity-50"
-                                        : "border-emerald-200 hover:bg-emerald-50"
+                                        : "border-blue-200 hover:bg-blue-50"
                                     }`}
                                   >
                                     {/* Overlay de REFUGADO */}
@@ -4020,11 +4049,11 @@ export default function RefugoForm() {
                                             registro.refugado
                                               ? "bg-red-100 text-red-900 border-red-300"
                                               : registro.etapa === "Flash"
-                                                ? "bg-amber-500 text-white border-amber-600"
-                                                : "bg-emerald-100 text-emerald-900 border-emerald-300"
+                                                ? "bg-violet-500 text-white border-violet-600"
+                                                : "bg-blue-100 text-blue-900 border-blue-300"
                                           }>{registro.etapa}</Badge>
-                                          <span className={`text-sm ${registro.refugado ? "text-red-700" : "text-emerald-700"}`}>
-                                            Nº {registro.numero}
+                                          <span className={`text-sm ${registro.refugado ? "text-red-700" : "text-blue-700"}`}>
+                                            Nº {registro.numero} kg
                                           </span>
                                           {registro.operador && (() => {
                                             const operadorColors = getOperadorColor(registro.operador);
@@ -4044,7 +4073,7 @@ export default function RefugoForm() {
                                               size="sm"
                                               className={`h-7 px-2 text-xs font-medium ${
                                                 registro.refugado
-                                                  ? "text-green-600 hover:text-green-700 hover:bg-green-50"
+                                                  ? "text-blue-600 hover:text-blue-700 hover:bg-blue-50"
                                                   : "text-orange-600 hover:text-orange-700 hover:bg-orange-50"
                                               }`}
                                               title={registro.refugado ? "Desmarcar como refugado" : "Marcar como refugado"}
@@ -4054,8 +4083,8 @@ export default function RefugoForm() {
                                             </Button>
                                           )}
                                         </div>
-                                        <p className={`text-sm mb-2 ${registro.refugado ? "text-red-900" : "text-emerald-900"}`}>{registro.observacao}</p>
-                                        <p className={`text-xs ${registro.refugado ? "text-red-600" : "text-emerald-600"}`}>{registro.data}</p>
+                                        <p className={`text-sm mb-2 ${registro.refugado ? "text-red-900" : "text-blue-900"}`}>{registro.observacao}</p>
+                                        <p className={`text-xs ${registro.refugado ? "text-red-600" : "text-blue-600"}`}>{registro.data}</p>
                                       </div>
                                       <Button
                                         onClick={() => estornarRefugo(registro.id)}
@@ -4087,7 +4116,7 @@ export default function RefugoForm() {
       <Dialog open={historicoChatDialogOpen} onOpenChange={setHistoricoChatDialogOpen}>
         <DialogContent className="sm:max-w-4xl max-h-[85vh]">
           <DialogHeader>
-            <DialogTitle className="text-emerald-900">
+            <DialogTitle className="text-blue-900">
               Histórico de Mensagens
             </DialogTitle>
             <DialogDescription>
@@ -4097,7 +4126,7 @@ export default function RefugoForm() {
           <ScrollArea className="h-[70vh] pr-4">
             <div className="space-y-3">
               {historicoMensagens.length === 0 ? (
-                <p className="text-center text-emerald-700 py-8">
+                <p className="text-center text-blue-700 py-8">
                   Nenhuma mensagem no histórico
                 </p>
               ) : (
@@ -4126,8 +4155,8 @@ export default function RefugoForm() {
                         <div
                           className={`rounded-lg p-3 ${
                             isOwnMessage
-                              ? "bg-emerald-500 text-white"
-                              : "bg-emerald-50 text-emerald-900 border border-emerald-200"
+                              ? "bg-blue-500 text-white"
+                              : "bg-blue-50 text-blue-900 border border-blue-200"
                           }`}
                         >
                           <div className="flex justify-between items-start mb-1">
@@ -4135,7 +4164,7 @@ export default function RefugoForm() {
                               {msg.sender}
                             </span>
                             <span className={`text-xs ml-2 ${
-                              isOwnMessage ? "text-emerald-100" : "text-emerald-600"
+                              isOwnMessage ? "text-blue-100" : "text-blue-600"
                             }`}>
                               {formatMessageDateTime(msg.created_at)}
                             </span>

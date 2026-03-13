@@ -27,21 +27,17 @@ import {
   Workflow,
   UserCircle,
 } from "lucide-react";
-import img16Litros from "../imagem/16litros.png";
-import img18Litros from "../imagem/18litros.png";
-import img14 from "../imagem/14.png";
-import imgAerossol from "../imagem/aerossol.png";
-import imgHibrido from "../imagem/hibrido.png";
-import imgGalao from "../imagem/galão.png";
-import brazilataLogo from "../imagem/brazilata.png.png";
+import imgLinhaPLA from "../imagem/Linha PLA.png";
+import imgLinhaABS from "../imagem/Linha ABS.png";
+import imgLinhaTPU from "../imagem/Linha TPU.png";
+import imgLinhaPETG from "../imagem/Linha PETG.png";
+import brazilataLogo from "../imagem/RELATE.png";
 
 const LINHAS = [
-  { id: "16-litros", name: "16 Litros", image: img16Litros },
-  { id: "18-litros", name: "18 Litros", image: img18Litros },
-  { id: "1-4", name: "1/4", image: img14 },
-  { id: "aerossol", name: "Aerossol", image: imgAerossol },
-  { id: "hibrido", name: "Híbrido", image: imgHibrido },
-  { id: "galao", name: "Galão", image: imgGalao },
+  { id: "pla", name: "PLA", image: imgLinhaPLA },
+  { id: "abs", name: "ABS", image: imgLinhaABS },
+  { id: "tpu", name: "TPU", image: imgLinhaTPU },
+  { id: "petg", name: "PETG", image: imgLinhaPETG },
 ];
 
 const TI_SESSION_KEY = "ti_authenticated";
@@ -296,20 +292,20 @@ export default function TiPanel() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-amber-50">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50">
       <div className="max-w-4xl mx-auto p-4 sm:p-6">
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-3">
             <img src={brazilataLogo} alt="Brazilata" className="h-10" />
             <div>
-              <h1 className="text-xl font-bold text-emerald-900 flex items-center gap-2">
+              <h1 className="text-xl font-bold text-blue-900 flex items-center gap-2">
                 <Settings className="h-6 w-6" />
                 Painel TI
               </h1>
-              <p className="text-sm text-emerald-600">Reset de PIN, Permissões e Documentação</p>
+              <p className="text-sm text-blue-600">Reset de PIN, Permissões e Documentação</p>
             </div>
           </div>
-          <Button variant="outline" onClick={handleSair} className="border-emerald-200">
+          <Button variant="outline" onClick={handleSair} className="border-blue-200">
             <ArrowLeft className="h-4 w-4 mr-2" />
             Sair
           </Button>
@@ -320,7 +316,7 @@ export default function TiPanel() {
           <Button
             variant={abaAtiva === "reset-pin" ? "default" : "outline"}
             onClick={() => setAbaAtiva("reset-pin")}
-            className={abaAtiva === "reset-pin" ? "bg-emerald-600 hover:bg-emerald-700" : "border-emerald-200"}
+            className={abaAtiva === "reset-pin" ? "bg-blue-600 hover:bg-blue-700" : "border-blue-200"}
           >
             <Lock className="h-4 w-4 mr-2" />
             Reset PIN
@@ -328,7 +324,7 @@ export default function TiPanel() {
           <Button
             variant={abaAtiva === "permissoes" ? "default" : "outline"}
             onClick={() => setAbaAtiva("permissoes")}
-            className={abaAtiva === "permissoes" ? "bg-emerald-600 hover:bg-emerald-700" : "border-emerald-200"}
+            className={abaAtiva === "permissoes" ? "bg-blue-600 hover:bg-blue-700" : "border-blue-200"}
           >
             <Shield className="h-4 w-4 mr-2" />
             Permissões de Usuário
@@ -336,7 +332,7 @@ export default function TiPanel() {
           <Button
             variant={abaAtiva === "documentacao" ? "default" : "outline"}
             onClick={() => setAbaAtiva("documentacao")}
-            className={abaAtiva === "documentacao" ? "bg-emerald-600 hover:bg-emerald-700" : "border-emerald-200"}
+            className={abaAtiva === "documentacao" ? "bg-blue-600 hover:bg-blue-700" : "border-blue-200"}
           >
             <FileText className="h-4 w-4 mr-2" />
             Documentação
@@ -345,9 +341,9 @@ export default function TiPanel() {
 
         {/* Reset PIN */}
         {abaAtiva === "reset-pin" && (
-          <Card className="border-emerald-200">
+          <Card className="border-blue-200">
             <CardHeader>
-              <CardTitle className="text-emerald-900">Reset de PIN</CardTitle>
+              <CardTitle className="text-blue-900">Reset de PIN</CardTitle>
               <CardDescription>
                 Busque o usuário pelo apelido e gere um PIN temporário. O usuário precisará definir um novo PIN ao fazer login.
               </CardDescription>
@@ -363,13 +359,13 @@ export default function TiPanel() {
                     setResetError("");
                   }}
                   placeholder="Digite o apelido"
-                  className="border-emerald-200"
+                  className="border-blue-200"
                   disabled={resetLoading}
                 />
                 <Button
                   onClick={handleBuscarUsuario}
                   disabled={resetLoading || !buscarApelido.trim()}
-                  className="bg-emerald-600 hover:bg-emerald-700"
+                  className="bg-blue-600 hover:bg-blue-700"
                 >
                   <Search className="h-4 w-4 mr-2" />
                   Buscar
@@ -377,12 +373,12 @@ export default function TiPanel() {
               </div>
 
               {usuarioEncontrado && (
-                <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-4 space-y-4">
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 space-y-4">
                   <div>
-                    <p className="text-sm font-semibold text-emerald-900">Usuário Encontrado:</p>
-                    <p className="text-sm text-emerald-800">Apelido: {usuarioEncontrado.apelido}</p>
-                    <p className="text-sm text-emerald-800">Nome: {usuarioEncontrado.nome_completo}</p>
-                    <p className={`text-xs mt-1 ${usuarioEncontrado.ativo ? "text-green-600" : "text-red-600"}`}>
+                    <p className="text-sm font-semibold text-blue-900">Usuário Encontrado:</p>
+                    <p className="text-sm text-blue-800">Apelido: {usuarioEncontrado.apelido}</p>
+                    <p className="text-sm text-blue-800">Nome: {usuarioEncontrado.nome_completo}</p>
+                    <p className={`text-xs mt-1 ${usuarioEncontrado.ativo ? "text-blue-600" : "text-red-600"}`}>
                       Status: {usuarioEncontrado.ativo ? "Ativo" : "Inativo"}
                     </p>
                   </div>
@@ -397,14 +393,14 @@ export default function TiPanel() {
                       }}
                       placeholder="PIN temporário (4 dígitos)"
                       maxLength={4}
-                      className="border-emerald-200 w-32"
+                      className="border-blue-200 w-32"
                       disabled={resetLoading}
                     />
                     <Button
                       variant="outline"
                       onClick={handleGerarPinTemp}
                       disabled={resetLoading}
-                      className="border-emerald-200"
+                      className="border-blue-200"
                     >
                       Gerar
                     </Button>
@@ -418,9 +414,9 @@ export default function TiPanel() {
                   )}
 
                   {resetSuccess && (
-                    <div className="bg-green-50 border border-green-200 rounded-lg p-3 flex items-center gap-2">
-                      <CheckCircle2 className="h-4 w-4 text-green-600 flex-shrink-0" />
-                      <p className="text-green-800 text-sm">
+                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 flex items-center gap-2">
+                      <CheckCircle2 className="h-4 w-4 text-blue-600 flex-shrink-0" />
+                      <p className="text-blue-800 text-sm">
                         PIN temporário definido! O usuário precisará definir um novo PIN ao fazer login.
                       </p>
                     </div>
@@ -429,7 +425,7 @@ export default function TiPanel() {
                   <Button
                     onClick={handleResetarPin}
                     disabled={resetLoading || !novoPinTemp || resetSuccess}
-                    className="w-full bg-emerald-600 hover:bg-emerald-700"
+                    className="w-full bg-blue-600 hover:bg-blue-700"
                   >
                     {resetLoading ? "Resetando..." : "Resetar PIN"}
                   </Button>
@@ -448,9 +444,9 @@ export default function TiPanel() {
 
         {/* Permissões de Usuário */}
         {abaAtiva === "permissoes" && (
-          <Card className="border-emerald-200">
+          <Card className="border-blue-200">
             <CardHeader>
-              <CardTitle className="text-emerald-900 flex items-center gap-2">
+              <CardTitle className="text-blue-900 flex items-center gap-2">
                 <Users className="h-5 w-5" />
                 Permissões de Acesso às Linhas
               </CardTitle>
@@ -460,11 +456,11 @@ export default function TiPanel() {
             </CardHeader>
             <CardContent className="space-y-4">
               {usuariosLoading ? (
-                <p className="text-emerald-600">Carregando usuários...</p>
+                <p className="text-blue-600">Carregando usuários...</p>
               ) : (
                 <>
                   <div className="space-y-2">
-                    <Label className="text-emerald-900">Usuário</Label>
+                    <Label className="text-blue-900">Usuário</Label>
                     <select
                       value={usuarioSelecionado?.id || ""}
                       onChange={(e) => {
@@ -472,7 +468,7 @@ export default function TiPanel() {
                         const u = usuarios.find((x) => x.id === id);
                         setUsuarioSelecionado(u || null);
                       }}
-                      className="w-full border border-emerald-200 rounded-lg px-3 py-2 bg-white text-emerald-900 focus:border-emerald-400 focus:ring-1 focus:ring-emerald-200"
+                      className="w-full border border-blue-200 rounded-lg px-3 py-2 bg-white text-blue-900 focus:border-blue-400 focus:ring-1 focus:ring-blue-200"
                     >
                       <option value="">Selecione um usuário</option>
                       {usuarios.map((u) => (
@@ -487,8 +483,8 @@ export default function TiPanel() {
                   {usuarioSelecionado && (
                     <div className="space-y-4">
                       <div>
-                        <Label className="text-emerald-900 block mb-2">Linhas permitidas</Label>
-                        <p className="text-xs text-emerald-600 mb-3">
+                        <Label className="text-blue-900 block mb-2">Linhas permitidas</Label>
+                        <p className="text-xs text-blue-600 mb-3">
                           Marque as linhas que este usuário pode acessar no login. Se nenhuma for marcada, o usuário não verá nenhuma linha.
                         </p>
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -497,18 +493,18 @@ export default function TiPanel() {
                               key={linha.id}
                               className={`flex items-center gap-2 p-3 rounded-lg border cursor-pointer transition-colors ${
                                 linhasPermitidas.includes(linha.name)
-                                  ? "border-emerald-400 bg-emerald-50"
-                                  : "border-emerald-200 bg-white hover:bg-emerald-50/50"
+                                  ? "border-blue-400 bg-blue-50"
+                                  : "border-blue-200 bg-white hover:bg-blue-50/50"
                               }`}
                             >
                               <input
                                 type="checkbox"
                                 checked={linhasPermitidas.includes(linha.name)}
                                 onChange={() => toggleLinha(linha.name)}
-                                className="rounded border-emerald-300 text-emerald-600 focus:ring-emerald-400"
+                                className="rounded border-blue-300 text-blue-600 focus:ring-blue-400"
                               />
                               <img src={linha.image} alt={linha.name} className="w-8 h-8 object-cover rounded" />
-                              <span className="text-sm font-medium text-emerald-900">{linha.name}</span>
+                              <span className="text-sm font-medium text-blue-900">{linha.name}</span>
                             </label>
                           ))}
                         </div>
@@ -522,15 +518,15 @@ export default function TiPanel() {
                       )}
 
                       {permissoesSuccess && (
-                        <div className="bg-green-50 border border-green-200 rounded-lg p-3 flex items-center gap-2">
-                          <CheckCircle2 className="h-4 w-4 text-green-600 flex-shrink-0" />
-                          <p className="text-green-800 text-sm">Permissões salvas com sucesso!</p>
+                        <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 flex items-center gap-2">
+                          <CheckCircle2 className="h-4 w-4 text-blue-600 flex-shrink-0" />
+                          <p className="text-blue-800 text-sm">Permissões salvas com sucesso!</p>
                         </div>
                       )}
 
-                      <div className="border-t border-emerald-200 pt-4 mt-4">
-                        <Label className="text-emerald-900 block mb-2">Linhas onde pode Refugar</Label>
-                        <p className="text-xs text-emerald-600 mb-3">
+                      <div className="border-t border-blue-200 pt-4 mt-4">
+                        <Label className="text-blue-900 block mb-2">Linhas onde pode Refugar</Label>
+                        <p className="text-xs text-blue-600 mb-3">
                           Marque as linhas em que este usuário pode apertar o botão &quot;Refugar&quot; nos registros.
                         </p>
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -540,7 +536,7 @@ export default function TiPanel() {
                               className={`flex items-center gap-2 p-3 rounded-lg border cursor-pointer transition-colors ${
                                 linhasPodeRefugar.includes(linha.name)
                                   ? "border-orange-400 bg-orange-50"
-                                  : "border-emerald-200 bg-white hover:bg-orange-50/50"
+                                  : "border-blue-200 bg-white hover:bg-orange-50/50"
                               }`}
                             >
                               <input
@@ -550,7 +546,7 @@ export default function TiPanel() {
                                 className="rounded border-orange-300 text-orange-600 focus:ring-orange-400"
                               />
                               <img src={linha.image} alt={linha.name} className="w-8 h-8 object-cover rounded" />
-                              <span className="text-sm font-medium text-emerald-900">{linha.name}</span>
+                              <span className="text-sm font-medium text-blue-900">{linha.name}</span>
                             </label>
                           ))}
                         </div>
@@ -559,7 +555,7 @@ export default function TiPanel() {
                       <Button
                         onClick={salvarPermissoes}
                         disabled={permissoesSaving}
-                        className="bg-emerald-600 hover:bg-emerald-700"
+                        className="bg-blue-600 hover:bg-blue-700"
                       >
                         {permissoesSaving ? "Salvando..." : "Salvar Permissões"}
                       </Button>
@@ -574,9 +570,9 @@ export default function TiPanel() {
         {/* Documentação do Sistema */}
         {abaAtiva === "documentacao" && (
           <div className="space-y-6">
-            <Card className="border-emerald-200">
+            <Card className="border-blue-200">
               <CardHeader>
-                <CardTitle className="text-emerald-900 flex items-center gap-2">
+                <CardTitle className="text-blue-900 flex items-center gap-2">
                   <FileText className="h-5 w-5" />
                   DOCUMENTAÇÃO FUNCIONAL – RELATE
                 </CardTitle>
@@ -587,12 +583,12 @@ export default function TiPanel() {
               <CardContent className="space-y-10">
                 {/* 1. Introdução */}
                 <section>
-                  <h3 className="text-lg font-semibold text-emerald-900 mb-2">1. Introdução</h3>
-                  <p className="text-sm text-emerald-800 mb-3">
+                  <h3 className="text-lg font-semibold text-blue-900 mb-2">1. Introdução</h3>
+                  <p className="text-sm text-blue-800 mb-3">
                     O RELATE é um sistema corporativo de Controle de Estragos desenvolvido para garantir rastreabilidade, padronização e análise estratégica de ocorrências nas linhas de montagem.
                   </p>
-                  <p className="text-sm text-emerald-800 font-medium mb-1">Seu objetivo é:</p>
-                  <ul className="text-sm text-emerald-800 space-y-1 list-disc list-inside">
+                  <p className="text-sm text-blue-800 font-medium mb-1">Seu objetivo é:</p>
+                  <ul className="text-sm text-blue-800 space-y-1 list-disc list-inside">
                     <li>Digitalizar registros operacionais</li>
                     <li>Reduzir perdas por falta de rastreabilidade</li>
                     <li>Fornecer indicadores gerenciais em tempo real</li>
@@ -603,18 +599,16 @@ export default function TiPanel() {
 
                 {/* 2. Escopo do Sistema */}
                 <section>
-                  <h3 className="text-lg font-semibold text-emerald-900 mb-2">2. Escopo do Sistema</h3>
-                  <p className="text-sm text-emerald-800 mb-2">O sistema atende as seguintes linhas produtivas:</p>
-                  <ul className="text-sm text-emerald-800 space-y-1 list-disc list-inside mb-3">
-                    <li>16 Litros</li>
-                    <li>18 Litros</li>
-                    <li>1/4</li>
-                    <li>Aerossol</li>
-                    <li>Híbrido</li>
-                    <li>Galão</li>
+                  <h3 className="text-lg font-semibold text-blue-900 mb-2">2. Escopo do Sistema</h3>
+                  <p className="text-sm text-blue-800 mb-2">O sistema atende as seguintes linhas produtivas:</p>
+                  <ul className="text-sm text-blue-800 space-y-1 list-disc list-inside mb-3">
+                    <li>PLA</li>
+                    <li>ABS</li>
+                    <li>TPU</li>
+                    <li>PETG</li>
                   </ul>
-                  <p className="text-sm text-emerald-800 font-medium mb-1">Abrange:</p>
-                  <ul className="text-sm text-emerald-800 space-y-1 list-disc list-inside">
+                  <p className="text-sm text-blue-800 font-medium mb-1">Abrange:</p>
+                  <ul className="text-sm text-blue-800 space-y-1 list-disc list-inside">
                     <li>Registro de refugos</li>
                     <li>Registro e resolução de divergências</li>
                     <li>Comunicação interna por linha</li>
@@ -625,27 +619,27 @@ export default function TiPanel() {
 
                 {/* 3. Governança e Perfis de Acesso */}
                 <section>
-                  <h3 className="text-lg font-semibold text-emerald-900 mb-2">3. Governança e Perfis de Acesso</h3>
-                  <h4 className="text-sm font-medium text-emerald-800 mb-2">Atores do Sistema</h4>
-                  <ul className="text-sm text-emerald-800 space-y-1 list-disc list-inside mb-3">
+                  <h3 className="text-lg font-semibold text-blue-900 mb-2">3. Governança e Perfis de Acesso</h3>
+                  <h4 className="text-sm font-medium text-blue-800 mb-2">Atores do Sistema</h4>
+                  <ul className="text-sm text-blue-800 space-y-1 list-disc list-inside mb-3">
                     <li>Operador</li>
                     <li>Moderador</li>
                     <li>Administrador</li>
                     <li>TI</li>
                     <li>Sistema (Infraestrutura)</li>
                   </ul>
-                  <p className="text-sm text-emerald-800">
+                  <p className="text-sm text-blue-800">
                     <strong>Princípio Aplicado:</strong> Princípio do menor privilégio — cada perfil possui apenas os acessos estritamente necessários.
                   </p>
                 </section>
 
                 {/* 4. Casos de Uso Estratégicos */}
                 <section>
-                  <h3 className="text-lg font-semibold text-emerald-900 mb-4">4. Casos de Uso Estratégicos</h3>
+                  <h3 className="text-lg font-semibold text-blue-900 mb-4">4. Casos de Uso Estratégicos</h3>
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3">
-                      <p className="font-medium text-emerald-900 text-sm mb-2">Operador</p>
-                      <ul className="text-xs text-emerald-800 space-y-1 list-disc list-inside">
+                    <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-3">
+                      <p className="font-medium text-blue-900 text-sm mb-2">Operador</p>
+                      <ul className="text-xs text-blue-800 space-y-1 list-disc list-inside">
                         <li>Autenticação segura via PIN</li>
                         <li>Registro de refugo</li>
                         <li>Registro de divergência</li>
@@ -653,16 +647,16 @@ export default function TiPanel() {
                         <li>Consulta de histórico</li>
                       </ul>
                     </div>
-                    <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3">
-                      <p className="font-medium text-emerald-900 text-sm mb-2">Moderador</p>
-                      <ul className="text-xs text-emerald-800 space-y-1 list-disc list-inside">
+                    <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-3">
+                      <p className="font-medium text-blue-900 text-sm mb-2">Moderador</p>
+                      <ul className="text-xs text-blue-800 space-y-1 list-disc list-inside">
                         <li>Tratamento e encerramento de divergências</li>
                         <li>Monitoramento de métricas da linha</li>
                       </ul>
                     </div>
-                    <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3">
-                      <p className="font-medium text-emerald-900 text-sm mb-2">Administrador</p>
-                      <ul className="text-xs text-emerald-800 space-y-1 list-disc list-inside">
+                    <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-3">
+                      <p className="font-medium text-blue-900 text-sm mb-2">Administrador</p>
+                      <ul className="text-xs text-blue-800 space-y-1 list-disc list-inside">
                         <li>Dashboard gerencial consolidado</li>
                         <li>Exportação de dados (Excel)</li>
                         <li>Gestão de relatórios (PDF)</li>
@@ -670,9 +664,9 @@ export default function TiPanel() {
                         <li>Monitoramento de indicadores</li>
                       </ul>
                     </div>
-                    <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3">
-                      <p className="font-medium text-emerald-900 text-sm mb-2">TI</p>
-                      <ul className="text-xs text-emerald-800 space-y-1 list-disc list-inside">
+                    <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-3">
+                      <p className="font-medium text-blue-900 text-sm mb-2">TI</p>
+                      <ul className="text-xs text-blue-800 space-y-1 list-disc list-inside">
                         <li>Reset de credenciais</li>
                         <li>Auditoria de acessos</li>
                         <li>Desativação de usuários</li>
@@ -684,14 +678,14 @@ export default function TiPanel() {
 
                 {/* 5. Fluxos Operacionais Críticos */}
                 <section>
-                  <h3 className="text-lg font-semibold text-emerald-900 mb-4 flex items-center gap-2">
+                  <h3 className="text-lg font-semibold text-blue-900 mb-4 flex items-center gap-2">
                     <Workflow className="h-5 w-5" />
                     5. Fluxos Operacionais Críticos
                   </h3>
                   <div className="space-y-4">
-                    <div className="rounded-lg border border-emerald-300 bg-emerald-50/70 p-4">
-                      <p className="font-semibold text-emerald-900 text-sm mb-3">Registro de Refugo</p>
-                      <ul className="text-sm text-emerald-800 space-y-1 list-disc list-inside">
+                    <div className="rounded-lg border border-blue-300 bg-blue-50/70 p-4">
+                      <p className="font-semibold text-blue-900 text-sm mb-3">Registro de Refugo</p>
+                      <ul className="text-sm text-blue-800 space-y-1 list-disc list-inside">
                         <li>Autenticação validada via hash Bcrypt</li>
                         <li>Registro salvo na base de dados</li>
                         <li>Atualização automática em dashboard (tempo real)</li>
@@ -712,13 +706,13 @@ export default function TiPanel() {
 
                 {/* 6. Arquitetura Tecnológica */}
                 <section>
-                  <h3 className="text-lg font-semibold text-emerald-900 mb-4 flex items-center gap-2">
+                  <h3 className="text-lg font-semibold text-blue-900 mb-4 flex items-center gap-2">
                     <Database className="h-5 w-5" />
                     6. Arquitetura Tecnológica
                   </h3>
-                  <p className="text-sm text-emerald-800 mb-3">Arquitetura moderna, baseada em modelo serverless:</p>
-                  <div className="rounded-lg border border-emerald-200 bg-white p-4 space-y-4 mb-3">
-                    <div className="text-center font-mono text-sm text-emerald-800 space-y-1">
+                  <p className="text-sm text-blue-800 mb-3">Arquitetura moderna, baseada em modelo serverless:</p>
+                  <div className="rounded-lg border border-blue-200 bg-white p-4 space-y-4 mb-3">
+                    <div className="text-center font-mono text-sm text-blue-800 space-y-1">
                       <p>Usuários</p>
                       <p>↓</p>
                       <p>Frontend (React – hospedado na Vercel)</p>
@@ -728,35 +722,35 @@ export default function TiPanel() {
                       <p>Banco de Dados PostgreSQL</p>
                     </div>
                   </div>
-                  <p className="text-sm text-emerald-800 font-medium mb-2">Componentes de segurança:</p>
+                  <p className="text-sm text-blue-800 font-medium mb-2">Componentes de segurança:</p>
                   <div className="flex flex-wrap gap-2">
-                    <span className="px-2 py-1 rounded bg-emerald-100 text-emerald-800 text-xs">Autenticação anônima controlada</span>
-                    <span className="px-2 py-1 rounded bg-emerald-100 text-emerald-800 text-xs">Hash Bcrypt para credenciais</span>
-                    <span className="px-2 py-1 rounded bg-emerald-100 text-emerald-800 text-xs">Row Level Security (RLS)</span>
-                    <span className="px-2 py-1 rounded bg-emerald-100 text-emerald-800 text-xs">Realtime</span>
-                    <span className="px-2 py-1 rounded bg-emerald-100 text-emerald-800 text-xs">Backup automatizado</span>
+                    <span className="px-2 py-1 rounded bg-blue-100 text-blue-800 text-xs">Autenticação anônima controlada</span>
+                    <span className="px-2 py-1 rounded bg-blue-100 text-blue-800 text-xs">Hash Bcrypt para credenciais</span>
+                    <span className="px-2 py-1 rounded bg-blue-100 text-blue-800 text-xs">Row Level Security (RLS)</span>
+                    <span className="px-2 py-1 rounded bg-blue-100 text-blue-800 text-xs">Realtime</span>
+                    <span className="px-2 py-1 rounded bg-blue-100 text-blue-800 text-xs">Backup automatizado</span>
                   </div>
                 </section>
 
                 {/* 7. Segurança da Informação e LGPD */}
                 <section>
-                  <h3 className="text-lg font-semibold text-emerald-900 mb-4 flex items-center gap-2">
+                  <h3 className="text-lg font-semibold text-blue-900 mb-4 flex items-center gap-2">
                     <Shield className="h-5 w-5" />
                     7. Segurança da Informação e LGPD
                   </h3>
-                  <p className="text-sm text-emerald-800 mb-3">
+                  <p className="text-sm text-blue-800 mb-3">
                     O sistema foi projetado sob o conceito de <strong>Privacy by Design</strong>.
                   </p>
-                  <p className="text-sm text-emerald-800 font-medium mb-1">Medidas Técnicas Implementadas:</p>
-                  <ul className="text-sm text-emerald-800 space-y-1 list-disc list-inside mb-4">
+                  <p className="text-sm text-blue-800 font-medium mb-1">Medidas Técnicas Implementadas:</p>
+                  <ul className="text-sm text-blue-800 space-y-1 list-disc list-inside mb-4">
                     <li>PIN armazenado apenas em hash irreversível</li>
                     <li>Isolamento de dados via RLS</li>
                     <li>Controle de acesso por função</li>
                     <li>Registro de consentimento</li>
                     <li>Minimização de coleta de dados</li>
                   </ul>
-                  <p className="text-sm text-emerald-800 font-medium mb-1">Dados NÃO Coletados:</p>
-                  <ul className="text-sm text-emerald-800 space-y-1 list-disc list-inside">
+                  <p className="text-sm text-blue-800 font-medium mb-1">Dados NÃO Coletados:</p>
+                  <ul className="text-sm text-blue-800 space-y-1 list-disc list-inside">
                     <li>CPF</li>
                     <li>Email pessoal</li>
                     <li>Telefone</li>
@@ -766,8 +760,8 @@ export default function TiPanel() {
 
                 {/* 8. Continuidade Operacional */}
                 <section>
-                  <h3 className="text-lg font-semibold text-emerald-900 mb-2">8. Continuidade Operacional</h3>
-                  <ul className="text-sm text-emerald-800 space-y-1 list-disc list-inside">
+                  <h3 className="text-lg font-semibold text-blue-900 mb-2">8. Continuidade Operacional</h3>
+                  <ul className="text-sm text-blue-800 space-y-1 list-disc list-inside">
                     <li>Backup automatizado diário</li>
                     <li>Estrutura escalável em nuvem</li>
                     <li>Possibilidade de replicação para múltiplas unidades</li>
@@ -777,15 +771,15 @@ export default function TiPanel() {
 
                 {/* 9. Estratégia de Escalabilidade Nacional */}
                 <section>
-                  <h3 className="text-lg font-semibold text-emerald-900 mb-2">9. Estratégia de Escalabilidade Nacional</h3>
-                  <p className="text-sm text-emerald-800 mb-2">O modelo atual permite:</p>
-                  <ul className="text-sm text-emerald-800 space-y-1 list-disc list-inside mb-3">
+                  <h3 className="text-lg font-semibold text-blue-900 mb-2">9. Estratégia de Escalabilidade Nacional</h3>
+                  <p className="text-sm text-blue-800 mb-2">O modelo atual permite:</p>
+                  <ul className="text-sm text-blue-800 space-y-1 list-disc list-inside mb-3">
                     <li>Expansão para múltiplas fábricas</li>
                     <li>Criação de dashboards específicos por área</li>
                     <li>Segmentação por unidade</li>
                     <li>Consolidação de dados corporativos</li>
                   </ul>
-                  <p className="text-sm text-emerald-800">
+                  <p className="text-sm text-blue-800">
                     Infraestrutura suporta crescimento horizontal sem necessidade de reescrita do sistema.
                   </p>
                 </section>

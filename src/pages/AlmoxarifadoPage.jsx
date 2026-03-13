@@ -22,7 +22,8 @@ import {
 } from "@/components/ui/dialog";
 import { Warehouse, Printer, Loader2, ScanLine, MapPin, ArrowLeft, Trash2, Copy, Package, Box, Search, BarChart3, Clock, Plus, Pencil, Filter, Camera, Tag } from "lucide-react";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
-import imgHibrido from "@/imagem/hibrido.png";
+// hibrido.png removido de src/imagem — usando placeholder
+const imgHibrido = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Crect fill='%23eee' width='200' height='200'/%3E%3Ctext fill='%23999' x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' font-size='12'%3ESem imagem%3C/text%3E%3C/svg%3E";
 import { useAlert } from "@/contexts/AlertContext";
 
 function isMobileDevice() {
@@ -739,9 +740,9 @@ export default function AlmoxarifadoPage() {
 
   if (linha !== "Híbrido") {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-emerald-50 to-amber-50 p-6">
-        <p className="text-emerald-800">Almoxarifado disponível apenas para a linha Híbrido.</p>
-        <Link to={`/refugo?linha=${encodeURIComponent(linha)}`} className="text-emerald-600 hover:underline mt-4 inline-block">
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-violet-50 p-6">
+        <p className="text-blue-800">Almoxarifado disponível apenas para a linha Híbrido.</p>
+        <Link to={`/refugo?linha=${encodeURIComponent(linha)}`} className="text-blue-600 hover:underline mt-4 inline-block">
           Voltar
         </Link>
       </div>
@@ -757,49 +758,49 @@ export default function AlmoxarifadoPage() {
 
   const getStatusTag = (saldo) => {
     if (!saldo || saldo <= 0) return { label: "Esgotado", className: "bg-red-100 text-red-800 border-red-200" };
-    if (saldo < 50) return { label: "Baixo Estoque", className: "bg-amber-100 text-amber-800 border-amber-200" };
-    return { label: "Ativo", className: "bg-emerald-100 text-emerald-800 border-emerald-200" };
+    if (saldo < 50) return { label: "Baixo Estoque", className: "bg-violet-100 text-violet-800 border-violet-200" };
+    return { label: "Ativo", className: "bg-blue-100 text-blue-800 border-blue-200" };
   };
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-gradient-to-br from-emerald-50 to-amber-50 overflow-x-hidden">
+    <div className="min-h-screen flex flex-col lg:flex-row bg-gradient-to-br from-blue-50 to-violet-50 overflow-x-hidden">
       {/* Sidebar Esquerda - Resumo do Estoque */}
-      <aside className="w-full lg:w-64 shrink-0 bg-emerald-800 text-white flex flex-col">
-        <div className="p-4 border-b border-emerald-700">
-          <Link to={`/refugo?linha=${encodeURIComponent(linha)}`} className="flex items-center gap-2 text-emerald-200 hover:text-white text-sm mb-2">
+      <aside className="w-full lg:w-64 shrink-0 bg-blue-800 text-white flex flex-col">
+        <div className="p-4 border-b border-blue-700">
+          <Link to={`/refugo?linha=${encodeURIComponent(linha)}`} className="flex items-center gap-2 text-blue-200 hover:text-white text-sm mb-2">
             <ArrowLeft className="h-4 w-4" />
             Voltar
           </Link>
           <div className="flex items-center gap-2 mt-2">
-            <Warehouse className="h-8 w-8 text-amber-400" />
+            <Warehouse className="h-8 w-8 text-violet-400" />
             <div>
               <h1 className="text-lg font-bold">Almoxarifado</h1>
-              <p className="text-xs text-emerald-300">Gestão de Estoque</p>
+              <p className="text-xs text-blue-300">Gestão de Estoque</p>
             </div>
           </div>
         </div>
         <div className="p-4 flex-1">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-emerald-300 mb-4">Resumo do Estoque</h2>
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-blue-300 mb-4">Resumo do Estoque</h2>
           <div className="grid grid-cols-2 lg:grid-cols-1 gap-3 lg:space-y-0">
-            <div className="bg-emerald-900/50 rounded-lg p-3 border border-emerald-700">
-              <Package className="h-5 w-5 text-amber-400 mb-1" />
+            <div className="bg-blue-900/50 rounded-lg p-3 border border-blue-700">
+              <Package className="h-5 w-5 text-violet-400 mb-1" />
               <div className="text-2xl font-bold">{lotes.length}</div>
-              <div className="text-xs text-emerald-300">Total de Lotes</div>
+              <div className="text-xs text-blue-300">Total de Lotes</div>
             </div>
-            <div className="bg-emerald-900/50 rounded-lg p-3 border border-emerald-700">
-              <Box className="h-5 w-5 text-amber-400 mb-1" />
+            <div className="bg-blue-900/50 rounded-lg p-3 border border-blue-700">
+              <Box className="h-5 w-5 text-violet-400 mb-1" />
               <div className="text-2xl font-bold">{caixas.length}</div>
-              <div className="text-xs text-emerald-300">Total de Caixas</div>
+              <div className="text-xs text-blue-300">Total de Caixas</div>
             </div>
-            <div className="bg-emerald-900/50 rounded-lg p-3 border border-emerald-700">
-              <BarChart3 className="h-5 w-5 text-amber-400 mb-1" />
+            <div className="bg-blue-900/50 rounded-lg p-3 border border-blue-700">
+              <BarChart3 className="h-5 w-5 text-violet-400 mb-1" />
               <div className="text-2xl font-bold">{saldoTotal.toLocaleString("pt-BR")}</div>
-              <div className="text-xs text-emerald-300">Saldo em Estoque (un.)</div>
+              <div className="text-xs text-blue-300">Saldo em Estoque (un.)</div>
             </div>
-            <div className="bg-emerald-900/50 rounded-lg p-3 border border-emerald-700">
-              <Clock className="h-5 w-5 text-amber-400 mb-1" />
+            <div className="bg-blue-900/50 rounded-lg p-3 border border-blue-700">
+              <Clock className="h-5 w-5 text-violet-400 mb-1" />
               <div className="text-sm font-semibold">{ultimaMov}</div>
-              <div className="text-xs text-emerald-300">Última Movimentação</div>
+              <div className="text-xs text-blue-300">Última Movimentação</div>
             </div>
           </div>
         </div>
@@ -809,13 +810,13 @@ export default function AlmoxarifadoPage() {
       <main className="flex-1 min-w-0 overflow-auto p-4 sm:p-6">
         <div className="max-w-4xl mx-auto space-y-6 w-full">
           {/* Bipagem de Código */}
-          <Card className="border-emerald-200 shadow-sm">
+          <Card className="border-blue-200 shadow-sm">
             <CardHeader>
-              <CardTitle className="text-emerald-900 flex items-center gap-2">
-                <ScanLine className="h-5 w-5 text-emerald-600" />
+              <CardTitle className="text-blue-900 flex items-center gap-2">
+                <ScanLine className="h-5 w-5 text-blue-600" />
                 Bipagem de Código
               </CardTitle>
-              <CardDescription className="text-emerald-700">
+              <CardDescription className="text-blue-700">
                 Escaneie o Data Matrix ou digite o código
               </CardDescription>
             </CardHeader>
@@ -829,14 +830,14 @@ export default function AlmoxarifadoPage() {
                     onChange={(e) => setBipagemInput(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && buscarPorBipagem(bipagemInput)}
                     onClick={handleBipagemInputClick}
-                    className="border-emerald-300 flex-1 min-w-0 focus:border-emerald-500 focus:ring-emerald-200 pr-12"
+                    className="border-blue-300 flex-1 min-w-0 focus:border-blue-500 focus:ring-blue-200 pr-12"
                     autoComplete="off"
                   />
                   <Button
                     type="button"
                     size="sm"
                     variant="outline"
-                    className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-10 border-emerald-300 text-emerald-700 hover:bg-emerald-100"
+                    className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-10 border-blue-300 text-blue-700 hover:bg-blue-100"
                     onClick={openScanner}
                     title="Ler Data Matrix pela câmera"
                   >
@@ -846,12 +847,12 @@ export default function AlmoxarifadoPage() {
                 <Button
                   onClick={() => buscarPorBipagem(bipagemInput)}
                   disabled={bipagemLoading || !bipagemInput?.trim()}
-                  className="bg-emerald-600 hover:bg-emerald-700 shrink-0"
+                  className="bg-blue-600 hover:bg-blue-700 shrink-0"
                 >
                   {bipagemLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Search className="h-4 w-4 mr-1" /> Buscar</>}
                 </Button>
               </div>
-              <p className="text-xs text-emerald-600 mt-2 flex items-center gap-1">
+              <p className="text-xs text-blue-600 mt-2 flex items-center gap-1">
                 {isMobile ? (
                   <><Camera className="h-3.5 w-3.5" /> Toque no campo ou no ícone da câmera para ler Data Matrix pelo celular</>
                 ) : (
@@ -859,23 +860,23 @@ export default function AlmoxarifadoPage() {
                 )}
               </p>
               {bipagemResult === null && !bipagemLoading && (
-                <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-3">Código não encontrado.</p>
+                <p className="text-sm text-violet-700 bg-violet-50 border border-violet-200 rounded-lg p-3">Código não encontrado.</p>
               )}
               {bipagemResult && (
-                <div className="rounded-lg border border-emerald-300 bg-emerald-50 p-4 space-y-3">
+                <div className="rounded-lg border border-blue-300 bg-blue-50 p-4 space-y-3">
                   <div className="flex items-center gap-2">
-                    <MapPin className="h-5 w-5 text-emerald-600" />
-                    <span className="font-semibold text-emerald-900">
+                    <MapPin className="h-5 w-5 text-blue-600" />
+                    <span className="font-semibold text-blue-900">
                       Local atual: {bipagemResult.local_atual === "almoxarifado" ? "Almoxarifado" : bipagemResult.local_atual === "linha" ? "Linha" : bipagemResult.local_atual}
                     </span>
                   </div>
-                  <p className="text-sm text-emerald-800"><strong>{bipagemResult.descricao}</strong> • Saldo: {bipagemResult.saldo_caixa}</p>
-                  <p className="text-xs text-emerald-600">Item: {bipagemResult.codigo_item || bipagemResult.codigo_barras}</p>
-                  {bipagemResult.localizacao_rua && <p className="text-xs text-emerald-600">Rua: {bipagemResult.localizacao_rua}</p>}
+                  <p className="text-sm text-blue-800"><strong>{bipagemResult.descricao}</strong> • Saldo: {bipagemResult.saldo_caixa}</p>
+                  <p className="text-xs text-blue-600">Item: {bipagemResult.codigo_item || bipagemResult.codigo_barras}</p>
+                  {bipagemResult.localizacao_rua && <p className="text-xs text-blue-600">Rua: {bipagemResult.localizacao_rua}</p>}
                   {bipagemResult.tipo === "caixa" ? (
-                    <div className="space-y-2 border-t border-emerald-300 pt-3 mt-2">
-                      <p className="text-sm font-medium text-emerald-900">Estornar sobra para o lote</p>
-                      <p className="text-xs text-emerald-600">Informe a quantidade que sobrou na caixa após o uso e clique em Estornar para devolver ao lote.</p>
+                    <div className="space-y-2 border-t border-blue-300 pt-3 mt-2">
+                      <p className="text-sm font-medium text-blue-900">Estornar sobra para o lote</p>
+                      <p className="text-xs text-blue-600">Informe a quantidade que sobrou na caixa após o uso e clique em Estornar para devolver ao lote.</p>
                       <div className="flex gap-2 items-center flex-wrap">
                         <Input
                           type="number"
@@ -883,11 +884,11 @@ export default function AlmoxarifadoPage() {
                           placeholder="Qtd. atual na caixa"
                           value={estornoQtd}
                           onChange={(e) => setEstornoQtd(e.target.value)}
-                          className="w-32 border-emerald-200"
+                          className="w-32 border-blue-200"
                         />
                         <Button
                           size="sm"
-                          className="bg-amber-600 hover:bg-amber-700"
+                          className="bg-violet-600 hover:bg-violet-700"
                           onClick={() => estornarCaixa(bipagemResult.id, estornoQtd)}
                           disabled={estornando || estornoQtd === "" || parseInt(estornoQtd, 10) < 0}
                         >
@@ -900,7 +901,7 @@ export default function AlmoxarifadoPage() {
                       <Button
                         size="sm"
                         variant="outline"
-                        className="border-emerald-400"
+                        className="border-blue-400"
                         onClick={() => atualizarLocalLabel(bipagemResult.id, "almoxarifado")}
                         disabled={bipagemUpdating || bipagemResult.local_atual === "almoxarifado"}
                       >
@@ -909,7 +910,7 @@ export default function AlmoxarifadoPage() {
                       <Button
                         size="sm"
                         variant="outline"
-                        className="border-amber-400"
+                        className="border-violet-400"
                         onClick={() => atualizarLocalLabel(bipagemResult.id, "linha")}
                         disabled={bipagemUpdating || bipagemResult.local_atual === "linha"}
                       >
@@ -920,7 +921,7 @@ export default function AlmoxarifadoPage() {
                 </div>
               )}
               {bipagemResult === undefined && !bipagemLoading && (
-                <p className="text-xs text-emerald-600">
+                <p className="text-xs text-blue-600">
                   {isMobile ? "Toque no campo ou no ícone da câmera para ler pelo celular." : "Posicione o cursor no campo e escaneie com a maquininha de bipagem."}
                 </p>
               )}
@@ -928,15 +929,15 @@ export default function AlmoxarifadoPage() {
           </Card>
 
           {/* Cadastrar Novo Lote */}
-          <Card ref={cadastrarCardRef} className="border-emerald-200 shadow-sm">
+          <Card ref={cadastrarCardRef} className="border-blue-200 shadow-sm">
             <CardHeader>
               <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
                 <div>
-                  <CardTitle className="text-emerald-900 flex items-center gap-2">
-                    <Plus className="h-5 w-5 text-emerald-600" />
+                  <CardTitle className="text-blue-900 flex items-center gap-2">
+                    <Plus className="h-5 w-5 text-blue-600" />
                     Cadastrar Novo Lote
                   </CardTitle>
-                  <CardDescription className="text-emerald-700">
+                  <CardDescription className="text-blue-700">
                     Adicione um novo lote ao estoque
                   </CardDescription>
                 </div>
@@ -945,7 +946,7 @@ export default function AlmoxarifadoPage() {
                     type="button"
                     variant="outline"
                     onClick={openScannerForCadastrar}
-                    className="border-emerald-400 text-emerald-700 hover:bg-emerald-50 shrink-0"
+                    className="border-blue-400 text-blue-700 hover:bg-blue-50 shrink-0"
                   >
                     {isMobile ? <Camera className="h-4 w-4 mr-2" /> : <ScanLine className="h-4 w-4 mr-2" />}
                     Ler Data Matrix e preencher
@@ -954,7 +955,7 @@ export default function AlmoxarifadoPage() {
                     type="button"
                     variant="outline"
                     onClick={() => setRotulosDialogOpen(true)}
-                    className="border-amber-400 text-amber-700 hover:bg-amber-50 shrink-0"
+                    className="border-violet-400 text-violet-700 hover:bg-violet-50 shrink-0"
                   >
                     <Tag className="h-4 w-4 mr-2" />
                     Cadastrar Rótulos
@@ -965,7 +966,7 @@ export default function AlmoxarifadoPage() {
             <CardContent>
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="label-codigo" className="text-emerald-900 text-sm">Cód. Barras *</Label>
+                  <Label htmlFor="label-codigo" className="text-blue-900 text-sm">Cód. Barras *</Label>
                   <Input
                     ref={labelCodigoRef}
                     id="label-codigo"
@@ -978,31 +979,31 @@ export default function AlmoxarifadoPage() {
                         preencherFormularioDoDataMatrix(e.target.value);
                       }
                     }}
-                    className="border-emerald-200"
+                    className="border-blue-200"
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="label-item" className="text-emerald-900 text-sm">Cód. Item *</Label>
+                  <Label htmlFor="label-item" className="text-blue-900 text-sm">Cód. Item *</Label>
                   <Input
                     id="label-item"
                     placeholder="ITEM-001"
                     value={almoxarifadoForm.codigo_item}
                     onChange={(e) => setAlmoxarifadoForm((f) => ({ ...f, codigo_item: e.target.value }))}
-                    className="border-emerald-200"
+                    className="border-blue-200"
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="label-descricao" className="text-emerald-900 text-sm">Descrição</Label>
+                  <Label htmlFor="label-descricao" className="text-blue-900 text-sm">Descrição</Label>
                   <Input
                     id="label-descricao"
                     placeholder="Descrição do item"
                     value={almoxarifadoForm.descricao}
                     onChange={(e) => setAlmoxarifadoForm((f) => ({ ...f, descricao: e.target.value }))}
-                    className="border-emerald-200"
+                    className="border-blue-200"
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="label-saldo" className="text-emerald-900 text-sm"># Saldo *</Label>
+                  <Label htmlFor="label-saldo" className="text-blue-900 text-sm"># Saldo *</Label>
                   <Input
                     id="label-saldo"
                     type="number"
@@ -1010,17 +1011,17 @@ export default function AlmoxarifadoPage() {
                     placeholder="0"
                     value={almoxarifadoForm.saldo_caixa}
                     onChange={(e) => setAlmoxarifadoForm((f) => ({ ...f, saldo_caixa: e.target.value }))}
-                    className="border-emerald-200"
+                    className="border-blue-200"
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="label-rua" className="text-emerald-900 text-sm">Localização</Label>
+                  <Label htmlFor="label-rua" className="text-blue-900 text-sm">Localização</Label>
                   <Input
                     id="label-rua"
                     placeholder="A1-1"
                     value={almoxarifadoForm.localizacao_rua}
                     onChange={(e) => setAlmoxarifadoForm((f) => ({ ...f, localizacao_rua: e.target.value }))}
-                    className="border-emerald-200"
+                    className="border-blue-200"
                   />
                 </div>
               </div>
@@ -1028,7 +1029,7 @@ export default function AlmoxarifadoPage() {
                 <Button
                   onClick={cadastrarLabelAlmoxarifado}
                   disabled={almoxarifadoSaving || !almoxarifadoForm.descricao?.trim() || almoxarifadoForm.saldo_caixa === ""}
-                  className="bg-emerald-600 hover:bg-emerald-700"
+                  className="bg-blue-600 hover:bg-blue-700"
                 >
                   {almoxarifadoSaving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Plus className="h-4 w-4 mr-2" />}
                   Cadastrar Lote
@@ -1038,7 +1039,7 @@ export default function AlmoxarifadoPage() {
           </Card>
 
           {/* Lista de Lotes e Caixas */}
-          <Card className="border-emerald-200 shadow-sm">
+          <Card className="border-blue-200 shadow-sm">
             <CardHeader>
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div className="flex gap-2">
@@ -1047,8 +1048,8 @@ export default function AlmoxarifadoPage() {
                     onClick={() => setAbaAtiva("lotes")}
                     className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
                       abaAtiva === "lotes"
-                        ? "bg-emerald-600 text-white"
-                        : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                        ? "bg-blue-600 text-white"
+                        : "bg-blue-50 text-blue-700 hover:bg-blue-100"
                     }`}
                   >
                     <Package className="h-4 w-4" />
@@ -1059,8 +1060,8 @@ export default function AlmoxarifadoPage() {
                     onClick={() => setAbaAtiva("caixas")}
                     className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
                       abaAtiva === "caixas"
-                        ? "bg-emerald-600 text-white"
-                        : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                        ? "bg-blue-600 text-white"
+                        : "bg-blue-50 text-blue-700 hover:bg-blue-100"
                     }`}
                   >
                     <Box className="h-4 w-4" />
@@ -1069,19 +1070,19 @@ export default function AlmoxarifadoPage() {
                 </div>
                 <div className="flex items-center gap-2 w-full sm:w-auto">
                   <div className="relative flex-1 min-w-0">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-emerald-500" />
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-blue-500" />
                     <Input
                       placeholder="Buscar..."
                       value={buscaLista}
                       onChange={(e) => setBuscaLista(e.target.value)}
-                      className="pl-9 border-emerald-200 h-9 w-full"
+                      className="pl-9 border-blue-200 h-9 w-full"
                     />
                   </div>
-                  <Button variant="outline" size="sm" className="border-emerald-200 h-9" title="Filtrar">
+                  <Button variant="outline" size="sm" className="border-blue-200 h-9" title="Filtrar">
                     <Filter className="h-4 w-4" />
                   </Button>
                   <Select value={ordemAlfabeticaLabels ? "alfa" : "data"} onValueChange={(v) => setOrdemAlfabeticaLabels(v === "alfa")}>
-                    <SelectTrigger className="h-9 w-[110px] text-xs border-emerald-200">
+                    <SelectTrigger className="h-9 w-[110px] text-xs border-blue-200">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -1094,9 +1095,9 @@ export default function AlmoxarifadoPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               {ramificarLote && (
-                <div className="rounded-lg border-2 border-amber-300 bg-amber-50 p-4 space-y-2">
-                  <p className="font-medium text-emerald-900">Ramificar: {ramificarLote.descricao} (saldo: {ramificarLote.saldo_caixa})</p>
-                  <p className="text-xs text-emerald-700">Quantidade para a etiqueta de caixa (subtrai do lote):</p>
+                <div className="rounded-lg border-2 border-violet-300 bg-violet-50 p-4 space-y-2">
+                  <p className="font-medium text-blue-900">Ramificar: {ramificarLote.descricao} (saldo: {ramificarLote.saldo_caixa})</p>
+                  <p className="text-xs text-blue-700">Quantidade para a etiqueta de caixa (subtrai do lote):</p>
                   <div className="flex gap-2">
                     <Input
                       type="number"
@@ -1116,7 +1117,7 @@ export default function AlmoxarifadoPage() {
               )}
 
               {almoxarifadoLabelsLoading ? (
-                <div className="flex items-center gap-2 text-emerald-700 py-8">
+                <div className="flex items-center gap-2 text-blue-700 py-8">
                   <Loader2 className="h-5 w-5 animate-spin" />
                   Carregando...
                 </div>
@@ -1136,7 +1137,7 @@ export default function AlmoxarifadoPage() {
                     ? (a.descricao || "").localeCompare(b.descricao || "", "pt-BR")
                     : new Date(b.created_at || 0) - new Date(a.created_at || 0)
                 );
-                if (ordenados.length === 0) return <p className="text-sm text-emerald-600 py-8">{abaAtiva === "lotes" ? "Nenhum lote cadastrado." : "Nenhuma caixa. Use Ramificar em um lote."}</p>;
+                if (ordenados.length === 0) return <p className="text-sm text-blue-600 py-8">{abaAtiva === "lotes" ? "Nenhum lote cadastrado." : "Nenhuma caixa. Use Ramificar em um lote."}</p>;
                 return (
                   <div className="space-y-2 max-h-80 overflow-y-auto">
                     {ordenados.map((lb) => {
@@ -1145,29 +1146,29 @@ export default function AlmoxarifadoPage() {
                       const status = getStatusTag(saldo);
                       const ident = lb.codigo_item || lb.codigo_barras || `LT-${String(lb.id).padStart(3, "0")}`;
                       return (
-                        <div key={lb.id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-3 rounded-lg border border-emerald-200 bg-white hover:bg-emerald-50/50 transition-colors">
+                        <div key={lb.id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-3 rounded-lg border border-blue-200 bg-white hover:bg-blue-50/50 transition-colors">
                           <div className="min-w-0 flex-1 flex items-center gap-3">
-                            <div className="shrink-0 w-8 h-8 rounded bg-emerald-100 flex items-center justify-center">
-                              {isLote ? <Package className="h-4 w-4 text-emerald-600" /> : <Box className="h-4 w-4 text-amber-600" />}
+                            <div className="shrink-0 w-8 h-8 rounded bg-blue-100 flex items-center justify-center">
+                              {isLote ? <Package className="h-4 w-4 text-blue-600" /> : <Box className="h-4 w-4 text-violet-600" />}
                             </div>
                             <div className="min-w-0">
                               <div className="flex items-center gap-2 flex-wrap">
-                                <span className="font-semibold text-emerald-900">{ident}</span>
+                                <span className="font-semibold text-blue-900">{ident}</span>
                                 <span className={`text-xs px-2 py-0.5 rounded border ${status.className}`}>{status.label}</span>
                               </div>
-                              <p className="text-sm text-emerald-700 truncate">{lb.descricao || "-"}</p>
+                              <p className="text-sm text-blue-700 truncate">{lb.descricao || "-"}</p>
                             </div>
                           </div>
                           <div className="shrink-0 flex items-center gap-2 sm:gap-4 flex-wrap">
                             <div className="text-right">
-                              <p className="text-sm font-semibold text-emerald-900">Saldo: {saldo}</p>
-                              <p className="text-xs text-emerald-600">Local: {lb.localizacao_rua || "-"}</p>
+                              <p className="text-sm font-semibold text-blue-900">Saldo: {saldo}</p>
+                              <p className="text-xs text-blue-600">Local: {lb.localizacao_rua || "-"}</p>
                             </div>
                             <div className="flex items-center gap-1">
                               <Button
                                 size="sm"
                                 variant="ghost"
-                                className="h-8 w-8 p-0 text-emerald-600 hover:bg-emerald-100"
+                                className="h-8 w-8 p-0 text-blue-600 hover:bg-blue-100"
                                 onClick={() => imprimirEtiqueta(lb)}
                                 disabled={almoxarifadoPrinting === lb.id}
                                 title="Imprimir etiqueta"
@@ -1177,7 +1178,7 @@ export default function AlmoxarifadoPage() {
                               <Button
                                 size="sm"
                                 variant="ghost"
-                                className="h-8 w-8 p-0 text-amber-600 hover:bg-amber-100"
+                                className="h-8 w-8 p-0 text-violet-600 hover:bg-violet-100"
                                 onClick={() => {
                                   const zpl = gerarZPL(lb);
                                   navigator.clipboard?.writeText(zpl);
@@ -1191,7 +1192,7 @@ export default function AlmoxarifadoPage() {
                                 <Button
                                   size="sm"
                                   variant="ghost"
-                                  className="h-8 w-8 p-0 text-emerald-600 hover:bg-emerald-100"
+                                  className="h-8 w-8 p-0 text-blue-600 hover:bg-blue-100"
                                   onClick={() => { setRamificarLote(lb); setRamificarQtd(""); }}
                                   title="Ramificar"
                                 >
@@ -1216,7 +1217,7 @@ export default function AlmoxarifadoPage() {
                   </div>
                 );
               })()}
-              <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded p-2">
+              <p className="text-xs text-violet-700 bg-violet-50 border border-violet-200 rounded p-2">
                 Use o ícone de impressão para enviar o ZPL à Zebra. Ramifique lotes para criar etiquetas de caixa.
               </p>
             </CardContent>
@@ -1228,56 +1229,56 @@ export default function AlmoxarifadoPage() {
       <Dialog open={rotulosDialogOpen} onOpenChange={setRotulosDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-emerald-900 flex items-center gap-2">
-              <Tag className="h-5 w-5 text-emerald-600" />
+            <DialogTitle className="text-blue-900 flex items-center gap-2">
+              <Tag className="h-5 w-5 text-blue-600" />
               Cadastrar Rótulos / Descrições
             </DialogTitle>
-            <DialogDescription className="text-emerald-700">
+            <DialogDescription className="text-blue-700">
               Cadastre o código do rótulo (ex: E092, C976) e a descrição. Quando o item aparecer no cadastro, a descrição será preenchida automaticamente.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
-                <Label className="text-emerald-900 text-sm">Código (ex: E092)</Label>
+                <Label className="text-blue-900 text-sm">Código (ex: E092)</Label>
                 <Input
                   placeholder="E092"
                   value={novoRotuloCodigo}
                   onChange={(e) => setNovoRotuloCodigo(e.target.value.toUpperCase())}
-                  className="border-emerald-200"
+                  className="border-blue-200"
                 />
               </div>
               <div className="space-y-2">
-                <Label className="text-emerald-900 text-sm">Descrição</Label>
+                <Label className="text-blue-900 text-sm">Descrição</Label>
                 <Input
                   placeholder="Nome do produto"
                   value={novoRotuloDescricao}
                   onChange={(e) => setNovoRotuloDescricao(e.target.value)}
-                  className="border-emerald-200"
+                  className="border-blue-200"
                 />
               </div>
             </div>
             <Button
               onClick={cadastrarRotulo}
               disabled={rotuloSaving || !novoRotuloCodigo?.trim() || !novoRotuloDescricao?.trim()}
-              className="bg-emerald-600 hover:bg-emerald-700 w-full"
+              className="bg-blue-600 hover:bg-blue-700 w-full"
             >
               {rotuloSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4 mr-2" />}
               Adicionar Rótulo
             </Button>
-            <div className="border-t border-emerald-200 pt-3">
-              <p className="text-xs font-medium text-emerald-800 mb-2">Rótulos cadastrados ({rotulos.length})</p>
+            <div className="border-t border-blue-200 pt-3">
+              <p className="text-xs font-medium text-blue-800 mb-2">Rótulos cadastrados ({rotulos.length})</p>
               {rotulosLoading ? (
-                <p className="text-sm text-emerald-600">Carregando...</p>
+                <p className="text-sm text-blue-600">Carregando...</p>
               ) : rotulos.length === 0 ? (
-                <p className="text-sm text-emerald-600">Nenhum rótulo cadastrado.</p>
+                <p className="text-sm text-blue-600">Nenhum rótulo cadastrado.</p>
               ) : (
                 <div className="max-h-40 overflow-y-auto space-y-1">
                   {rotulos.map((r) => (
-                    <div key={r.id} className="flex items-center justify-between gap-2 py-1.5 px-2 rounded bg-emerald-50 border border-emerald-200">
+                    <div key={r.id} className="flex items-center justify-between gap-2 py-1.5 px-2 rounded bg-blue-50 border border-blue-200">
                       <div>
-                        <span className="font-mono font-semibold text-emerald-900">{r.codigo}</span>
-                        <span className="text-emerald-700 ml-2">{r.descricao}</span>
+                        <span className="font-mono font-semibold text-blue-900">{r.codigo}</span>
+                        <span className="text-blue-700 ml-2">{r.descricao}</span>
                       </div>
                       <Button
                         size="sm"
@@ -1301,15 +1302,15 @@ export default function AlmoxarifadoPage() {
       <Dialog open={bipagemChoiceOpen} onOpenChange={setBipagemChoiceOpen}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle className="text-emerald-900">Como inserir o código?</DialogTitle>
-            <DialogDescription className="text-emerald-700">
+            <DialogTitle className="text-blue-900">Como inserir o código?</DialogTitle>
+            <DialogDescription className="text-blue-700">
               Escolha como deseja informar o código
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-2 pt-2">
             <Button
               onClick={openScanner}
-              className="bg-emerald-600 hover:bg-emerald-700 w-full justify-center"
+              className="bg-blue-600 hover:bg-blue-700 w-full justify-center"
             >
               <Camera className="h-5 w-5 mr-2" />
               Ler e buscar no estoque
@@ -1317,7 +1318,7 @@ export default function AlmoxarifadoPage() {
             <Button
               onClick={openScannerForCadastrar}
               variant="outline"
-              className="border-emerald-400 w-full justify-center"
+              className="border-blue-400 w-full justify-center"
             >
               <Camera className="h-5 w-5 mr-2" />
               Ler e cadastrar novo lote
@@ -1328,7 +1329,7 @@ export default function AlmoxarifadoPage() {
                 setBipagemChoiceOpen(false);
                 bipagemInputRef.current?.focus();
               }}
-              className="border-emerald-300 w-full justify-center"
+              className="border-blue-300 w-full justify-center"
             >
               Digitar manualmente
             </Button>
@@ -1343,7 +1344,7 @@ export default function AlmoxarifadoPage() {
             <DialogTitle className="text-white">
               {scannerMode === "cadastrar" ? "Ler Data Matrix para cadastrar" : "Ler Data Matrix"}
             </DialogTitle>
-            <DialogDescription className="text-emerald-200">
+            <DialogDescription className="text-blue-200">
               {scannerLoading ? "Solicitando permissão da câmera..." : scannerError ? "Corrija o problema abaixo" : scannerMode === "cadastrar" ? "Escaneie para preencher os campos do lote" : "Aponte a câmera para o Data Matrix"}
             </DialogDescription>
           </DialogHeader>
@@ -1353,9 +1354,9 @@ export default function AlmoxarifadoPage() {
                 <div id="bipagem-scanner" className="w-full h-[300px] min-h-[300px]" />
                 {scannerLoading && (
                   <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/90 text-white z-10">
-                    <Loader2 className="h-12 w-12 animate-spin text-emerald-400" />
+                    <Loader2 className="h-12 w-12 animate-spin text-blue-400" />
                     <p className="text-center text-sm">Aguardando permissão da câmera...</p>
-                    <p className="text-center text-xs text-emerald-200 max-w-[260px]">
+                    <p className="text-center text-xs text-blue-200 max-w-[260px]">
                       Se aparecer um pop-up, toque em <strong>Permitir</strong> para usar a câmera.
                     </p>
                   </div>
@@ -1370,7 +1371,7 @@ export default function AlmoxarifadoPage() {
                 </p>
                 <Button
                   onClick={() => { setScannerError(null); setScannerRetry((r) => r + 1); }}
-                  className="bg-emerald-600 hover:bg-emerald-700 w-full"
+                  className="bg-blue-600 hover:bg-blue-700 w-full"
                 >
                   Tentar novamente
                 </Button>

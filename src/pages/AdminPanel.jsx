@@ -21,16 +21,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ArrowLeft, FileText, AlertTriangle, MessageCircle, BarChart3, Database, CheckCircle, FileUp, Download, Calendar, TrendingUp, History, Folder, Scale, Archive } from "lucide-react";
-import brazilataBackImage from "../imagem/Brazilata.back.png";
+import brazilataBackImage from "../imagem/Relate.back.png";
 import { useAlert } from "@/contexts/AlertContext";
 
 const LINHAS = [
-  "16 Litros",
-  "18 Litros",
-  "1/4",
-  "Aerossol",
-  "Híbrido",
-  "Galão",
+  "PLA",
+  "ABS",
+  "TPU",
+  "PETG",
 ];
 
 // ⚠️ IMPORTANTE: Nome do bucket no Supabase Storage (case-sensitive)
@@ -495,7 +493,7 @@ export default function AdminPanel() {
             <Button
               variant="outline"
               onClick={() => navigate("/login")}
-              className="border-white/30 bg-white/80 backdrop-blur-sm text-emerald-700 hover:bg-white/90 text-sm sm:text-base flex-shrink-0"
+              className="border-white/30 bg-white/80 backdrop-blur-sm text-blue-700 hover:bg-white/90 text-sm sm:text-base flex-shrink-0"
             >
               <ArrowLeft className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2" />
               <span className="hidden sm:inline">Voltar</span>
@@ -508,7 +506,7 @@ export default function AdminPanel() {
             <Button
               variant="outline"
               onClick={() => navigate("/admin/graphs")}
-              className="border-white/30 bg-white/80 backdrop-blur-sm text-emerald-700 hover:bg-white/90 text-sm sm:text-base flex-shrink-0 shadow-lg"
+              className="border-white/30 bg-white/80 backdrop-blur-sm text-blue-700 hover:bg-white/90 text-sm sm:text-base flex-shrink-0 shadow-lg"
             >
               <TrendingUp className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2" />
               Visualizar Gráficos
@@ -520,7 +518,7 @@ export default function AdminPanel() {
             <Button
               variant="outline"
               onClick={() => setLicencaDialogOpen(true)}
-              className="border-white/30 bg-white/80 backdrop-blur-sm text-emerald-700 hover:bg-white/90 text-sm sm:text-base flex-shrink-0"
+              className="border-white/30 bg-white/80 backdrop-blur-sm text-blue-700 hover:bg-white/90 text-sm sm:text-base flex-shrink-0"
               title="Sobre / Licença"
             >
               <Scale className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2" />
@@ -532,7 +530,7 @@ export default function AdminPanel() {
                 setRelatoriosDialogOpen(true);
                 await loadRelatorios();
               }}
-              className="border-white/30 bg-white/80 backdrop-blur-sm text-emerald-700 hover:bg-white/90 text-sm sm:text-base w-full sm:w-auto flex-shrink-0"
+              className="border-white/30 bg-white/80 backdrop-blur-sm text-blue-700 hover:bg-white/90 text-sm sm:text-base w-full sm:w-auto flex-shrink-0"
             >
               <FileText className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2" />
               Relatórios
@@ -559,7 +557,7 @@ export default function AdminPanel() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl sm:text-4xl font-bold text-blue-400 mb-3 sm:mb-4">{totalEstragos.toFixed(0)}</div>
+              <div className="text-3xl sm:text-4xl font-bold text-blue-400 mb-3 sm:mb-4">{totalEstragos.toFixed(0)} kg</div>
               <div className="space-y-1.5 sm:space-y-2">
                 {LINHAS.map((linha) => (
                   <div key={linha} className="flex justify-between items-center text-xs sm:text-sm">
@@ -599,38 +597,38 @@ export default function AdminPanel() {
 
           {/* Card 3: Divergências Resolvidas */}
           <Card
-            className="border-2 border-green-400/50 hover:border-green-400 transition-colors bg-black/90 backdrop-blur-sm cursor-pointer hover:shadow-lg"
+            className="border-2 border-blue-400/50 hover:border-blue-400 transition-colors bg-black/90 backdrop-blur-sm cursor-pointer hover:shadow-lg"
             onClick={() => setDivergenciasResolvidasDialogOpen(true)}
           >
             <CardHeader>
-              <div className="h-10 w-10 sm:h-12 sm:w-12 bg-green-500/30 rounded-lg flex items-center justify-center mb-3 sm:mb-4">
-                <CheckCircle className="h-5 w-5 sm:h-6 sm:w-6 text-green-400" />
+              <div className="h-10 w-10 sm:h-12 sm:w-12 bg-blue-500/30 rounded-lg flex items-center justify-center mb-3 sm:mb-4">
+                <CheckCircle className="h-5 w-5 sm:h-6 sm:w-6 text-blue-400" />
               </div>
-              <CardTitle className="text-green-300 text-base sm:text-lg">Divergências Resolvidas</CardTitle>
-              <CardDescription className="text-green-200 text-xs sm:text-sm">
+              <CardTitle className="text-blue-300 text-base sm:text-lg">Divergências Resolvidas</CardTitle>
+              <CardDescription className="text-blue-200 text-xs sm:text-sm">
                 Total de divergências resolvidas
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl sm:text-4xl font-bold text-green-400 mb-3 sm:mb-4">
+              <div className="text-3xl sm:text-4xl font-bold text-blue-400 mb-3 sm:mb-4">
                 {divergenciasResolvidas.length}
               </div>
-              <p className="text-xs sm:text-sm text-green-200">
+              <p className="text-xs sm:text-sm text-blue-200">
                 Clique para ver todas as divergências resolvidas
               </p>
             </CardContent>
           </Card>
 
           {/* Card 4: Chats */}
-          <Card className="border-2 border-emerald-400/50 hover:border-emerald-400 transition-colors bg-black/90 backdrop-blur-sm">
+          <Card className="border-2 border-blue-400/50 hover:border-blue-400 transition-colors bg-black/90 backdrop-blur-sm">
             <CardHeader>
               <div className="flex items-start justify-between gap-2">
                 <div className="flex-1">
-                  <div className="h-10 w-10 sm:h-12 sm:w-12 bg-emerald-500/30 rounded-lg flex items-center justify-center mb-3 sm:mb-4">
-                    <MessageCircle className="h-5 w-5 sm:h-6 sm:w-6 text-emerald-400" />
+                  <div className="h-10 w-10 sm:h-12 sm:w-12 bg-blue-500/30 rounded-lg flex items-center justify-center mb-3 sm:mb-4">
+                    <MessageCircle className="h-5 w-5 sm:h-6 sm:w-6 text-blue-400" />
                   </div>
-                  <CardTitle className="text-emerald-300 text-base sm:text-lg">Chats das Linhas</CardTitle>
-                  <CardDescription className="text-emerald-200 text-xs sm:text-sm">
+                  <CardTitle className="text-blue-300 text-base sm:text-lg">Chats das Linhas</CardTitle>
+                  <CardDescription className="text-blue-200 text-xs sm:text-sm">
                     Acesse os chats de cada linha
                   </CardDescription>
                 </div>
@@ -638,7 +636,7 @@ export default function AdminPanel() {
                   variant="outline"
                   size="sm"
                   onClick={handleOpenHistoricoChat}
-                  className="border-emerald-400/50 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30 hover:text-emerald-100 text-xs flex items-center gap-1.5"
+                  className="border-blue-400/50 bg-blue-500/20 text-blue-200 hover:bg-blue-500/30 hover:text-blue-100 text-xs flex items-center gap-1.5"
                   title="Ver histórico de mensagens"
                 >
                   <History className="h-3.5 w-3.5" />
@@ -654,16 +652,16 @@ export default function AdminPanel() {
                     <button
                       key={linha}
                       onClick={() => handleOpenChat(linha)}
-                      className="w-full p-3 rounded-lg border-2 border-emerald-400/30 hover:border-emerald-400/50 bg-emerald-500/20 hover:bg-emerald-500/30 transition-all text-left"
+                      className="w-full p-3 rounded-lg border-2 border-blue-400/30 hover:border-blue-400/50 bg-blue-500/20 hover:bg-blue-500/30 transition-all text-left"
                     >
                       <div className="flex justify-between items-center">
-                        <span className="font-medium text-emerald-200">{linha}</span>
-                        <Badge variant="outline" className="border-emerald-400/50 text-emerald-300 bg-emerald-500/20">
+                        <span className="font-medium text-blue-200">{linha}</span>
+                        <Badge variant="outline" className="border-blue-400/50 text-blue-300 bg-blue-500/20">
                           {chatInfo.count} mensagens
                         </Badge>
                       </div>
                       {chatInfo.lastMessage && (
-                        <p className="text-xs text-emerald-300 mt-1">
+                        <p className="text-xs text-blue-300 mt-1">
                           Última: {formatDate(chatInfo.lastMessage)}
                         </p>
                       )}
@@ -727,7 +725,7 @@ export default function AdminPanel() {
                         </div>
                         <Badge
                           variant="outline"
-                          className="border-amber-400 text-amber-700"
+                          className="border-violet-400 text-violet-700"
                         >
                           Pendente
                         </Badge>
@@ -751,7 +749,7 @@ export default function AdminPanel() {
         <Dialog open={divergenciasResolvidasDialogOpen} onOpenChange={setDivergenciasResolvidasDialogOpen}>
         <DialogContent className="sm:max-w-3xl max-h-[80vh]">
           <DialogHeader>
-            <DialogTitle className="text-green-900">Divergências Resolvidas</DialogTitle>
+            <DialogTitle className="text-blue-900">Divergências Resolvidas</DialogTitle>
             <DialogDescription>
               Lista de divergências que foram resolvidas
             </DialogDescription>
@@ -759,35 +757,35 @@ export default function AdminPanel() {
           <ScrollArea className="h-[60vh] pr-4">
             <div className="space-y-4">
               {divergenciasResolvidas.length === 0 ? (
-                <p className="text-center text-green-700 py-8">
+                <p className="text-center text-blue-700 py-8">
                   Nenhuma divergência resolvida ainda
                 </p>
               ) : (
                 divergenciasResolvidas.map((div) => (
-                  <Card key={div.id} className="border-green-200">
+                  <Card key={div.id} className="border-blue-200">
                     <CardContent className="pt-4">
                       <div className="flex justify-between items-start mb-2">
                         <div>
-                      <div className="font-semibold text-green-900">{div.linha}</div>
-                      <div className="text-sm text-green-600">
+                      <div className="font-semibold text-blue-900">{div.linha}</div>
+                      <div className="text-sm text-blue-600">
                         Registrada em: {formatDate(div.created_at || div.data)}
                       </div>
                       </div>
                         <Badge
                           variant="default"
-                          className="bg-green-600 text-white"
+                          className="bg-blue-600 text-white"
                         >
                           Resolvida
                         </Badge>
                       </div>
-                      <p className="text-green-700 mt-2">{div.texto}</p>
+                      <p className="text-blue-700 mt-2">{div.texto}</p>
                       {div.responsavel && (
-                        <p className="text-sm text-green-600 mt-2">
+                        <p className="text-sm text-blue-600 mt-2">
                           Responsável: {div.responsavel}
                         </p>
                       )}
                       {div.data_resolucao && (
-                        <p className="text-sm text-green-600 mt-1 font-semibold">
+                        <p className="text-sm text-blue-600 mt-1 font-semibold">
                           Resolvida em: {div.data_resolucao}
                         </p>
                       )}
@@ -804,7 +802,7 @@ export default function AdminPanel() {
         <Dialog open={chatDialogOpen} onOpenChange={setChatDialogOpen}>
         <DialogContent className="sm:max-w-3xl max-h-[80vh]">
           <DialogHeader>
-            <DialogTitle className="text-emerald-900">
+            <DialogTitle className="text-blue-900">
               Chat - {selectedLinhaChat}
             </DialogTitle>
             <DialogDescription>
@@ -814,20 +812,20 @@ export default function AdminPanel() {
           <ScrollArea className="h-[60vh] pr-4">
             <div className="space-y-3">
               {mensagensChat.length === 0 ? (
-                <p className="text-center text-emerald-700 py-8">
+                <p className="text-center text-blue-700 py-8">
                   Nenhuma mensagem nesta linha
                 </p>
               ) : (
                 mensagensChat.map((msg) => (
                   <div
                     key={msg.id}
-                    className="bg-emerald-50 rounded-lg p-4 border border-emerald-200"
+                    className="bg-blue-50 rounded-lg p-4 border border-blue-200"
                   >
                     <div className="flex justify-between items-start mb-2">
-                      <div className="font-semibold text-emerald-900">{msg.sender}</div>
-                      <div className="text-xs text-emerald-600">{formatDate(msg.created_at)}</div>
+                      <div className="font-semibold text-blue-900">{msg.sender}</div>
+                      <div className="text-xs text-blue-600">{formatDate(msg.created_at)}</div>
                     </div>
-                    <p className="text-emerald-700">{msg.message}</p>
+                    <p className="text-blue-700">{msg.message}</p>
                   </div>
                 ))
               )}
@@ -842,7 +840,7 @@ export default function AdminPanel() {
             <DialogHeader>
               <div className="flex items-start justify-between gap-4">
                 <div className="flex-1">
-                  <DialogTitle className="text-emerald-900">
+                  <DialogTitle className="text-blue-900">
                     Histórico de Mensagens
                   </DialogTitle>
                   <DialogDescription>
@@ -851,18 +849,18 @@ export default function AdminPanel() {
                 </div>
                 <div className="flex items-center gap-2">
                   <Select value={historicoLinha} onValueChange={handleMudarFiltroLinhaHistorico}>
-                    <SelectTrigger className="w-[180px] bg-white border-emerald-300 text-emerald-900">
+                    <SelectTrigger className="w-[180px] bg-white border-blue-300 text-blue-900">
                       <SelectValue placeholder="Selecione a linha" />
                     </SelectTrigger>
                     <SelectContent className="bg-white">
-                      <SelectItem value="todas" className="text-emerald-900">
+                      <SelectItem value="todas" className="text-blue-900">
                         Todas as Linhas
                       </SelectItem>
                       {LINHAS.map((linha) => (
                         <SelectItem
                           key={linha}
                           value={linha}
-                          className="text-emerald-900"
+                          className="text-blue-900"
                         >
                           {linha}
                         </SelectItem>
@@ -875,23 +873,23 @@ export default function AdminPanel() {
             <ScrollArea className="h-[70vh] pr-4">
               <div className="space-y-3">
                 {historicoMensagens.length === 0 ? (
-                  <p className="text-center text-emerald-700 py-8">
+                  <p className="text-center text-blue-700 py-8">
                     Nenhuma mensagem no histórico
                   </p>
                 ) : (
                   historicoMensagens.map((msg) => (
                     <div
                       key={msg.id}
-                      className="bg-emerald-50 rounded-lg p-4 border border-emerald-200"
+                      className="bg-blue-50 rounded-lg p-4 border border-blue-200"
                     >
                       <div className="flex justify-between items-start mb-2">
-                        <div className="font-semibold text-emerald-900">{msg.sender}</div>
-                        <div className="text-xs text-emerald-600">{formatDate(msg.created_at)}</div>
+                        <div className="font-semibold text-blue-900">{msg.sender}</div>
+                        <div className="text-xs text-blue-600">{formatDate(msg.created_at)}</div>
                       </div>
-                      <div className="text-sm text-emerald-700 mb-1">
+                      <div className="text-sm text-blue-700 mb-1">
                         <span className="font-medium">Linha:</span> {msg.linha}
                       </div>
-                      <p className="text-emerald-700">{msg.message}</p>
+                      <p className="text-blue-700">{msg.message}</p>
                     </div>
                   ))
                 )}
@@ -915,7 +913,7 @@ export default function AdminPanel() {
             <DialogHeader>
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <DialogTitle className="text-emerald-900">Relatórios PDF</DialogTitle>
+                  <DialogTitle className="text-blue-900">Relatórios PDF</DialogTitle>
                   <DialogDescription>
                     Gerencie e visualize os relatórios PDF organizados por pasta (linha) e por data
                   </DialogDescription>
@@ -923,7 +921,7 @@ export default function AdminPanel() {
                 <Button
                   variant="outline"
                   size="sm"
-                  className="flex-shrink-0 border-emerald-300 text-emerald-700 hover:bg-emerald-50"
+                  className="flex-shrink-0 border-blue-300 text-blue-700 hover:bg-blue-50"
                   onClick={() => {
                     if (relatoriosViewMode === "main") {
                       setRelatoriosViewMode("backup");
@@ -944,9 +942,9 @@ export default function AdminPanel() {
             {/* Filtro por linha + upload */}
             <div className="mb-4 space-y-3">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-medium text-emerald-800">Filtrar por linha:</span>
+                <span className="text-sm font-medium text-blue-800">Filtrar por linha:</span>
                 <Select value={filtroLinhaRelatorios} onValueChange={setFiltroLinhaRelatorios}>
-                  <SelectTrigger className="w-[180px] border-emerald-300 text-emerald-800">
+                  <SelectTrigger className="w-[180px] border-blue-300 text-blue-800">
                     <SelectValue placeholder="Todas" />
                   </SelectTrigger>
                   <SelectContent>
@@ -958,12 +956,12 @@ export default function AdminPanel() {
                   </SelectContent>
                 </Select>
                 {filtroLinhaRelatorios !== "Todas" && (
-                  <span className="text-xs text-emerald-600">(novos PDFs serão salvos em &quot;{filtroLinhaRelatorios}&quot;)</span>
+                  <span className="text-xs text-blue-600">(novos PDFs serão salvos em &quot;{filtroLinhaRelatorios}&quot;)</span>
                 )}
               </div>
-              <label className="flex items-center justify-center w-full p-3 border-2 border-dashed border-emerald-300 rounded-lg cursor-pointer hover:bg-emerald-50 transition-colors">
-                <FileUp className="h-5 w-5 mr-2 text-emerald-600" />
-                <span className="text-emerald-700 font-medium">
+              <label className="flex items-center justify-center w-full p-3 border-2 border-dashed border-blue-300 rounded-lg cursor-pointer hover:bg-blue-50 transition-colors">
+                <FileUp className="h-5 w-5 mr-2 text-blue-600" />
+                <span className="text-blue-700 font-medium">
                   {uploading ? "Enviando..." : "Adicionar PDF"}
                 </span>
                 <input
@@ -1011,10 +1009,10 @@ export default function AdminPanel() {
                       return (
                         <div key={linha} className="space-y-3">
                           {/* Pasta (cabeçalho da linha) */}
-                          <div className="flex items-center space-x-2 pb-2 border-b-2 border-emerald-400 bg-emerald-50/50 rounded-t-lg px-3 py-2">
-                            <Folder className="h-5 w-5 text-emerald-600" />
-                            <h3 className="font-bold text-lg text-emerald-900">{linha}</h3>
-                            <Badge variant="outline" className="border-emerald-400 text-emerald-700 bg-white">
+                          <div className="flex items-center space-x-2 pb-2 border-b-2 border-blue-400 bg-blue-50/50 rounded-t-lg px-3 py-2">
+                            <Folder className="h-5 w-5 text-blue-600" />
+                            <h3 className="font-bold text-lg text-blue-900">{linha}</h3>
+                            <Badge variant="outline" className="border-blue-400 text-blue-700 bg-white">
                               {listaDaLinha.length} {listaDaLinha.length === 1 ? "relatório" : "relatórios"}
                             </Badge>
                           </div>
@@ -1028,10 +1026,10 @@ export default function AdminPanel() {
                               })
                               .map(([dataFormatada, relatoriosData]) => (
                                 <div key={`${linha}-${dataFormatada}`} className="space-y-2">
-                                  <div className="flex items-center space-x-2 text-sm text-emerald-700">
+                                  <div className="flex items-center space-x-2 text-sm text-blue-700">
                                     <Calendar className="h-4 w-4" />
                                     <span className="font-medium">{dataFormatada}</span>
-                                    <Badge variant="outline" className="border-emerald-300 text-emerald-600 text-xs">
+                                    <Badge variant="outline" className="border-blue-300 text-blue-600 text-xs">
                                       {relatoriosData.length} {relatoriosData.length === 1 ? "relatório" : "relatórios"}
                                     </Badge>
                                   </div>
@@ -1041,18 +1039,18 @@ export default function AdminPanel() {
                                       .map((relatorio) => (
                                         <Card
                                           key={relatorio.id}
-                                          className="border-emerald-200 hover:border-emerald-400 hover:shadow-md transition-all"
+                                          className="border-blue-200 hover:border-blue-400 hover:shadow-md transition-all"
                                         >
                                           <CardContent className="pt-4 pb-4">
                                             <div className="flex items-center justify-between">
                                               <div className="flex-1 min-w-0">
                                                 <div className="flex items-center space-x-2 mb-2">
-                                                  <FileText className="h-5 w-5 text-emerald-600 flex-shrink-0" />
-                                                  <span className="font-semibold text-emerald-900 truncate">
+                                                  <FileText className="h-5 w-5 text-blue-600 flex-shrink-0" />
+                                                  <span className="font-semibold text-blue-900 truncate">
                                                     {relatorio.nome}
                                                   </span>
                                                 </div>
-                                                <div className="text-xs text-emerald-600 ml-7">
+                                                <div className="text-xs text-blue-600 ml-7">
                                                   <span>{formatDate(relatorio.created_at)}</span>
                                                 </div>
                                               </div>
@@ -1074,7 +1072,7 @@ export default function AdminPanel() {
                                                     showAlert(`Erro ao abrir PDF: ${err.message}`);
                                                   }
                                                 }}
-                                                className="border-emerald-400 text-emerald-700 hover:bg-emerald-50 ml-4 flex-shrink-0"
+                                                className="border-blue-400 text-blue-700 hover:bg-blue-50 ml-4 flex-shrink-0"
                                               >
                                                 <Download className="h-4 w-4 mr-2" />
                                                 Abrir
@@ -1100,7 +1098,7 @@ export default function AdminPanel() {
 
             {relatoriosViewMode === "backup" && (
               <div className="space-y-4">
-                <p className="text-sm text-emerald-700">
+                <p className="text-sm text-blue-700">
                   Relatórios movidos para backup (duplicados do mesmo dia ou de meses anteriores).
                 </p>
                 <ScrollArea className="h-[55vh] pr-4">
@@ -1121,10 +1119,10 @@ export default function AdminPanel() {
                           const porData = agruparPorData(listaDaLinha);
                           return (
                             <div key={linha} className="space-y-3">
-                              <div className="flex items-center space-x-2 pb-2 border-b-2 border-amber-400 bg-amber-50/50 rounded-t-lg px-3 py-2">
-                                <Folder className="h-5 w-5 text-amber-600" />
-                                <h3 className="font-bold text-lg text-amber-900">{linha}</h3>
-                                <Badge variant="outline" className="border-amber-400 text-amber-700 bg-white">
+                              <div className="flex items-center space-x-2 pb-2 border-b-2 border-violet-400 bg-violet-50/50 rounded-t-lg px-3 py-2">
+                                <Folder className="h-5 w-5 text-violet-600" />
+                                <h3 className="font-bold text-lg text-violet-900">{linha}</h3>
+                                <Badge variant="outline" className="border-violet-400 text-violet-700 bg-white">
                                   {listaDaLinha.length} {listaDaLinha.length === 1 ? "relatório" : "relatórios"}
                                 </Badge>
                               </div>
@@ -1137,10 +1135,10 @@ export default function AdminPanel() {
                                   })
                                   .map(([dataFormatada, relatoriosData]) => (
                                     <div key={`${linha}-${dataFormatada}`} className="space-y-2">
-                                      <div className="flex items-center space-x-2 text-sm text-amber-700">
+                                      <div className="flex items-center space-x-2 text-sm text-violet-700">
                                         <Calendar className="h-4 w-4" />
                                         <span className="font-medium">{dataFormatada}</span>
-                                        <Badge variant="outline" className="border-amber-300 text-amber-600 text-xs">
+                                        <Badge variant="outline" className="border-violet-300 text-violet-600 text-xs">
                                           {relatoriosData.length} {relatoriosData.length === 1 ? "relatório" : "relatórios"}
                                         </Badge>
                                       </div>
@@ -1148,15 +1146,15 @@ export default function AdminPanel() {
                                         {relatoriosData
                                           .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
                                           .map((relatorio) => (
-                                            <Card key={relatorio.id} className="border-amber-200 hover:border-amber-400">
+                                            <Card key={relatorio.id} className="border-violet-200 hover:border-violet-400">
                                               <CardContent className="pt-4 pb-4">
                                                 <div className="flex items-center justify-between">
                                                   <div className="flex-1 min-w-0">
                                                     <div className="flex items-center space-x-2 mb-2">
-                                                      <FileText className="h-5 w-5 text-amber-600 flex-shrink-0" />
-                                                      <span className="font-semibold text-amber-900 truncate">{relatorio.nome}</span>
+                                                      <FileText className="h-5 w-5 text-violet-600 flex-shrink-0" />
+                                                      <span className="font-semibold text-violet-900 truncate">{relatorio.nome}</span>
                                                     </div>
-                                                    <div className="text-xs text-amber-600 ml-7">{formatDate(relatorio.created_at)}</div>
+                                                    <div className="text-xs text-violet-600 ml-7">{formatDate(relatorio.created_at)}</div>
                                                   </div>
                                                   <Button
                                                     variant="outline"
@@ -1171,7 +1169,7 @@ export default function AdminPanel() {
                                                         showAlert(`Erro ao abrir PDF: ${err.message}`);
                                                       }
                                                     }}
-                                                    className="border-amber-400 text-amber-700 hover:bg-amber-50 ml-4 flex-shrink-0"
+                                                    className="border-violet-400 text-violet-700 hover:bg-violet-50 ml-4 flex-shrink-0"
                                                   >
                                                     <Download className="h-4 w-4 mr-2" />
                                                     Abrir
@@ -1199,16 +1197,16 @@ export default function AdminPanel() {
         <Dialog open={licencaDialogOpen} onOpenChange={setLicencaDialogOpen}>
           <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle className="text-emerald-900 flex items-center gap-2">
+              <DialogTitle className="text-blue-900 flex items-center gap-2">
                 <Scale className="h-5 w-5" />
                 Sobre / Licença do Software
               </DialogTitle>
-              <DialogDescription className="text-emerald-700">
+              <DialogDescription className="text-blue-700">
                 Licença de uso do software RELATE
               </DialogDescription>
             </DialogHeader>
             <ScrollArea className="h-[60vh] pr-4">
-              <div className="space-y-4 text-sm text-emerald-900 whitespace-pre-wrap">
+              <div className="space-y-4 text-sm text-blue-900 whitespace-pre-wrap">
                 <div className="font-semibold text-base">LICENÇA DE USO DO SOFTWARE — RELATE</div>
                 <div>
                   <strong>Nome do Software:</strong> RELATE<br />

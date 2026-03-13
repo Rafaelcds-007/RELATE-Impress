@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AlertProvider } from "../src/contexts/AlertContext";
+import { ErrorBoundary } from "../src/components/ErrorBoundary";
 import Login from "../src/pages/Login";
 import Cadastro from "../src/pages/Cadastro";
 import ResetPin from "../src/pages/ResetPin";
@@ -25,7 +26,7 @@ export default function App() {
         <Route path="/admin" element={<AdminPanel />} />
         <Route path="/admin/backups" element={<AdminBackups />} />
         <Route path="/admin/graphs" element={<AdminGraphs />} />
-        <Route path="/moderador" element={<ModeradorPanel />} />
+        <Route path="/moderador" element={<ErrorBoundary><ModeradorPanel /></ErrorBoundary>} />
         <Route path="/ti" element={<TiPanel />} />
       </Routes>
     </BrowserRouter>

@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,20 +21,18 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { ArrowLeft, AlertTriangle, CheckCircle, ChevronLeft, ChevronRight, Trophy, Star, Wrench, Crown, Factory, Calendar, Filter, UserPlus, LogIn } from "lucide-react";
+import { ArrowLeft, AlertTriangle, CheckCircle, ChevronLeft, ChevronRight, Trophy, Star, Wrench, Crown, Factory, Calendar, Filter, UserPlus, LogIn, Package, Tag, Clock } from "lucide-react";
 import bcrypt from "bcryptjs";
-import brazilataBackImage from "../imagem/Brasilatapixel.png";
+import brazilataBackImage from "../imagem/Moderador.back.png";
 import { useAlert } from "@/contexts/AlertContext";
 
 const ADMIN_PASSWORD = "admin123";
 
 const LINHAS = [
-  "16 Litros",
-  "18 Litros",
-  "1/4",
-  "Aerossol",
-  "Híbrido",
-  "Galão",
+  "PLA",
+  "ABS",
+  "TPU",
+  "PETG",
 ];
 
 export default function ModeradorPanel() {
@@ -52,12 +50,14 @@ export default function ModeradorPanel() {
   const [cadastroNome, setCadastroNome] = useState("");
   const [cadastroSenha, setCadastroSenha] = useState("");
   const [cadastroConfirmar, setCadastroConfirmar] = useState("");
+  const [cadastroTipo, setCadastroTipo] = useState("sistema");
   const [cadastroSaving, setCadastroSaving] = useState(false);
   const [cadastroError, setCadastroError] = useState("");
   const [conquistasDialogOpen, setConquistasDialogOpen] = useState(false);
   const [divergenciasPendentes, setDivergenciasPendentes] = useState([]);
   const [divergenciasResolvidas, setDivergenciasResolvidas] = useState([]);
   const [divergenciasBackup, setDivergenciasBackup] = useState([]);
+  const [bipagemComponentes, setBipagemComponentes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [currentMissionIndex, setCurrentMissionIndex] = useState(0);
   const [linhaFiltro, setLinhaFiltro] = useState("Todas");
@@ -81,10 +81,12 @@ export default function ModeradorPanel() {
     try {
       const { data, error } = await supabase
         .from("moderadores")
-        .select("id, nome, ativo")
+        .select("id, nome, ativo, tipo")
         .eq("ativo", true)
         .order("nome");
-      if (!error && data) setModeradores(data || []);
+      if (!error && data) {
+        setModeradores((data || []).map((m) => ({ ...m, tipo: m.tipo ?? "sistema" })));
+      }
     } catch (e) {
       console.warn("Tabela moderadores pode não existir:", e);
     }
@@ -104,7 +106,7 @@ export default function ModeradorPanel() {
       if (saved) {
         try {
           const m = JSON.parse(saved);
-          setModeradorLogado(m);
+          setModeradorLogado({ ...m, tipo: m.tipo || "sistema" });
         } catch {}
       }
 
@@ -153,6 +155,17 @@ export default function ModeradorPanel() {
       if (!backupError && backupData) {
         setDivergenciasBackup(backupData);
       }
+
+      // Carregar bipagem de componentes (para Moderador Componente)
+      try {
+        const { data: bipagemData, error: bipagemError } = await supabase
+          .from("bipagem_componentes")
+          .select("*")
+          .order("created_at", { ascending: false });
+        if (!bipagemError && bipagemData) setBipagemComponentes(bipagemData);
+      } catch {
+        // Tabela pode não existir ainda
+      }
     } catch (err) {
       console.error("Erro ao carregar dados:", err);
     } finally {
@@ -177,7 +190,7 @@ export default function ModeradorPanel() {
     try {
       const { data, error } = await supabase
         .from("moderadores")
-        .select("id, nome, senha_hash")
+        .select("id, nome, senha_hash, tipo")
         .eq("id", mod.id)
         .single();
       if (error || !data) {
@@ -189,7 +202,7 @@ export default function ModeradorPanel() {
         setLoginError("Senha incorreta.");
         return;
       }
-      const m = { id: data.id, nome: data.nome };
+      const m = { id: data.id, nome: data.nome, tipo: data.tipo ?? "sistema" };
       setModeradorLogado(m);
       localStorage.setItem("moderadorLogado", JSON.stringify(m));
       setLoginModeradorId("");
@@ -212,6 +225,7 @@ export default function ModeradorPanel() {
     setCadastroNome("");
     setCadastroSenha("");
     setCadastroConfirmar("");
+    setCadastroTipo("sistema");
     setCadastroError("");
   };
 
@@ -252,6 +266,7 @@ export default function ModeradorPanel() {
         nome: cadastroNome.trim(),
         senha_hash: hash,
         ativo: true,
+        tipo: cadastroTipo,
       });
       if (error) {
         setCadastroError(error.message || "Erro ao cadastrar.");
@@ -372,6 +387,22 @@ export default function ModeradorPanel() {
                   );
                 });
               }
+            }
+          )
+          .on(
+            "postgres_changes",
+            {
+              event: "INSERT",
+              schema: "public",
+              table: "bipagem_componentes",
+            },
+            (payload) => {
+              const nova = payload.new;
+              setBipagemComponentes((prev) => {
+                const exists = prev.some((b) => b.id === nova.id);
+                if (exists) return prev;
+                return [nova, ...prev];
+              });
             }
           )
           .subscribe((status) => {
@@ -553,23 +584,23 @@ export default function ModeradorPanel() {
       >
         <div className="absolute inset-0 bg-black/50"></div>
         <div className="relative z-10 w-full max-w-md mx-4">
-          <Card className="border-2 border-amber-400 bg-amber-50/95 backdrop-blur-sm">
+          <Card className="border-2 border-violet-400 bg-violet-50/95 backdrop-blur-sm">
             <CardContent className="p-6 sm:p-8">
               <div className="text-center mb-6">
-                <Factory className="h-10 w-10 text-amber-600 mx-auto mb-2" />
-                <h1 className="text-2xl font-bold text-emerald-900">Central de Missões</h1>
-                <p className="text-sm text-emerald-700 mt-1">Quem está entrando?</p>
+                <Factory className="h-10 w-10 text-violet-600 mx-auto mb-2" />
+                <h1 className="text-2xl font-bold text-blue-900">Central de Missões</h1>
+                <p className="text-sm text-blue-700 mt-1">Quem está entrando?</p>
               </div>
               {moderadores.length === 0 && (
-                <div className="mb-4 p-3 bg-amber-100 border border-amber-300 rounded-lg text-sm text-amber-900">
+                <div className="mb-4 p-3 bg-violet-100 border border-violet-300 rounded-lg text-sm text-violet-900">
                   Nenhum moderador cadastrado. Clique em &quot;Cadastre-se&quot; e informe a senha do ADM para criar o primeiro.
                 </div>
               )}
               <form onSubmit={handleLoginModerador} className="space-y-4">
                 <div className="space-y-2">
-                  <Label className="text-emerald-900">Moderador</Label>
+                  <Label className="text-blue-900">Moderador</Label>
                   <Select value={loginModeradorId} onValueChange={(v) => { setLoginModeradorId(v); setLoginError(""); }} disabled={moderadores.length === 0}>
-                    <SelectTrigger className="bg-white border-amber-200">
+                    <SelectTrigger className="bg-white border-violet-200">
                       <SelectValue placeholder={moderadores.length === 0 ? "Cadastre-se primeiro" : "Selecione..."} />
                     </SelectTrigger>
                     <SelectContent>
@@ -580,26 +611,26 @@ export default function ModeradorPanel() {
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-emerald-900">Senha</Label>
+                  <Label className="text-blue-900">Senha</Label>
                   <Input
                     type="password"
                     value={loginSenha}
                     onChange={(e) => { setLoginSenha(e.target.value); setLoginError(""); }}
                     placeholder="Digite sua senha"
-                    className="bg-white border-amber-200"
+                    className="bg-white border-violet-200"
                   />
                 </div>
                 {loginError && <p className="text-sm text-red-600">{loginError}</p>}
-                <Button type="submit" className="w-full bg-amber-500 hover:bg-amber-600 text-white">
+                <Button type="submit" className="w-full bg-violet-500 hover:bg-violet-600 text-white">
                   <LogIn className="h-4 w-4 mr-2" />
                   Entrar
                 </Button>
               </form>
-              <div className="mt-4 pt-4 border-t border-amber-200">
+              <div className="mt-4 pt-4 border-t border-violet-200">
                 <Button
                   type="button"
                   variant="outline"
-                  className="w-full border-amber-300 text-amber-800 hover:bg-amber-100"
+                  className="w-full border-violet-300 text-violet-800 hover:bg-violet-100"
                   onClick={handleAbrirCadastro}
                 >
                   <UserPlus className="h-4 w-4 mr-2" />
@@ -607,7 +638,7 @@ export default function ModeradorPanel() {
                 </Button>
               </div>
               <div className="mt-4">
-                <Button variant="ghost" size="sm" onClick={() => navigate("/login")} className="text-emerald-700">
+                <Button variant="ghost" size="sm" onClick={() => navigate("/login")} className="text-blue-700">
                   <ArrowLeft className="h-4 w-4 mr-1" />
                   Voltar ao Login
                 </Button>
@@ -654,6 +685,18 @@ export default function ModeradorPanel() {
                     />
                   </div>
                   <div className="space-y-2">
+                    <Label>Tipo de moderador</Label>
+                    <Select value={cadastroTipo} onValueChange={setCadastroTipo}>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="sistema">Sistema (resolve divergências)</SelectItem>
+                        <SelectItem value="componente">Componente (biblioteca de etiquetas)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
                     <Label>Senha</Label>
                     <Input
                       type="password"
@@ -689,6 +732,99 @@ export default function ModeradorPanel() {
     );
   }
 
+  // Moderador Componente - Biblioteca de etiquetas
+  if (moderadorLogado?.tipo === "componente") {
+    const agrupadoPorEtiqueta = bipagemComponentes.reduce((acc, b) => {
+      const cod = b.codigo_etiqueta || "(sem código)";
+      if (!acc[cod]) acc[cod] = [];
+      acc[cod].push(b);
+      return acc;
+    }, {});
+    const formatarDataHora = (d) => {
+      if (!d) return "";
+      const dt = new Date(d);
+      return dt.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    };
+
+    return (
+      <div 
+        className="min-h-screen relative"
+        style={{
+          backgroundImage: `url(${brazilataBackImage})`,
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+          backgroundAttachment: "fixed",
+        }}
+      >
+        <div className="absolute inset-0 bg-black/50 pointer-events-none" />
+        <div className="relative z-10 container mx-auto px-3 sm:px-4 py-4 sm:py-8">
+          <div className="mb-6 flex items-center justify-between flex-wrap gap-2">
+            <Button variant="outline" onClick={() => navigate("/login")} className="border-white/30 bg-white/80 backdrop-blur-sm text-blue-700 hover:bg-white/90">
+              <ArrowLeft className="h-4 w-4 mr-2" /> Voltar
+            </Button>
+            <div className="flex items-center gap-2">
+              <span className="text-white/90 text-sm px-2 py-1 bg-white/20 rounded">{moderadorLogado.nome}</span>
+              <Button variant="ghost" size="sm" onClick={handleLogoutModerador} className="text-white/80 hover:text-white">Sair</Button>
+            </div>
+          </div>
+          <div className="text-center mb-8">
+            <div className="flex items-center justify-center space-x-2 mb-3">
+              <Package className="h-8 w-8 text-violet-400" />
+              <h1 className="text-3xl font-bold text-white drop-shadow-lg">Biblioteca de Componentes</h1>
+              <Package className="h-8 w-8 text-violet-400" />
+            </div>
+            <p className="text-violet-200 text-sm">Etiquetas bipadas na linha de produção com data, hora e linhas</p>
+          </div>
+          <Card className="border-2 border-violet-400 bg-violet-50/95 backdrop-blur-sm max-w-5xl mx-auto">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-violet-900">
+                <Tag className="h-5 w-5 text-violet-600" />
+                Etiquetas utilizadas na linha
+              </CardTitle>
+              <CardDescription>Agrupadas por código, com data/hora e tipo de componente</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {Object.keys(agrupadoPorEtiqueta).length === 0 ? (
+                <p className="text-center text-violet-700 py-8">Nenhuma etiqueta bipada ainda. As bipagens da linha de produção aparecerão aqui em tempo real.</p>
+              ) : (
+                <ScrollArea className="max-h-[70vh] pr-4">
+                  <div className="space-y-6">
+                    {Object.entries(agrupadoPorEtiqueta).map(([codigo, registros]) => (
+                      <Card key={codigo} className="border-violet-200 bg-white">
+                        <CardHeader className="py-3">
+                          <CardTitle className="text-base flex items-center gap-2">
+                            <Tag className="h-4 w-4 text-violet-600" />
+                            {codigo}
+                            <Badge variant="outline" className="text-xs">{registros.length} uso(s)</Badge>
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent className="pt-0 space-y-2">
+                          {registros.map((r) => (
+                            <div key={r.id} className="flex items-center justify-between gap-4 py-2 border-b border-violet-100 last:border-0 text-sm">
+                              <div className="flex items-center gap-2">
+                                <Badge className="bg-violet-200 text-violet-900">{r.tipo_componente}</Badge>
+                                <span className="text-blue-800">{r.linha ?? "PLA"}</span>
+                                {r.usuario && <span className="text-gray-600">• {r.usuario}</span>}
+                              </div>
+                              <div className="flex items-center gap-1 text-violet-700">
+                                <Clock className="h-3.5 w-3.5" />
+                                {formatarDataHora(r.created_at)}
+                              </div>
+                            </div>
+                          ))}
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                </ScrollArea>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div 
       className="min-h-screen relative"
@@ -720,7 +856,7 @@ export default function ModeradorPanel() {
           <Button
             variant="outline"
             onClick={() => navigate("/login")}
-            className="border-white/30 bg-white/80 backdrop-blur-sm text-emerald-700 hover:bg-white/90 text-sm sm:text-base"
+            className="border-white/30 bg-white/80 backdrop-blur-sm text-blue-700 hover:bg-white/90 text-sm sm:text-base"
           >
             <ArrowLeft className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2" />
             Voltar
@@ -729,7 +865,7 @@ export default function ModeradorPanel() {
             <Button
               variant="outline"
               onClick={() => setConquistasDialogOpen(true)}
-              className="border-amber-400 bg-amber-50/80 backdrop-blur-sm text-amber-800 hover:bg-amber-100 text-sm"
+              className="border-violet-400 bg-violet-50/80 backdrop-blur-sm text-violet-800 hover:bg-violet-100 text-sm"
             >
               <Trophy className="h-4 w-4 mr-2" />
               Conquistas
@@ -751,14 +887,14 @@ export default function ModeradorPanel() {
         {/* Header - Título Central */}
         <div className="text-center mb-6 sm:mb-8">
           <div className="flex items-center justify-center space-x-2 sm:space-x-3 mb-3 sm:mb-4">
-            <Factory className="h-6 w-6 sm:h-8 sm:w-8 text-emerald-400" />
-            <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold text-white drop-shadow-lg">Brasilata</h1>
-            <Factory className="h-6 w-6 sm:h-8 sm:w-8 text-emerald-400" />
+            <Factory className="h-6 w-6 sm:h-8 sm:w-8 text-blue-400" />
+            <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold text-white drop-shadow-lg">RELATE</h1>
+            <Factory className="h-6 w-6 sm:h-8 sm:w-8 text-blue-400" />
           </div>
           <div className="flex items-center justify-center space-x-2 mb-6 sm:mb-8">
-            <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-amber-400"></div>
-            <h2 className="text-lg sm:text-xl md:text-2xl font-bold text-amber-400 drop-shadow-lg whitespace-nowrap">• CENTRAL DE MISSÕES •</h2>
-            <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-amber-400"></div>
+            <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-violet-400"></div>
+            <h2 className="text-lg sm:text-xl md:text-2xl font-bold text-violet-400 drop-shadow-lg whitespace-nowrap">• CENTRAL DE MISSÕES •</h2>
+            <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-violet-400"></div>
           </div>
 
           {/* Boxes de Status */}
@@ -774,7 +910,7 @@ export default function ModeradorPanel() {
             </Card>
 
             {/* Resolvidas */}
-            <Card className="border-4 border-emerald-400 bg-emerald-500/90 backdrop-blur-sm px-6 py-6 min-w-[180px] max-w-[200px] w-full sm:w-auto">
+            <Card className="border-4 border-blue-400 bg-blue-500/90 backdrop-blur-sm px-6 py-6 min-w-[180px] max-w-[200px] w-full sm:w-auto">
               <CardContent className="p-0">
                 <div className="text-center">
                   <div className="text-5xl sm:text-6xl font-bold text-white mb-2 break-words">{divergenciasResolvidas.length}</div>
@@ -808,9 +944,9 @@ export default function ModeradorPanel() {
               
               {/* Filtro por Linha */}
               <div className="flex items-center justify-center space-x-2 sm:space-x-3 mb-4 sm:mb-6">
-                <Filter className="h-4 w-4 sm:h-5 sm:w-5 text-amber-400" />
+                <Filter className="h-4 w-4 sm:h-5 sm:w-5 text-violet-400" />
                 <Select value={linhaFiltro} onValueChange={setLinhaFiltro}>
-                  <SelectTrigger className="w-[160px] sm:w-[200px] bg-white/90 backdrop-blur-sm border-2 border-amber-400 text-emerald-900 font-semibold text-sm sm:text-base">
+                  <SelectTrigger className="w-[160px] sm:w-[200px] bg-white/90 backdrop-blur-sm border-2 border-violet-400 text-blue-900 font-semibold text-sm sm:text-base">
                     <SelectValue placeholder="Filtrar por linha" />
                   </SelectTrigger>
                   <SelectContent>
@@ -850,22 +986,22 @@ export default function ModeradorPanel() {
               )}
 
               {/* Card Principal */}
-              <Card className="border-2 sm:border-4 border-amber-400 bg-amber-50/95 backdrop-blur-sm">
+              <Card className="border-2 sm:border-4 border-violet-400 bg-violet-50/95 backdrop-blur-sm">
                 <CardContent className="p-4 sm:p-6 md:p-8">
                   <div className="flex items-start space-x-2 sm:space-x-3 mb-3 sm:mb-4">
-                    <AlertTriangle className="h-5 w-5 sm:h-6 sm:w-6 text-amber-600 flex-shrink-0 mt-1" />
+                    <AlertTriangle className="h-5 w-5 sm:h-6 sm:w-6 text-violet-600 flex-shrink-0 mt-1" />
                     <div className="flex-1 min-w-0">
-                      <div className="text-sm sm:text-base md:text-lg font-bold text-amber-900 mb-2">A MISSÃO ATIVA</div>
-                      <div className="text-lg sm:text-xl md:text-2xl font-bold text-emerald-900 mb-3 sm:mb-4 break-words">{currentMission.texto}</div>
-                      <div className="text-sm sm:text-base text-emerald-700 mb-3 sm:mb-4">
+                      <div className="text-sm sm:text-base md:text-lg font-bold text-violet-900 mb-2">A MISSÃO ATIVA</div>
+                      <div className="text-lg sm:text-xl md:text-2xl font-bold text-blue-900 mb-3 sm:mb-4 break-words">{currentMission.texto}</div>
+                      <div className="text-sm sm:text-base text-blue-700 mb-3 sm:mb-4">
                         <div className="font-semibold mb-1">Linha: {currentMission.linha}</div>
                         {currentMission.responsavel && (
-                          <div className="text-xs sm:text-sm text-emerald-600">
+                          <div className="text-xs sm:text-sm text-blue-600">
                             Responsável: {currentMission.responsavel}
                           </div>
                         )}
                       </div>
-                      <div className="flex items-center space-x-2 text-xs sm:text-sm text-emerald-600">
+                      <div className="flex items-center space-x-2 text-xs sm:text-sm text-blue-600">
                         <Calendar className="h-3 w-3 sm:h-4 sm:w-4" />
                         <span>{formatDate(currentMission.created_at || currentMission.data)}</span>
                       </div>
@@ -875,7 +1011,7 @@ export default function ModeradorPanel() {
                   <div className="mt-4 sm:mt-6">
                     <Button
                       onClick={handleResolveMission}
-                      className="w-full bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white font-bold py-3 sm:py-4 text-base sm:text-lg border-2 sm:border-4 border-white shadow-lg"
+                      className="w-full bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white font-bold py-3 sm:py-4 text-base sm:text-lg border-2 sm:border-4 border-white shadow-lg"
                     >
                       <CheckCircle className="h-4 w-4 sm:h-5 sm:w-5 mr-2" />
                       ✓ CORRIGIDO!
@@ -893,7 +1029,7 @@ export default function ModeradorPanel() {
                       onClick={() => handleMissionSelect(index)}
                       className={`w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full transition-all ${
                         index === currentMissionIndex
-                          ? "bg-emerald-400 scale-125"
+                          ? "bg-blue-400 scale-125"
                           : "bg-gray-400 hover:bg-gray-500"
                       }`}
                     />
@@ -904,20 +1040,20 @@ export default function ModeradorPanel() {
           </div>
         ) : (
           <div className="text-center mb-8 sm:mb-12 px-4">
-            <Card className="border-2 sm:border-4 border-amber-400 bg-amber-50/95 backdrop-blur-sm max-w-4xl mx-auto">
+            <Card className="border-2 sm:border-4 border-violet-400 bg-violet-50/95 backdrop-blur-sm max-w-4xl mx-auto">
               <CardContent className="p-4 sm:p-6 md:p-8">
-                <div className="text-lg sm:text-xl md:text-2xl font-bold text-emerald-900 mb-3 sm:mb-4">
+                <div className="text-lg sm:text-xl md:text-2xl font-bold text-blue-900 mb-3 sm:mb-4">
                   {linhaFiltro === "Todas" ? "🎉 Nenhuma missão pendente!" : `🎉 Nenhuma missão pendente na linha "${linhaFiltro}"!`}
                 </div>
-                <div className="text-sm sm:text-base text-emerald-700 mt-2 mb-4">
+                <div className="text-sm sm:text-base text-blue-700 mt-2 mb-4">
                   {linhaFiltro === "Todas" ? "Todas as divergências foram resolvidas." : "Todas as divergências desta linha foram resolvidas."}
                 </div>
                 
                 {/* Filtro por Linha - também aparece quando não há missões */}
                 <div className="flex items-center justify-center space-x-2 sm:space-x-3">
-                  <Filter className="h-4 w-4 sm:h-5 sm:w-5 text-amber-600" />
+                  <Filter className="h-4 w-4 sm:h-5 sm:w-5 text-violet-600" />
                   <Select value={linhaFiltro} onValueChange={setLinhaFiltro}>
-                    <SelectTrigger className="w-[160px] sm:w-[200px] bg-white/90 backdrop-blur-sm border-2 border-amber-400 text-emerald-900 font-semibold text-sm sm:text-base">
+                    <SelectTrigger className="w-[160px] sm:w-[200px] bg-white/90 backdrop-blur-sm border-2 border-violet-400 text-blue-900 font-semibold text-sm sm:text-base">
                       <SelectValue placeholder="Filtrar por linha" />
                     </SelectTrigger>
                     <SelectContent>
@@ -942,7 +1078,7 @@ export default function ModeradorPanel() {
         <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Trophy className="h-6 w-6 text-amber-500" />
+              <Trophy className="h-6 w-6 text-violet-500" />
               Conquistas de {moderadorLogado?.nome}
             </DialogTitle>
             <DialogDescription>
@@ -957,7 +1093,7 @@ export default function ModeradorPanel() {
                   key={conquista.id}
                   className={`border-2 ${
                     conquista.desbloqueada
-                      ? "border-amber-400 bg-amber-50/95"
+                      ? "border-violet-400 bg-violet-50/95"
                       : "border-gray-300 bg-gray-100"
                   }`}
                 >
@@ -965,23 +1101,23 @@ export default function ModeradorPanel() {
                     <div
                       className={`mb-3 mx-auto w-14 h-14 flex items-center justify-center ${
                         conquista.desbloqueada
-                          ? "text-amber-600"
+                          ? "text-violet-600"
                           : "opacity-40 grayscale"
                       }`}
                     >
                       <Icon className="h-12 w-12" />
                     </div>
-                    <div className={`font-bold mb-1 ${conquista.desbloqueada ? "text-emerald-900" : "text-gray-500"}`}>
+                    <div className={`font-bold mb-1 ${conquista.desbloqueada ? "text-blue-900" : "text-gray-500"}`}>
                       {conquista.nome}
                     </div>
-                    <div className={`text-xs mb-2 ${conquista.desbloqueada ? "text-emerald-700" : "text-gray-400"}`}>
+                    <div className={`text-xs mb-2 ${conquista.desbloqueada ? "text-blue-700" : "text-gray-400"}`}>
                       {conquista.descricao}
                     </div>
-                    <div className={`text-sm font-bold ${conquista.desbloqueada ? "text-amber-600" : "text-gray-400"}`}>
+                    <div className={`text-sm font-bold ${conquista.desbloqueada ? "text-violet-600" : "text-gray-400"}`}>
                       Objetivo: {conquista.objetivo}x
                     </div>
                     {conquista.desbloqueada ? (
-                      <Badge className="mt-2 bg-emerald-600 text-white">Desbloqueada!</Badge>
+                      <Badge className="mt-2 bg-blue-600 text-white">Desbloqueada!</Badge>
                     ) : (
                       <span className="text-xs text-gray-400">Em modo silhueta até cumprir</span>
                     )}

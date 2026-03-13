@@ -34,18 +34,16 @@ import {
 } from "recharts";
 import { ArrowLeft, TrendingUp, Calendar, Filter, Factory, AlertCircle, Repeat, Download, Info } from "lucide-react";
 import ExcelJS from "exceljs";
-import brazilataBackImage from "../imagem/Brazilata.back.png";
+import brazilataBackImage from "../imagem/Relate.back.png";
 import { useAlert } from "@/contexts/AlertContext";
 
 // Lista de linhas de montagem
 const LINHAS_MONTAGEM = [
   { id: "todas", name: "Todas as Linhas" },
-  { id: "16 Litros", name: "16 Litros" },
-  { id: "18 Litros", name: "18 Litros" },
-  { id: "1/4", name: "1/4" },
-  { id: "Aerossol", name: "Aerossol" },
-  { id: "Híbrido", name: "Híbrido" },
-  { id: "Galão", name: "Galão" },
+  { id: "PLA", name: "PLA" },
+  { id: "ABS", name: "ABS" },
+  { id: "TPU", name: "TPU" },
+  { id: "PETG", name: "PETG" },
 ];
 
 export default function AdminGraphs() {
@@ -600,13 +598,13 @@ export default function AdminGraphs() {
             <Button
               variant="outline"
               onClick={() => navigate("/admin")}
-              className="border-white/30 bg-white/80 backdrop-blur-sm text-emerald-700 hover:bg-white/90 text-sm sm:text-base flex-shrink-0"
+              className="border-white/30 bg-white/80 backdrop-blur-sm text-blue-700 hover:bg-white/90 text-sm sm:text-base flex-shrink-0"
             >
               <ArrowLeft className="h-3 w-3 sm:h-4 sm:w-4 mr-1 sm:mr-2" />
               <span className="hidden sm:inline">Voltar</span>
             </Button>
             <div className="flex items-center space-x-2 sm:space-x-3 min-w-0">
-              <TrendingUp className="h-6 w-6 sm:h-8 sm:w-8 text-emerald-400 flex-shrink-0" />
+              <TrendingUp className="h-6 w-6 sm:h-8 sm:w-8 text-blue-400 flex-shrink-0" />
               <h1 className="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-bold text-white drop-shadow-lg truncate min-w-0">
                 Visualização de Gráficos
               </h1>
@@ -618,7 +616,7 @@ export default function AdminGraphs() {
             <Button
               variant="outline"
               onClick={exportarParaExcel}
-              className="border-emerald-400/50 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30 hover:text-emerald-100 text-sm flex items-center gap-2"
+              className="border-blue-400/50 bg-blue-500/20 text-blue-200 hover:bg-blue-500/30 hover:text-blue-100 text-sm flex items-center gap-2"
               title="Exportar gráfico atual para Excel"
             >
               <Download className="h-4 w-4" />
@@ -630,17 +628,17 @@ export default function AdminGraphs() {
             <div className="flex flex-col sm:flex-row items-center justify-center w-full sm:w-auto gap-3">
               {/* Filtro por Linha de Montagem */}
               <div className="flex items-center gap-2">
-              <Factory className="h-4 w-4 text-amber-400 flex-shrink-0" />
+              <Factory className="h-4 w-4 text-violet-400 flex-shrink-0" />
               <Select value={linhaFiltro} onValueChange={setLinhaFiltro}>
-                <SelectTrigger className="w-[180px] bg-black/60 backdrop-blur-sm border-amber-400/50 text-amber-100 h-9">
+                <SelectTrigger className="w-[180px] bg-black/60 backdrop-blur-sm border-violet-400/50 text-violet-100 h-9">
                   <SelectValue placeholder="Selecione a linha" />
                 </SelectTrigger>
-                <SelectContent className="bg-gray-900 border-amber-400/50">
+                <SelectContent className="bg-gray-900 border-violet-400/50">
                   {LINHAS_MONTAGEM.map((linha) => (
                     <SelectItem
                       key={linha.id}
                       value={linha.id}
-                      className="text-amber-100 focus:bg-amber-500/20 focus:text-amber-50"
+                      className="text-violet-100 focus:bg-violet-500/20 focus:text-violet-50"
                     >
                       {linha.name}
                     </SelectItem>
@@ -651,15 +649,15 @@ export default function AdminGraphs() {
 
               {/* Filtro por Tipo de Dado */}
               <div className="flex items-center gap-2">
-              <Filter className="h-4 w-4 text-emerald-400 flex-shrink-0" />
-              <div className="flex items-center gap-1 bg-black/60 backdrop-blur-sm border border-emerald-400/50 rounded-lg p-1">
+              <Filter className="h-4 w-4 text-blue-400 flex-shrink-0" />
+              <div className="flex items-center gap-1 bg-black/60 backdrop-blur-sm border border-blue-400/50 rounded-lg p-1">
                 <Button
                   variant={filterMode === "all" ? "default" : "ghost"}
                   onClick={() => setFilterMode("all")}
                   className={`text-xs sm:text-sm h-7 px-2 ${
                     filterMode === "all"
-                      ? "bg-emerald-600 text-white hover:bg-emerald-700"
-                      : "text-emerald-200 hover:bg-emerald-500/20"
+                      ? "bg-blue-600 text-white hover:bg-blue-700"
+                      : "text-blue-200 hover:bg-blue-500/20"
                   }`}
                 >
                   Todos
@@ -701,18 +699,18 @@ export default function AdminGraphs() {
         )}
 
         {/* Gráfico Comparativo - Todos os dados juntos */}
-        <Card className="mb-6 bg-black/90 backdrop-blur-sm border-emerald-400/50">
+        <Card className="mb-6 bg-black/90 backdrop-blur-sm border-blue-400/50">
           <CardHeader>
-            <CardTitle className="text-emerald-300 text-lg sm:text-xl flex items-center">
+            <CardTitle className="text-blue-300 text-lg sm:text-xl flex items-center">
               <Calendar className="h-5 w-5 mr-2" />
               Visão Geral Comparativa
               {linhaFiltro !== "todas" && (
-                <span className="ml-2 text-amber-400 text-sm font-normal">
+                <span className="ml-2 text-violet-400 text-sm font-normal">
                   - {LINHAS_MONTAGEM.find(l => l.id === linhaFiltro)?.name}
                 </span>
               )}
             </CardTitle>
-            <CardDescription className="text-emerald-200">
+            <CardDescription className="text-blue-200">
               Comparação entre divergências, refugos e divergências corrigidas
               ao longo do tempo
               {linhaFiltro === "todas" ? " (todas as linhas)" : ""}
@@ -720,7 +718,7 @@ export default function AdminGraphs() {
           </CardHeader>
           <CardContent>
             {combinedData.length === 0 ? (
-              <div className="text-center py-12 text-emerald-200">
+              <div className="text-center py-12 text-blue-200">
                 <p className="text-lg font-medium">Nenhum dado disponível</p>
                 <p className="text-sm mt-2">
                   Os dados de backup ainda não foram carregados
@@ -923,18 +921,18 @@ export default function AdminGraphs() {
           </Card>
 
           {/* Gráfico de Divergências Corrigidas */}
-          <Card className="bg-black/90 backdrop-blur-sm border-green-400/50">
+          <Card className="bg-black/90 backdrop-blur-sm border-blue-400/50">
             <CardHeader>
-              <CardTitle className="text-green-300 text-base sm:text-lg">
+              <CardTitle className="text-blue-300 text-base sm:text-lg">
                 Divergências Corrigidas
               </CardTitle>
-              <CardDescription className="text-green-200 text-xs sm:text-sm">
+              <CardDescription className="text-blue-200 text-xs sm:text-sm">
                 Evolução ao longo do tempo
               </CardDescription>
             </CardHeader>
             <CardContent>
               {divergenciasCorrigidasData.length === 0 ? (
-                <div className="text-center py-8 text-green-200 text-sm">
+                <div className="text-center py-8 text-blue-200 text-sm">
                   Nenhum dado disponível
                 </div>
               ) : (
@@ -973,16 +971,16 @@ export default function AdminGraphs() {
 
         {/* Dialog de Detalhes de Etapas com Perdas */}
         <Dialog open={detalhesEtapasDialogOpen} onOpenChange={setDetalhesEtapasDialogOpen}>
-          <DialogContent className="bg-gray-900 border-amber-400/50 max-w-3xl max-h-[80vh]">
+          <DialogContent className="bg-gray-900 border-violet-400/50 max-w-3xl max-h-[80vh]">
             <DialogHeader>
-              <DialogTitle className="text-amber-300 text-xl flex items-center gap-2">
+              <DialogTitle className="text-violet-300 text-xl flex items-center gap-2">
                 <AlertCircle className="h-5 w-5" />
                 Detalhes de Perdas por Etapa
               </DialogTitle>
-              <DialogDescription className="text-amber-200">
+              <DialogDescription className="text-violet-200">
                 Etapas do processo ordenadas por quantidade de perdas
                 {linhaFiltro !== "todas" && (
-                  <span className="ml-2 text-amber-400">
+                  <span className="ml-2 text-violet-400">
                     - {LINHAS_MONTAGEM.find(l => l.id === linhaFiltro)?.name}
                   </span>
                 )}
@@ -990,7 +988,7 @@ export default function AdminGraphs() {
             </DialogHeader>
             <ScrollArea className="max-h-[60vh] pr-4">
               {etapasComPerdas.length === 0 ? (
-                <div className="text-center py-12 text-amber-200">
+                <div className="text-center py-12 text-violet-200">
                   <p className="text-lg font-medium mb-2">Nenhuma perda encontrada</p>
                   <p className="text-sm text-gray-400">
                     Não há registros de perdas para as etapas do processo
@@ -1001,22 +999,22 @@ export default function AdminGraphs() {
                   {etapasComPerdas.map((item, index) => (
                     <Card
                       key={index}
-                      className={`bg-gray-800/90 border-amber-400/30 ${
-                        index === 0 ? "ring-2 ring-amber-500 ring-opacity-50" : ""
+                      className={`bg-gray-800/90 border-violet-400/30 ${
+                        index === 0 ? "ring-2 ring-violet-500 ring-opacity-50" : ""
                       }`}
                     >
                       <CardHeader className="pb-3">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-3">
                             {index === 0 && (
-                              <Badge className="bg-amber-600 text-white text-xs px-2 py-0.5">
+                              <Badge className="bg-violet-600 text-white text-xs px-2 py-0.5">
                                 ⚠️ Mais Perdas
                               </Badge>
                             )}
                             <Badge className="bg-gray-600 text-white text-xs px-2 py-0.5">
                               #{index + 1}
                             </Badge>
-                            <CardTitle className="text-amber-300 text-base">
+                            <CardTitle className="text-violet-300 text-base">
                               {item.etapa}
                             </CardTitle>
                           </div>
@@ -1026,7 +1024,7 @@ export default function AdminGraphs() {
                         <div className="grid grid-cols-2 gap-4">
                           <div className="bg-gray-700/50 rounded-lg p-3">
                             <p className="text-gray-400 text-xs mb-1">Total de Perdas</p>
-                            <p className="text-amber-300 text-2xl font-bold">
+                            <p className="text-violet-300 text-2xl font-bold">
                               {item.totalPerdas.toLocaleString("pt-BR")}
                             </p>
                           </div>
@@ -1041,7 +1039,7 @@ export default function AdminGraphs() {
                           <div className="mt-3 pt-3 border-t border-gray-700">
                             <p className="text-gray-400 text-xs">
                               Média de perdas por registro:{" "}
-                              <span className="text-amber-300 font-semibold">
+                              <span className="text-violet-300 font-semibold">
                                 {(item.totalPerdas / item.quantidadeRegistros).toFixed(2)}
                               </span>
                             </p>
@@ -1067,7 +1065,7 @@ export default function AdminGraphs() {
               <DialogDescription className="text-red-200">
                 Divergências pendentes agrupadas por palavras-chave similares
                 {linhaFiltro !== "todas" && (
-                  <span className="ml-2 text-amber-400">
+                  <span className="ml-2 text-violet-400">
                     - {LINHAS_MONTAGEM.find(l => l.id === linhaFiltro)?.name}
                   </span>
                 )}

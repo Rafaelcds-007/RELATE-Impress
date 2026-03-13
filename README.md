@@ -1,6 +1,49 @@
-# Controle de Estragos - Sistema de Monitoramento de Linha de Montagem
+# RELATE — Sistema de Monitoramento de Linha de Montagem
 
 Sistema completo desenvolvido com React, shadcn/ui e Tailwind CSS para monitorar e registrar estragos na linha de montagem, gerando relatórios em PDF com chat integrado. Backend em Supabase com sincronização em tempo real.
+
+### Preview
+
+| Tela inicial | Login |
+|--------------|-------|
+| ![Tela inicial](src/imagem/Tela.inicial.png) | ![Login](src/imagem/Tela-login.png) |
+
+| Painel Admin | Central de Missões (Moderador) |
+|--------------|-------------------------------|
+| ![Admin](src/imagem/Tela-admin.png) | ![Moderador](src/imagem/Tela-moderador.png) |
+
+## 📸 Capturas de tela
+
+As imagens das telas do sistema estão em `src/imagem/` e podem ser usadas no repositório (ex.: neste README ou na Wiki do GitHub).
+
+| Tela | Arquivo |
+|------|---------|
+| Tela inicial | [Tela.inicial.png](src/imagem/Tela.inicial.png) |
+| Segunda tela | [Segunta.tela.png](src/imagem/Segunta.tela.png) |
+| Login | [Tela-login.png](src/imagem/Tela-login.png) |
+| Relatório | [Tela-Relatorio.png](src/imagem/Tela-Relatorio.png) |
+| PDF | [Tela-PDF.png](src/imagem/Tela-PDF.png) |
+| Painel Admin | [Tela-admin.png](src/imagem/Tela-admin.png) |
+| Painel Moderador | [Tela-moderador.png](src/imagem/Tela-moderador.png) |
+| Gráficos | [Tela-grafico.png](src/imagem/Tela-grafico.png) |
+| Painel TI | [Tela-TI.png](src/imagem/Tela-TI.png) |
+| Linhas (PLA, ABS, PETG, TPU) | [Linha PLA.png](src/imagem/Linha%20PLA.png), [Linha ABS.png](src/imagem/Linha%20ABS.png), [Linha PETG.png](src/imagem/Linha%20PETG.png), [Linha TPU.png](src/imagem/Linha%20TPU.png) |
+
+Exemplo de uso no README (Markdown):
+
+```markdown
+![Tela inicial](src/imagem/Tela.inicial.png)
+```
+
+## ✨ Características do site
+
+- **Multi-linha**: suporte a várias linhas de produção (PLA, ABS, PETG, TPU e embalagens 16L, 18L, 1/4, Aerossol, Híbrido, Galão).
+- **Autenticação por PIN**: login com apelido + PIN de 4 dígitos; cadastro e reset de PIN (painel TI); permissões por linha.
+- **Registro de refugo em tempo real**: formulário por etapa, chat por linha, divergências com status (pendente/resolvido), geração de PDF com upload automático.
+- **Almoxarifado (linha Híbrido)**: bipagem por câmera (celular) ou leitor (PC), cadastro de lotes e caixas, etiquetas ZPL (Zebra), ramificação de lotes.
+- **Painéis por perfil**: Admin (dashboard, relatórios, backups, gráficos), Moderador (central de missões), TI (reset de PIN, permissões por usuário).
+- **Interface responsiva**: uso de Tailwind e shadcn/ui; suporte a uso em celular e desktop.
+- **Backend Supabase**: banco de dados, Realtime, Storage e políticas RLS para segurança.
 
 ## 🚀 Início Rápido
 

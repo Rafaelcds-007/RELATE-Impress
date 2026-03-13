@@ -26,7 +26,7 @@ export function AlertProvider({ children }) {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-emerald-900">RELATE Diz</DialogTitle>
+            <DialogTitle className="text-blue-900">RELATE Diz</DialogTitle>
             <DialogDescription asChild>
               <p className="text-sm text-foreground whitespace-pre-wrap pt-2">
                 {message}
@@ -34,7 +34,7 @@ export function AlertProvider({ children }) {
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button onClick={() => setOpen(false)} className="bg-emerald-600 hover:bg-emerald-700">
+            <Button onClick={() => setOpen(false)} className="bg-blue-600 hover:bg-blue-700">
               OK
             </Button>
           </DialogFooter>

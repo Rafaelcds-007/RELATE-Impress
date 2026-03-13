@@ -231,6 +231,52 @@ ALTER TABLE divergencias ADD COLUMN IF NOT EXISTS resolvido_por BIGINT REFERENCE
 CREATE INDEX IF NOT EXISTS idx_divergencias_resolvido_por ON divergencias(resolvido_por);
 ```
 
+**Adicionar coluna `tipo` em moderadores (sistema | componente):**
+
+```sql
+ALTER TABLE moderadores ADD COLUMN IF NOT EXISTS tipo TEXT NOT NULL DEFAULT 'sistema';
+-- 'sistema' = resolve divergências | 'componente' = vê biblioteca de etiquetas da linha
+CREATE INDEX IF NOT EXISTS idx_moderadores_tipo ON moderadores(tipo);
+```
+
+### Tabela `bipagem_componentes` (Bipagem de Componentes - Linha 16 Litros)
+
+Registra componentes (Anel, Fundo, Tampa 170) bipados na linha 16 Litros. Aparece na tela do Moderador Componente.
+
+```sql
+CREATE TABLE IF NOT EXISTS bipagem_componentes (
+  id BIGSERIAL PRIMARY KEY,
+  linha TEXT NOT NULL DEFAULT '16 Litros',
+  tipo_componente TEXT NOT NULL,
+  codigo_etiqueta TEXT NOT NULL,
+  usuario TEXT,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+ALTER PUBLICATION supabase_realtime ADD TABLE bipagem_componentes;
+
+CREATE INDEX IF NOT EXISTS idx_bipagem_componentes_linha ON bipagem_componentes(linha);
+CREATE INDEX IF NOT EXISTS idx_bipagem_componentes_tipo ON bipagem_componentes(tipo_componente);
+CREATE INDEX IF NOT EXISTS idx_bipagem_componentes_codigo ON bipagem_componentes(codigo_etiqueta);
+CREATE INDEX IF NOT EXISTS idx_bipagem_componentes_created_at ON bipagem_componentes(created_at);
+```
+
+**RLS para bipagem_componentes:**
+
+```sql
+ALTER TABLE bipagem_componentes ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Permitir leitura bipagem_componentes"
+ON bipagem_componentes FOR SELECT TO authenticated USING (true);
+CREATE POLICY "Permitir leitura bipagem_componentes anon"
+ON bipagem_componentes FOR SELECT TO anon USING (true);
+
+CREATE POLICY "Permitir inserção bipagem_componentes"
+ON bipagem_componentes FOR INSERT TO authenticated WITH CHECK (true);
+CREATE POLICY "Permitir inserção bipagem_componentes anon"
+ON bipagem_componentes FOR INSERT TO anon WITH CHECK (true);
+```
+
 ### Tabela `rotulos` (Rótulos de Latas)
 
 Crie a tabela `rotulos` para sincronizar rótulos entre dispositivos:

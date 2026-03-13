@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ArrowLeft, Database, Search } from "lucide-react";
-import brazilataBackImage from "../imagem/Brazilata.back.png";
+import brazilataBackImage from "../imagem/Relate.back.png";
 
 const TABELAS = [
   { label: "Registros", value: "registros_backup" },
@@ -209,7 +209,7 @@ export default function AdminBackups() {
             <Button
               variant="outline"
               onClick={() => navigate("/admin")}
-              className="border-white/30 bg-white/80 backdrop-blur-sm text-emerald-700 hover:bg-white/90"
+              className="border-white/30 bg-white/80 backdrop-blur-sm text-blue-700 hover:bg-white/90"
             >
               <ArrowLeft className="h-4 w-4 mr-2" />
               Voltar

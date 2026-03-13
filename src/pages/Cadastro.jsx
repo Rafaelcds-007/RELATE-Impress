@@ -15,9 +15,9 @@ import { ArrowLeft, User, UserCircle, Lock, CheckCircle2, XCircle, FileText, Che
 import { useState } from "react";
 import { supabase } from "@/lib/supabase";
 import bcrypt from "bcryptjs";
-import brasilataImage from "../imagem/Brasilata.png";
-import brazilataLogo from "../imagem/brazilata.png.png";
-import lataHibridoImage from "../imagem/latahibrido.png";
+import brasilataImage from "../imagem/Tela.inicial.png";
+import brazilataLogo from "../imagem/RELATE.png";
+import lataHibridoImage from "../imagem/Segunta.tela.png";
 
 export default function Cadastro() {
   const navigate = useNavigate();
@@ -190,7 +190,7 @@ export default function Cadastro() {
   };
 
   return (
-    <div className="min-h-screen flex bg-gradient-to-br from-emerald-50 via-white to-amber-50">
+    <div className="min-h-screen flex bg-gradient-to-br from-blue-50 via-white to-violet-50">
       {/* Left Section - Promotional/Background */}
       <div className="hidden lg:flex lg:w-[60%] relative overflow-hidden">
         {/* Background Image */}
@@ -209,20 +209,22 @@ export default function Cadastro() {
           />
         </div>
         
-        {/* Content */}
-        <div className="relative z-10 flex flex-col justify-between p-8 text-white drop-shadow-lg">
-          {/* Logo */}
-          <div className="flex items-center space-x-2">
-            <UserCircle className="h-8 w-8" />
-            <h1 className="text-2xl font-bold">Cadastro de Usuário</h1>
-          </div>
+        {/* Content - centralizado verticalmente */}
+        <div className="relative z-10 flex flex-col justify-center min-h-full p-8 text-white drop-shadow-lg">
+          <div>
+            {/* Logo */}
+            <div className="flex items-center space-x-2 mb-8">
+              <UserCircle className="h-8 w-8" />
+              <h1 className="text-2xl font-bold">Cadastro de Usuário</h1>
+            </div>
 
-          {/* Promotional Text */}
-          <div className="mb-8">
-            <h2 className="text-4xl font-bold mb-4">Crie sua conta</h2>
-            <p className="text-lg leading-relaxed">
-              Cadastre-se para começar a registrar estragos e gerenciar a produção
-            </p>
+            {/* Promotional Text */}
+            <div>
+              <h2 className="text-4xl font-bold mb-4">Crie sua conta</h2>
+              <p className="text-lg leading-relaxed">
+                Cadastre-se para começar a registrar estragos e gerenciar a produção
+              </p>
+            </div>
           </div>
         </div>
       </div>
@@ -242,7 +244,7 @@ export default function Cadastro() {
             <Button
               variant="ghost"
               size="sm"
-              className="absolute top-2 left-2 sm:top-4 sm:left-4 text-emerald-700 hover:text-emerald-900 hover:bg-emerald-50"
+              className="absolute top-2 left-2 sm:top-4 sm:left-4 text-blue-700 hover:text-blue-900 hover:bg-blue-50"
             >
               <ArrowLeft className="h-4 w-4 mr-2" />
               Voltar
@@ -259,15 +261,15 @@ export default function Cadastro() {
           </div>
           
           <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-6">
-            <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-emerald-900 mb-4 sm:mb-8 text-center">
+            <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-blue-900 mb-4 sm:mb-8 text-center">
               Cadastro
             </h2>
 
             {/* Mensagem de Sucesso */}
             {success && (
-              <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-4 flex items-center space-x-2">
-                <CheckCircle2 className="h-5 w-5 text-emerald-600" />
-                <p className="text-emerald-800 text-sm">
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 flex items-center space-x-2">
+                <CheckCircle2 className="h-5 w-5 text-blue-600" />
+                <p className="text-blue-800 text-sm">
                   Cadastro realizado com sucesso! Redirecionando para o login...
                 </p>
               </div>
@@ -283,8 +285,8 @@ export default function Cadastro() {
 
             {/* Nome Completo */}
             <div className="space-y-2">
-              <Label htmlFor="nomeCompleto" className="text-emerald-900">
-                Nome Completo * <span className="text-xs text-emerald-600">(nome e sobrenome)</span>
+              <Label htmlFor="nomeCompleto" className="text-blue-900">
+                Nome Completo * <span className="text-xs text-blue-600">(nome e sobrenome)</span>
               </Label>
               <div className="relative">
                 <Input
@@ -293,20 +295,20 @@ export default function Cadastro() {
                   value={nomeCompleto}
                   onChange={(e) => setNomeCompleto(e.target.value)}
                   placeholder="Digite seu nome completo (nome e sobrenome)"
-                  className="bg-white border-emerald-200 text-emerald-900 placeholder:text-emerald-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-200 pl-10"
+                  className="bg-white border-blue-200 text-blue-900 placeholder:text-blue-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-200 pl-10"
                   disabled={loading || success}
                 />
-                <User className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-emerald-400" />
+                <User className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-blue-400" />
               </div>
-              <p className="text-xs text-emerald-600">
+              <p className="text-xs text-blue-600">
                 Informe seu nome completo com pelo menos nome e sobrenome
               </p>
             </div>
 
             {/* Apelido */}
             <div className="space-y-2">
-              <Label htmlFor="apelido" className="text-emerald-900">
-                Apelido * <span className="text-xs text-emerald-600">(aparecerá no relatório)</span>
+              <Label htmlFor="apelido" className="text-blue-900">
+                Apelido * <span className="text-xs text-blue-600">(aparecerá no relatório)</span>
               </Label>
               <div className="relative">
                 <Input
@@ -315,16 +317,16 @@ export default function Cadastro() {
                   value={apelido}
                   onChange={(e) => setApelido(e.target.value)}
                   placeholder="Digite seu apelido"
-                  className="bg-white border-emerald-200 text-emerald-900 placeholder:text-emerald-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-200 pl-10"
+                  className="bg-white border-blue-200 text-blue-900 placeholder:text-blue-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-200 pl-10"
                   disabled={loading || success}
                 />
-                <UserCircle className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-emerald-400" />
+                <UserCircle className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-blue-400" />
               </div>
             </div>
 
             {/* PIN */}
             <div className="space-y-2">
-              <Label htmlFor="pin" className="text-emerald-900">
+              <Label htmlFor="pin" className="text-blue-900">
                 PIN (4 dígitos) *
               </Label>
               <div className="relative">
@@ -340,19 +342,19 @@ export default function Cadastro() {
                   }}
                   placeholder="Digite 4 dígitos"
                   maxLength={4}
-                  className="bg-white border-emerald-200 text-emerald-900 placeholder:text-emerald-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-200 pl-10"
+                  className="bg-white border-blue-200 text-blue-900 placeholder:text-blue-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-200 pl-10"
                   disabled={loading || success}
                 />
-                <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-emerald-400" />
+                <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-blue-400" />
               </div>
-              <p className="text-xs text-emerald-600">
+              <p className="text-xs text-blue-600">
                 O PIN deve conter exatamente 4 dígitos numéricos
               </p>
             </div>
 
             {/* Confirmar PIN */}
             <div className="space-y-2">
-              <Label htmlFor="confirmarPin" className="text-emerald-900">
+              <Label htmlFor="confirmarPin" className="text-blue-900">
                 Confirmar PIN *
               </Label>
               <div className="relative">
@@ -368,10 +370,10 @@ export default function Cadastro() {
                   }}
                   placeholder="Confirme os 4 dígitos"
                   maxLength={4}
-                  className="bg-white border-emerald-200 text-emerald-900 placeholder:text-emerald-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-200 pl-10"
+                  className="bg-white border-blue-200 text-blue-900 placeholder:text-blue-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-200 pl-10"
                   disabled={loading || success}
                 />
-                <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-emerald-400" />
+                <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-blue-400" />
               </div>
             </div>
 
@@ -383,17 +385,17 @@ export default function Cadastro() {
                   id="aceitoTermos"
                   checked={aceitoTermos}
                   onChange={(e) => setAceitoTermos(e.target.checked)}
-                  className="mt-1 h-4 w-4 text-emerald-600 focus:ring-emerald-500 border-emerald-300 rounded cursor-pointer"
+                  className="mt-1 h-4 w-4 text-blue-600 focus:ring-blue-500 border-blue-300 rounded cursor-pointer"
                   disabled={loading || success}
                 />
                 <div className="flex-1">
-                  <Label htmlFor="aceitoTermos" className="text-sm text-emerald-900 cursor-pointer">
+                  <Label htmlFor="aceitoTermos" className="text-sm text-blue-900 cursor-pointer">
                     Li e concordo com os{" "}
                     <Dialog open={termosDialogOpen} onOpenChange={setTermosDialogOpen}>
                       <DialogTrigger asChild>
                         <button
                           type="button"
-                          className="font-semibold text-emerald-700 hover:text-emerald-900 hover:underline inline-flex items-center"
+                          className="font-semibold text-blue-700 hover:text-blue-900 hover:underline inline-flex items-center"
                           onClick={(e) => {
                             e.preventDefault();
                             setTermosDialogOpen(true);
@@ -405,7 +407,7 @@ export default function Cadastro() {
                       </DialogTrigger>
                       <DialogContent className="max-w-3xl max-h-[90vh]">
                         <DialogHeader>
-                          <DialogTitle className="text-2xl text-emerald-900">
+                          <DialogTitle className="text-2xl text-blue-900">
                             Termos de Uso e Política de Privacidade
                           </DialogTitle>
                           <DialogDescription>
@@ -418,7 +420,7 @@ export default function Cadastro() {
                         <ScrollArea className="h-[60vh] pr-4">
                           <div className="space-y-4 text-sm text-gray-700">
                             <section>
-                              <h3 className="font-bold text-base text-emerald-900 mb-2">1. OBJETIVO DO SISTEMA</h3>
+                              <h3 className="font-bold text-base text-blue-900 mb-2">1. OBJETIVO DO SISTEMA</h3>
                               <p>
                                 Este sistema tem como finalidade registrar, acompanhar e analisar estragos, refugos e divergências ocorridos no processo produtivo, com foco em controle operacional, melhoria contínua, rastreabilidade e qualidade.
                               </p>
@@ -428,7 +430,7 @@ export default function Cadastro() {
                             </section>
 
                             <section>
-                              <h3 className="font-bold text-base text-emerald-900 mb-2">2. DADOS COLETADOS</h3>
+                              <h3 className="font-bold text-base text-blue-900 mb-2">2. DADOS COLETADOS</h3>
                               <p>No momento do cadastro, são coletados apenas os seguintes dados pessoais:</p>
                               <ul className="list-disc list-inside ml-2 mt-2 space-y-1">
                                 <li>Nome completo</li>
@@ -444,7 +446,7 @@ export default function Cadastro() {
                             </section>
 
                             <section>
-                              <h3 className="font-bold text-base text-emerald-900 mb-2">3. FINALIDADE DO USO DOS DADOS</h3>
+                              <h3 className="font-bold text-base text-blue-900 mb-2">3. FINALIDADE DO USO DOS DADOS</h3>
                               <p>Os dados coletados serão utilizados exclusivamente para:</p>
                               <ul className="list-disc list-inside ml-2 mt-2 space-y-1">
                                 <li>Identificação do responsável por registros no sistema</li>
@@ -463,7 +465,7 @@ export default function Cadastro() {
                             </section>
 
                             <section>
-                              <h3 className="font-bold text-base text-emerald-900 mb-2">4. VISIBILIDADE DOS DADOS</h3>
+                              <h3 className="font-bold text-base text-blue-900 mb-2">4. VISIBILIDADE DOS DADOS</h3>
                               <ul className="list-disc list-inside ml-2 space-y-1">
                                 <li>O apelido será exibido nos registros operacionais</li>
                                 <li>O nome completo é de uso administrativo restrito</li>
@@ -472,7 +474,7 @@ export default function Cadastro() {
                             </section>
 
                             <section>
-                              <h3 className="font-bold text-base text-emerald-900 mb-2">5. SEGURANÇA DA INFORMAÇÃO</h3>
+                              <h3 className="font-bold text-base text-blue-900 mb-2">5. SEGURANÇA DA INFORMAÇÃO</h3>
                               <p>O sistema adota medidas técnicas e organizacionais para proteger os dados, incluindo:</p>
                               <ul className="list-disc list-inside ml-2 mt-2 space-y-1">
                                 <li>Controle de acesso por autenticação</li>
@@ -483,7 +485,7 @@ export default function Cadastro() {
                             </section>
 
                             <section>
-                              <h3 className="font-bold text-base text-emerald-900 mb-2">6. RETENÇÃO E HISTÓRICO</h3>
+                              <h3 className="font-bold text-base text-blue-900 mb-2">6. RETENÇÃO E HISTÓRICO</h3>
                               <p>Os registros realizados no sistema fazem parte do histórico operacional da empresa.</p>
                               <p className="mt-2">
                                 Em caso de desligamento ou solicitação do titular:
@@ -495,7 +497,7 @@ export default function Cadastro() {
                             </section>
 
                             <section>
-                              <h3 className="font-bold text-base text-emerald-900 mb-2">7. DIREITOS DO USUÁRIO (LGPD)</h3>
+                              <h3 className="font-bold text-base text-blue-900 mb-2">7. DIREITOS DO USUÁRIO (LGPD)</h3>
                               <p>Nos termos da Lei Geral de Proteção de Dados (Lei nº 13.709/2018), o usuário pode solicitar:</p>
                               <ul className="list-disc list-inside ml-2 mt-2 space-y-1">
                                 <li>Confirmação da existência de tratamento de dados</li>
@@ -508,7 +510,7 @@ export default function Cadastro() {
                             </section>
 
                             <section>
-                              <h3 className="font-bold text-base text-emerald-900 mb-2">8. RESPONSABILIDADES DO USUÁRIO</h3>
+                              <h3 className="font-bold text-base text-blue-900 mb-2">8. RESPONSABILIDADES DO USUÁRIO</h3>
                               <p>Ao utilizar o sistema, o usuário se compromete a:</p>
                               <ul className="list-disc list-inside ml-2 mt-2 space-y-1">
                                 <li>Informar dados verdadeiros no cadastro</li>
@@ -522,7 +524,7 @@ export default function Cadastro() {
                             </section>
 
                             <section>
-                              <h3 className="font-bold text-base text-emerald-900 mb-2">9. ACEITE DOS TERMOS</h3>
+                              <h3 className="font-bold text-base text-blue-900 mb-2">9. ACEITE DOS TERMOS</h3>
                               <p>Ao marcar a opção "Li e concordo com os Termos de Uso e Política de Privacidade", o usuário declara que:</p>
                               <ul className="list-disc list-inside ml-2 mt-2 space-y-1">
                                 <li>Leu e compreendeu este documento</li>
@@ -532,15 +534,15 @@ export default function Cadastro() {
                             </section>
 
                             <section>
-                              <h3 className="font-bold text-base text-emerald-900 mb-2">10. DISPOSIÇÕES FINAIS</h3>
+                              <h3 className="font-bold text-base text-blue-900 mb-2">10. DISPOSIÇÕES FINAIS</h3>
                               <p>
                                 Este termo pode ser atualizado a qualquer momento para adequação legal ou operacional.
                                 Em caso de alteração relevante, uma nova versão poderá ser apresentada ao usuário.
                               </p>
                             </section>
 
-                            <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-4 mt-4">
-                              <p className="font-semibold text-emerald-900 mb-2">
+                            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mt-4">
+                              <p className="font-semibold text-blue-900 mb-2">
                                 Declaração de Consentimento
                               </p>
                               <p className="text-sm">
@@ -553,7 +555,7 @@ export default function Cadastro() {
                           <Button
                             type="button"
                             onClick={() => setTermosDialogOpen(false)}
-                            className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                            className="bg-blue-600 hover:bg-blue-700 text-white"
                           >
                             Fechar
                           </Button>
@@ -568,14 +570,14 @@ export default function Cadastro() {
             {/* Submit Button */}
             <Button
               type="submit"
-              className="w-full bg-gradient-to-r from-emerald-600 to-amber-500 hover:from-emerald-700 hover:to-amber-600 text-white font-semibold py-4 sm:py-6 text-base sm:text-lg shadow-lg hover:shadow-xl transition-all duration-200 hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full bg-gradient-to-r from-blue-600 to-violet-500 hover:from-blue-700 hover:to-violet-600 text-white font-semibold py-4 sm:py-6 text-base sm:text-lg shadow-lg hover:shadow-xl transition-all duration-200 hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed"
               disabled={loading || success || !aceitoTermos}
             >
               {loading ? "Cadastrando..." : success ? "Cadastrado!" : "Criar Cadastro"}
             </Button>
 
             {/* Login Link */}
-            <p className="text-center text-emerald-700 text-xs sm:text-sm px-2">
+            <p className="text-center text-blue-700 text-xs sm:text-sm px-2">
               Já tem uma conta?{" "}
               <Link to="/login" className="font-semibold hover:underline">
                 Faça login

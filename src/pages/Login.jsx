@@ -14,15 +14,13 @@ import { Factory, ArrowRight, Eye, EyeOff, User, Mail, Shield, Sword, Lock, XCir
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import bcrypt from "bcryptjs";
-import brasilataImage from "../imagem/Brasilata.png";
-import brazilataLogo from "../imagem/brazilata.png.png";
-import lataHibridoImage from "../imagem/latahibrido.png";
-import img16Litros from "../imagem/16litros.png";
-import img18Litros from "../imagem/18litros.png";
-import img14 from "../imagem/14.png";
-import imgAerossol from "../imagem/aerossol.png";
-import imgHibrido from "../imagem/hibrido.png";
-import imgGalao from "../imagem/galão.png";
+import brasilataImage from "../imagem/Tela.inicial.png";
+import brazilataLogo from "../imagem/RELATE.png";
+import lataHibridoImage from "../imagem/Segunta.tela.png";
+import imgLinhaPLA from "../imagem/Linha PLA.png";
+import imgLinhaABS from "../imagem/Linha ABS.png";
+import imgLinhaTPU from "../imagem/Linha TPU.png";
+import imgLinhaPETG from "../imagem/Linha PETG.png";
 
 export default function Login() {
   const navigate = useNavigate();
@@ -43,12 +41,10 @@ export default function Login() {
   const TI_PASSWORD = "ti123"; // Senha do TI - considere usar variável de ambiente em produção
 
   const linhas = [
-    { id: "16-litros", name: "16 Litros", image: img16Litros, description: "Linha de produção de latas de 16 litros" },
-    { id: "18-litros", name: "18 Litros", image: img18Litros, description: "Linha de produção de latas de 18 litros" },
-    { id: "1-4", name: "1/4", image: img14, description: "Linha de produção 1/4" },
-    { id: "aerossol", name: "Aerossol", image: imgAerossol, description: "Linha de produção de aerossóis" },
-    { id: "hibrido", name: "Híbrido", image: imgHibrido, description: "Linha de produção híbrida" },
-    { id: "galao", name: "Galão", image: imgGalao, description: "Linha de produção de galões" },
+    { id: "pla", name: "PLA", image: imgLinhaPLA, description: "Linha PLA" },
+    { id: "abs", name: "ABS", image: imgLinhaABS, description: "Linha ABS" },
+    { id: "tpu", name: "TPU", image: imgLinhaTPU, description: "Linha TPU" },
+    { id: "petg", name: "PETG", image: imgLinhaPETG, description: "Linha PETG" },
   ];
 
   const [linhasVisiveis, setLinhasVisiveis] = useState(linhas);
@@ -268,7 +264,7 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen flex bg-gradient-to-br from-emerald-50 via-white to-amber-50">
+    <div className="min-h-screen flex bg-gradient-to-br from-blue-50 via-white to-purple-50">
       {/* Left Section - Promotional/Background */}
       <div className="hidden lg:flex lg:w-[60%] relative overflow-hidden">
         {/* Background Image */}
@@ -297,9 +293,9 @@ export default function Login() {
 
           {/* Promotional Text */}
           <div className="mb-8">
-            <h2 className="text-4xl font-bold mb-4">Muito além de produção de Embalagens </h2>
+<h2 className="text-4xl font-bold mb-4">Criando o futuro camada por camada.</h2>
             <p className="text-lg leading-relaxed">
-            Entregamos experiência e inovação a cada contato com o nosso produto 
+            Transformando conceitos em produtos reais com impressão 3D.
             </p>
           </div>
 
@@ -325,7 +321,7 @@ export default function Login() {
             onClick={handleModeradorAccess}
             variant="outline"
             size="sm"
-            className="absolute top-2 left-2 sm:top-4 sm:left-4 border-amber-400 bg-amber-50/80 backdrop-blur-sm text-amber-800 hover:bg-amber-100 hover:border-amber-500 shadow-lg text-[10px] sm:text-xs h-6 sm:h-7 px-1.5 sm:px-2"
+            className="absolute top-2 left-2 sm:top-4 sm:left-4 border-violet-400 bg-violet-50/80 backdrop-blur-sm text-violet-800 hover:bg-violet-100 hover:border-violet-500 shadow-lg text-[10px] sm:text-xs h-6 sm:h-7 px-1.5 sm:px-2"
           >
             <Sword className="h-2.5 w-2.5 sm:h-3 sm:w-3 mr-0.5 sm:mr-1" />
             <span className="hidden sm:inline">Moderador</span>
@@ -337,7 +333,7 @@ export default function Login() {
             onClick={handleAdminAccess}
             variant="outline"
             size="sm"
-            className="absolute top-2 right-2 sm:top-4 sm:right-4 border-emerald-300 text-emerald-700 hover:bg-emerald-50 hover:border-emerald-400 text-[10px] sm:text-xs h-6 sm:h-7 px-1.5 sm:px-2"
+            className="absolute top-2 right-2 sm:top-4 sm:right-4 border-blue-300 text-blue-700 hover:bg-blue-50 hover:border-blue-400 text-[10px] sm:text-xs h-6 sm:h-7 px-1.5 sm:px-2"
           >
             <Shield className="h-2.5 w-2.5 sm:h-3 sm:w-3 mr-0.5 sm:mr-1" />
             <span className="hidden sm:inline">Painel ADM</span>
@@ -354,7 +350,7 @@ export default function Login() {
           </div>
           
           <form onSubmit={handleLogin} className="space-y-4 sm:space-y-6">
-            <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-emerald-900 mb-4 sm:mb-8">Login</h2>
+            <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold text-blue-900 mb-4 sm:mb-8">Login</h2>
 
             {/* Mensagem de Erro */}
             {loginError && (
@@ -366,7 +362,7 @@ export default function Login() {
 
             {/* Apelido */}
             <div className="space-y-2">
-              <Label htmlFor="apelido" className="text-emerald-900">Apelido *</Label>
+              <Label htmlFor="apelido" className="text-blue-900">Apelido *</Label>
               <div className="relative">
                 <Input
                   id="apelido"
@@ -377,16 +373,16 @@ export default function Login() {
                     setLoginError("");
                   }}
                   placeholder="Digite seu apelido"
-                  className="bg-white border-emerald-200 text-emerald-900 placeholder:text-emerald-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-200 pl-10"
+                  className="bg-white border-blue-200 text-blue-900 placeholder:text-blue-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-200 pl-10"
                   disabled={loading}
                 />
-                <User className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-emerald-400" />
+                <User className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-blue-400" />
               </div>
             </div>
 
             {/* PIN */}
             <div className="space-y-2">
-              <Label htmlFor="pin" className="text-emerald-900">PIN (4 dígitos) *</Label>
+              <Label htmlFor="pin" className="text-blue-900">PIN (4 dígitos) *</Label>
               <div className="relative">
                 <Input
                   id="pin"
@@ -401,21 +397,21 @@ export default function Login() {
                   }}
                   placeholder="Digite seu PIN"
                   maxLength={4}
-                  className="bg-white border-emerald-200 text-emerald-900 placeholder:text-emerald-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-200 pl-10"
+                  className="bg-white border-blue-200 text-blue-900 placeholder:text-blue-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-200 pl-10"
                   disabled={loading}
                 />
-                <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-emerald-400" />
+                <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-blue-400" />
               </div>
-              <p className="text-xs text-emerald-600">
+              <p className="text-xs text-blue-600">
                 Informe o PIN de 4 dígitos cadastrado
               </p>
             </div>
 
             {/* Linha Selection */}
             <div className="space-y-2">
-              <Label className="text-emerald-900 text-sm sm:text-base">Selecione a Linha de Produção</Label>
+              <Label className="text-blue-900 text-sm sm:text-base">Selecione a Linha de Produção</Label>
               {linhasVisiveis.length === 0 && apelido.trim().length >= 2 && (
-                <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-3">
+                <p className="text-sm text-violet-700 bg-violet-50 border border-violet-200 rounded-lg p-3">
                   Nenhuma linha permitida para este usuário. Entre em contato com o TI para configurar as permissões.
                 </p>
               )}
@@ -427,8 +423,8 @@ export default function Login() {
                     onClick={() => handleSelectLinha(linha)}
                     className={`p-2 sm:p-3 rounded-lg border-2 transition-all text-xs sm:text-sm shadow-sm hover:-translate-y-0.5 hover:shadow-md ${
                       selectedLinha?.id === linha.id
-                        ? "bg-emerald-100 border-emerald-400 text-emerald-900"
-                        : "bg-white border-emerald-100 text-emerald-700 hover:bg-emerald-50"
+                        ? "bg-blue-100 border-blue-400 text-blue-900"
+                        : "bg-white border-blue-100 text-blue-700 hover:bg-blue-50"
                     }`}
                   >
                     <div className="mb-1 flex justify-center">
@@ -443,7 +439,7 @@ export default function Login() {
             {/* Login Button */}
             <Button
               type="submit"
-              className="w-full bg-gradient-to-r from-emerald-600 to-amber-500 hover:from-emerald-700 hover:to-amber-600 text-white font-semibold py-4 sm:py-6 text-base sm:text-lg shadow-lg hover:shadow-xl transition-all duration-200 hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full bg-gradient-to-r from-blue-600 to-purple-500 hover:from-blue-700 hover:to-purple-600 text-white font-semibold py-4 sm:py-6 text-base sm:text-lg shadow-lg hover:shadow-xl transition-all duration-200 hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed"
               disabled={loading}
             >
               {loading ? "Entrando..." : "Entrar"}
@@ -451,13 +447,13 @@ export default function Login() {
             </Button>
 
             {/* Have Account Link */}
-            <p className="text-center text-emerald-700 text-xs sm:text-sm px-2">
+            <p className="text-center text-blue-700 text-xs sm:text-sm px-2">
               Pronto para registrar estragos? Escolha a linha e clique em Entrar.
             </p>
 
             {/* Cadastro Link */}
-            <div className="pt-2 border-t border-emerald-200">
-              <p className="text-center text-emerald-700 text-xs sm:text-sm">
+            <div className="pt-2 border-t border-blue-200">
+              <p className="text-center text-blue-700 text-xs sm:text-sm">
                 Não tem uma conta?{" "}
                 <Link to="/cadastro" className="font-semibold hover:underline">
                   Cadastre-se
@@ -483,14 +479,14 @@ export default function Login() {
       <Dialog open={adminDialogOpen} onOpenChange={setAdminDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-emerald-900">Acesso ao Painel Administrativo</DialogTitle>
+            <DialogTitle className="text-blue-900">Acesso ao Painel Administrativo</DialogTitle>
             <DialogDescription>
               Digite a senha para acessar o painel administrativo
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleAdminPasswordSubmit} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="adminPassword" className="text-emerald-900">Senha</Label>
+              <Label htmlFor="adminPassword" className="text-blue-900">Senha</Label>
               <Input
                 id="adminPassword"
                 type="password"
@@ -500,7 +496,7 @@ export default function Login() {
                   setPasswordError(false);
                 }}
                 placeholder="Digite a senha"
-                className={`bg-white border-emerald-200 text-emerald-900 placeholder:text-emerald-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-200 ${
+                className={`bg-white border-blue-200 text-blue-900 placeholder:text-blue-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-200 ${
                   passwordError ? "border-red-400 focus:border-red-400 focus:ring-red-200" : ""
                 }`}
                 autoFocus
@@ -523,7 +519,7 @@ export default function Login() {
               </Button>
               <Button
                 type="submit"
-                className="bg-gradient-to-r from-emerald-600 to-amber-500 hover:from-emerald-700 hover:to-amber-600 text-white"
+                className="bg-gradient-to-r from-blue-600 to-purple-500 hover:from-blue-700 hover:to-purple-600 text-white"
               >
                 Acessar
                 <ArrowRight className="ml-2 h-4 w-4" />
@@ -537,7 +533,7 @@ export default function Login() {
       <Dialog open={tiDialogOpen} onOpenChange={setTiDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-emerald-900 flex items-center space-x-2">
+            <DialogTitle className="text-blue-900 flex items-center space-x-2">
               <Settings className="h-5 w-5" />
               <span>Acesso TI</span>
             </DialogTitle>
@@ -547,7 +543,7 @@ export default function Login() {
           </DialogHeader>
           <form onSubmit={handleTiPasswordSubmit} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="tiPassword" className="text-emerald-900">Senha do TI</Label>
+              <Label htmlFor="tiPassword" className="text-blue-900">Senha do TI</Label>
               <Input
                 id="tiPassword"
                 type="password"
@@ -557,7 +553,7 @@ export default function Login() {
                   setTiPasswordError(false);
                 }}
                 placeholder="Digite a senha"
-                className={`bg-white border-emerald-200 text-emerald-900 placeholder:text-emerald-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-200 ${
+                className={`bg-white border-blue-200 text-blue-900 placeholder:text-blue-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-200 ${
                   tiPasswordError ? "border-red-400 focus:border-red-400 focus:ring-red-200" : ""
                 }`}
                 autoFocus
@@ -580,7 +576,7 @@ export default function Login() {
               </Button>
               <Button
                 type="submit"
-                className="bg-gradient-to-r from-emerald-600 to-amber-500 hover:from-emerald-700 hover:to-amber-600 text-white"
+                className="bg-gradient-to-r from-blue-600 to-purple-500 hover:from-blue-700 hover:to-purple-600 text-white"
               >
                 Acessar
                 <ArrowRight className="ml-2 h-4 w-4" />

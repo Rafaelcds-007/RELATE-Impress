@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Lock, CheckCircle2, XCircle, ArrowLeft } from "lucide-react";
-import brazilataLogo from "../imagem/brazilata.png.png";
+import brazilataLogo from "../imagem/RELATE.png";
 
 export default function ResetPin() {
   const navigate = useNavigate();
@@ -108,7 +108,7 @@ export default function ResetPin() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-emerald-50 via-white to-amber-50 p-4">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 via-white to-purple-50 p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <div className="flex justify-center mb-4">
@@ -118,7 +118,7 @@ export default function ResetPin() {
               className="h-24 object-contain"
             />
           </div>
-          <CardTitle className="text-2xl text-emerald-900">Redefinir PIN</CardTitle>
+          <CardTitle className="text-2xl text-blue-900">Redefinir PIN</CardTitle>
           <p className="text-sm text-gray-600 mt-2">
             Olá, <span className="font-semibold">{userInfo.apelido}</span>! Defina um novo PIN de 4 dígitos.
           </p>
@@ -127,9 +127,9 @@ export default function ResetPin() {
           <form onSubmit={handleSubmit} className="space-y-4">
             {/* Mensagem de Sucesso */}
             {success && (
-              <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-4 flex items-center space-x-2">
-                <CheckCircle2 className="h-5 w-5 text-emerald-600" />
-                <p className="text-emerald-800 text-sm">
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 flex items-center space-x-2">
+                <CheckCircle2 className="h-5 w-5 text-blue-600" />
+                <p className="text-blue-800 text-sm">
                   PIN redefinido com sucesso! Redirecionando para o login...
                 </p>
               </div>
@@ -145,7 +145,7 @@ export default function ResetPin() {
 
             {/* Novo PIN */}
             <div className="space-y-2">
-              <Label htmlFor="pin" className="text-emerald-900">
+              <Label htmlFor="pin" className="text-blue-900">
                 Novo PIN (4 dígitos) *
               </Label>
               <div className="relative">
@@ -162,20 +162,20 @@ export default function ResetPin() {
                   }}
                   placeholder="Digite 4 dígitos"
                   maxLength={4}
-                  className="bg-white border-emerald-200 text-emerald-900 placeholder:text-emerald-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-200 pl-10"
+                  className="bg-white border-blue-200 text-blue-900 placeholder:text-blue-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-200 pl-10"
                   disabled={loading || success}
                   autoFocus
                 />
-                <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-emerald-400" />
+                <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-blue-400" />
               </div>
-              <p className="text-xs text-emerald-600">
+              <p className="text-xs text-blue-600">
                 O PIN deve conter exatamente 4 dígitos numéricos
               </p>
             </div>
 
             {/* Confirmar PIN */}
             <div className="space-y-2">
-              <Label htmlFor="confirmarPin" className="text-emerald-900">
+              <Label htmlFor="confirmarPin" className="text-blue-900">
                 Confirmar Novo PIN *
               </Label>
               <div className="relative">
@@ -192,17 +192,17 @@ export default function ResetPin() {
                   }}
                   placeholder="Confirme os 4 dígitos"
                   maxLength={4}
-                  className="bg-white border-emerald-200 text-emerald-900 placeholder:text-emerald-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-200 pl-10"
+                  className="bg-white border-blue-200 text-blue-900 placeholder:text-blue-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-200 pl-10"
                   disabled={loading || success}
                 />
-                <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-emerald-400" />
+                <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-blue-400" />
               </div>
             </div>
 
             {/* Submit Button */}
             <Button
               type="submit"
-              className="w-full bg-gradient-to-r from-emerald-600 to-amber-500 hover:from-emerald-700 hover:to-amber-600 text-white font-semibold py-6 text-base shadow-lg hover:shadow-xl transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full bg-gradient-to-r from-blue-600 to-purple-500 hover:from-blue-700 hover:to-purple-600 text-white font-semibold py-6 text-base shadow-lg hover:shadow-xl transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
               disabled={loading || success}
             >
               {loading ? "Salvando..." : success ? "PIN Redefinido!" : "Definir Novo PIN"}
